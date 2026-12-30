@@ -4,6 +4,7 @@ import * as z from 'zod';
 import { chartCount, themePresets, themes } from '../theme/choices.ts';
 import {
 	swerveDrivebaseId,
+	storedOptionSchema,
 	type WidgetInfo,
 	type WidgetOptionInfo,
 	widgetInfos,
@@ -87,21 +88,14 @@ export const robot = z
 	);
 
 function optionSchema(option: WidgetOptionInfo) {
-	if (option.kind === 'text') {
-		return z
-			.string()
-			.regex(option.pattern)
-			.nullable()
-			.optional()
-			.describe(`${option.label}: ${option.description} \`null\` unsets it.`);
+	const schema = storedOptionSchema(option);
+	if (!('choices' in option)) {
+		return schema.nullable().optional().describe(`${option.label}: ${option.description} \`null\` unsets it.`);
 	}
 	const ids = option.choices.map((choice) => choice.id);
 	const choice = option.openChoices
-		? z
-				.string()
-				.min(1)
-				.describe(`\`${ids.join('`, `')}\`, or another choice from the user's device`)
-		: z.enum(ids);
+		? schema.describe(`\`${ids.join('`, `')}\`, or another choice from the user's device`)
+		: schema;
 	return choice
 		.nullable()
 		.optional()

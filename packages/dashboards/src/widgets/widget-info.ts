@@ -1,6 +1,7 @@
 // oxlint-disable max-lines -- Every widget type's info is kept together, it's mostly descriptions for agents
 // What there is to know about each widget type besides how it's drawn: its accepted entries, roles, and options.
 // `widgets/definitions` adds how options are inferred, and Studio adds how each is drawn.
+import * as z from 'zod';
 import type { EntryKind } from '../data/entry-kind.ts';
 
 export type BindableKind = Exclude<EntryKind, 'unsupported'>;
@@ -78,28 +79,55 @@ export type WidgetOptionInfo = {
 	readonly id: string;
 	/** Shown in the widget options, ex. `Orientation` */
 	readonly label: string;
-} & (ChoiceOptionInfo | TextOptionInfo);
-
-type ChoiceOptionInfo = {
-	readonly kind: 'choice';
-	/** IDs are saved in dashboards, don't change them */
-	readonly choices: readonly { readonly id: string; readonly label: string }[];
-	/** The choice's ID when it isn't picked, or isn't inferred */
 	readonly default: string;
-	/** Any choice can be picked besides `choices`, ex. the user's own robot projects. Picked ones are kept even if they aren't found. */
+} & (
+	| ChoiceOptionInfo
+	| {
+			readonly description: string;
+			readonly schema: z.ZodString | z.ZodCodec<z.ZodString, z.ZodNumber>;
+			readonly format?: 'color' | 'custom';
+	  }
+);
+
+type Choice = { readonly id: string; readonly label: string };
+type ChoiceOptionInfo = {
+	readonly choices: readonly Choice[];
+	readonly schema:
+		| z.ZodString
+		| z.ZodEnum<Record<string, string>>
+		| z.ZodCodec<z.ZodEnum<Record<string, string>>, z.ZodBoolean>;
 	readonly openChoices?: true;
 };
 
-/** An option set to text, ex. the video widget's video. Its widget shows its control, see `WidgetOption.control`. */
-type TextOptionInfo = {
-	readonly kind: 'text';
-	/** What the text is, for agents */
-	readonly description: string;
-	/** Text that isn't matched is ignored, as if the option wasn't set */
-	readonly pattern: RegExp;
-	/** The value when it isn't set */
-	readonly default: string;
-};
+export function choiceOptions(choices: readonly Choice[]) {
+	return { choices, schema: z.enum(choices.map(({ id }) => id)) };
+}
+
+export function booleanOptions(off: string, on: string) {
+	return {
+		choices: [
+			{ id: off, label: 'Off' },
+			{ id: on, label: 'On' },
+		],
+		schema: z.codec(z.enum([off, on]), z.boolean(), {
+			decode: (value) => value === on,
+			encode: (value) => (value ? on : off),
+		}),
+	};
+}
+
+/** Dashboards and agent commands store the original string, extensions use the decoded number. */
+export function numberOption(schema: z.ZodNumber, pattern = /^-?\d+(?:\.\d+)?(?:e[+-]?\d+)?$/iu) {
+	const input = z
+		.string()
+		.regex(pattern)
+		.refine((value) => schema.safeParse(Number(value)).success, 'Choose a value within the allowed range.');
+	return z.codec(input, schema, { decode: Number, encode: String });
+}
+
+export function storedOptionSchema(option: WidgetOptionInfo) {
+	return option.schema instanceof z.ZodCodec ? option.schema.in : option.schema;
+}
 
 /** The Driver Station's joystick ports */
 export const controllerPorts = [0, 1, 2, 3, 4, 5] as const;
@@ -110,152 +138,136 @@ export const swerveDrivebaseId = 'swerve-drivebase';
 export const widgetOptions = {
 	graph: {
 		angleWrap: {
-			kind: 'choice',
 			id: 'angleWrap',
 			label: 'Wrap angles',
-			choices: [
+			...choiceOptions([
 				{ id: 'off', label: 'Off' },
 				{ id: 'signed', label: '−180° to 180°' },
 				{ id: 'positive', label: '0° to 360°' },
-			],
+			]),
 			default: 'off',
 		},
 	},
 	leds: {
 		columns: {
-			kind: 'text',
+			schema: numberOption(z.int().min(1), /^[1-9]\d*$/u),
 			id: 'columns',
 			label: 'Columns',
 			description: 'Positive number of columns as a decimal integer, default 10.',
-			pattern: /^[1-9]\d*$/u,
-			default: '',
+			default: '10',
 		},
 		order: {
-			kind: 'choice',
 			id: 'order',
 			label: 'Order',
-			choices: [
+			...choiceOptions([
 				{ id: 'row', label: 'Row major' },
 				{ id: 'column', label: 'Column major' },
-			],
+			]),
 			default: 'row',
 		},
 		start: {
-			kind: 'choice',
 			id: 'start',
 			label: 'Start',
-			choices: [
+			...choiceOptions([
 				{ id: 'upper-left', label: 'Upper left' },
 				{ id: 'lower-left', label: 'Lower left' },
 				{ id: 'upper-right', label: 'Upper right' },
 				{ id: 'lower-right', label: 'Lower right' },
-			],
+			]),
 			default: 'upper-left',
 		},
 		serpentine: {
-			kind: 'choice',
 			id: 'serpentine',
 			label: 'Serpentine',
-			choices: [
-				{ id: 'off', label: 'Off' },
-				{ id: 'on', label: 'On' },
-			],
+			...booleanOptions('off', 'on'),
 			default: 'off',
 		},
 	},
 	field: {
 		view: {
-			kind: 'choice',
 			id: 'view',
 			label: 'View',
-			choices: [
+			...choiceOptions([
 				{ id: '2d', label: '2D' },
 				{ id: '3d', label: '3D' },
-			],
+			]),
 			default: '2d',
 		},
 		// Matches the modules in `field/seasons`, the newest is the default, see `seasons.test.ts`
 		season: {
-			kind: 'choice',
 			id: 'season',
 			label: 'Season',
-			choices: ['2023', '2024', '2025', '2026'].map((id) => ({ id, label: id })),
+			...choiceOptions(['2023', '2024', '2025', '2026'].map((id) => ({ id, label: id }))),
 			default: '2026',
 		},
 		coordinates: {
-			kind: 'choice',
 			id: 'coordinates',
 			label: 'WPILib coordinates',
-			choices: [
+			...choiceOptions([
 				{ id: 'blue-wall', label: '2026' },
 				{ id: 'center', label: '2027' },
-			],
+			]),
 			default: 'blue-wall',
 		},
 		orientation: {
-			kind: 'choice',
 			id: 'orientation',
 			label: 'Orientation',
-			choices: [
+			...choiceOptions([
 				{ id: 'blue-left', label: 'Blue left' },
 				{ id: 'red-left', label: 'Red left' },
 				{ id: 'blue-top', label: 'Blue top' },
 				{ id: 'red-top', label: 'Red top' },
-			],
+			]),
 			default: 'blue-left',
 		},
 		stagedGamePieces: {
-			kind: 'choice',
 			id: 'stagedGamePieces',
 			label: 'Staged game pieces',
-			choices: [
+			...choiceOptions([
 				{ id: 'shown', label: 'Shown' },
 				{ id: 'hidden', label: 'Hidden' },
-			],
+			]),
 			default: 'shown',
 		},
 		fieldBorder: {
-			kind: 'choice',
 			id: 'fieldBorder',
 			label: 'Field border',
-			choices: [
+			...choiceOptions([
 				{ id: 'solid', label: 'Solid' },
 				{ id: 'see-through', label: 'See-through' },
-			],
+			]),
 			default: 'solid',
 		},
 		fov: {
-			kind: 'text',
+			schema: numberOption(z.int().min(30).max(90), /^(?:[3-8][0-9]|90)$/u),
 			id: 'fov',
 			label: 'Field of view',
 			description: "The 3D camera's vertical field of view in whole degrees from 30 to 90.",
-			pattern: /^(?:[3-8][0-9]|90)$/u,
 			default: '45',
 		},
 		robot: {
-			kind: 'text',
+			format: 'custom',
 			id: 'robot',
 			label: 'Robot',
 			description: `What robots and ghosts are drawn as in 3D when neither they nor the first robot pick a \`robot\`: \`${swerveDrivebaseId}\` (the built-in swerve drivebase) or the name of a robot from a project the user added on their device. Set when the widget is added, to the robot the user picked last.`,
-			pattern: /\S/u,
+			schema: z.string().regex(/\S/u),
 			default: '',
 		},
 	},
 	robot: {
 		view: {
-			kind: 'choice',
 			id: 'view',
 			label: 'View',
-			choices: [
+			...choiceOptions([
 				{ id: '2d', label: '2D' },
 				{ id: '3d', label: '3D' },
-			],
+			]),
 			default: '3d',
 		},
 		robot: {
-			kind: 'choice',
 			id: 'robot',
 			label: 'Robot',
+			schema: z.string().min(1),
 			choices: [{ id: swerveDrivebaseId, label: 'Swerve drivebase' }],
 			default: swerveDrivebaseId,
 			openChoices: true,
@@ -263,72 +275,65 @@ export const widgetOptions = {
 	},
 	controller: {
 		controller: {
-			kind: 'choice',
 			id: 'controller',
 			label: 'Controller',
-			choices: controllerPorts.map((port) => ({ id: String(port), label: String(port) })),
+			...choiceOptions(controllerPorts.map((port) => ({ id: String(port), label: String(port) }))),
 			default: '0',
 		},
 		layout: {
-			kind: 'choice',
 			id: 'layout',
 			label: 'Layout',
-			choices: [
+			...choiceOptions([
 				{ id: 'xbox', label: 'Xbox' },
 				{ id: 'playstation', label: 'PlayStation' },
-			],
+			]),
 			default: 'xbox',
 		},
 		axisValues: {
-			kind: 'choice',
 			id: 'axisValues',
 			label: 'Show axis values',
-			choices: [
-				{ id: 'off', label: 'Off' },
-				{ id: 'on', label: 'On' },
-			],
+			...booleanOptions('off', 'on'),
 			default: 'off',
 		},
 	},
 	video: {
 		video: {
-			kind: 'text',
+			format: 'custom',
 			id: 'video',
 			label: 'Video',
 			description:
 				"A YouTube link, the name of a video file on the user's device, ex. `qual12.mp4`, or `run:<camera>` for the video from that camera, ex. `run:Stands`, of the time base log's run in the team's runs, switching between the camera's clips as the cursor reaches each one. In the desktop app, an absolute path to a video file is accepted too, only its name is saved with the dashboard. Changing it to a link or file should also set `sync`, run videos use the sync Cloud keeps with the video.",
-			pattern: /\S/u,
+			schema: z.string().regex(/\S/u),
 			default: '',
 		},
 		sync: {
-			kind: 'text',
+			format: 'custom',
 			id: 'sync',
 			label: 'Sync',
 			description:
 				'Lines the video up with the timeline as `<source seconds>=<video seconds>`, ex. `83=296.5` shows 4:56.50 in the video when the timeline cursor is at 1:23.00. Source seconds count from the start of the log or live session. Not set, the source and video start together.',
-			pattern: /^\d+(?:\.\d+)?=\d+(?:\.\d+)?$/u,
+			schema: z.string().regex(/^\d+(?:\.\d+)?=\d+(?:\.\d+)?$/u),
 			default: '',
 		},
 	},
 	camera: {
 		camera: {
-			kind: 'text',
+			format: 'custom',
 			id: 'camera',
 			label: 'Camera',
 			description: 'The name advertised by the live camera, not its stream URL.',
-			pattern: /\S/u,
+			schema: z.string().regex(/\S/u),
 			default: '',
 		},
 		rotation: {
-			kind: 'choice',
 			id: 'rotation',
 			label: 'Rotation',
-			choices: [
+			...choiceOptions([
 				{ id: '0', label: '0°' },
 				{ id: '90', label: '90°' },
 				{ id: '180', label: '180°' },
 				{ id: '270', label: '270°' },
-			],
+			]),
 			default: '0',
 		},
 	},

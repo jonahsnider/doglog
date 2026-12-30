@@ -1,7 +1,6 @@
 import { Fragment } from 'react';
-import { NumberInput } from '@astryxdesign/core/NumberInput';
 import { ledColors } from './colors';
-import { ledGrid, ledColumns } from './layout';
+import { ledGrid } from './layout';
 import { Icon } from '@astryxdesign/core/Icon';
 import { colorVars, spacingVars, typeScaleVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
@@ -12,7 +11,7 @@ import { widgetIcons } from '@/widgets/icons';
 import { Legend } from '@/widgets/legend/legend';
 import { LineSample } from '@/widgets/line-sample';
 import { WidgetNoData } from '@/widgets/no-data';
-import type { OptionControlProps, WidgetBinding, WidgetProps } from '@/widgets/widget-type';
+import type { WidgetBinding, WidgetProps } from '@/widgets/widget-type';
 
 const styles = stylex.create({
 	list: {
@@ -53,20 +52,6 @@ function readStrip(
 	const invalid = entry.kind === 'string[]' ? 'Expected #RRGGBB colors' : 'Invalid LED colors';
 	const note = colors === undefined ? invalid : `${colors.length} ${colors.length === 1 ? 'LED' : 'LEDs'}`;
 	return { source, colors, note, dimmed: false };
-}
-
-export function LedColumns({ values, setOption }: OptionControlProps) {
-	return (
-		<NumberInput
-			label="Columns"
-			size="sm"
-			width="100%"
-			min={1}
-			isIntegerOnly
-			value={ledColumns(values)}
-			onChange={(columns) => setOption('columns', String(columns))}
-		/>
-	);
 }
 
 function LedGrid({ colors, options }: { colors: string[]; options: WidgetProps['options'] }) {

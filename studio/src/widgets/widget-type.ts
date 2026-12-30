@@ -21,7 +21,7 @@ export type WidgetOption = WidgetOptionDefinition<Entry> & {
 	 * added on this device, and the widget can say so.
 	 */
 	readonly menu?: OptionMenu;
-	/** Draws a text option's control in the widget options, see `OptionControlProps` */
+	/** Overrides the standard control in the widget options, see `OptionControlProps` */
 	readonly control?: ComponentType<OptionControlProps>;
 };
 
@@ -52,7 +52,7 @@ export type WidgetProps = {
 	 * Only Tuning writes to the robot. Read the cursor with `useCursorTime()` or `subscribeTimeline()` from `@/timeline/timeline`.
 	 */
 	readonly bindings: readonly WidgetBinding[];
-	/** The value of each of the type's `options` by option ID: one of its choices' IDs, or a text option's text (empty when it isn't set) */
+	/** The value of each of the type's `options` by option ID: the string saved in the dashboard or its resolved default */
 	readonly options: OptionValues;
 	/** Picks an option's value, ex. from a control in the widget. `undefined` goes back to Auto or the default. */
 	readonly setOption: (id: string, value: string | undefined) => void;

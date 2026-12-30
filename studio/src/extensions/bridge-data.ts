@@ -1,3 +1,4 @@
+import { extensionOptions } from './options';
 import type { Entry, VisibleEntries } from '@/data/data-store';
 import type { WidgetProps } from '@/widgets/widget-type';
 import type { Catalog, Configuration, Frame, Source } from '../../../packages/extension-sdk/src/protocol';
@@ -28,19 +29,10 @@ export function catalogFor(visible: VisibleEntries, sources: readonly Source[]) 
 
 export function configuration(props: WidgetProps, widget: ExtensionWidget, sources: readonly Source[]): Configuration {
 	const options = Object.fromEntries(
-		Object.entries(widget.options ?? {}).map(([id, option]): [string, string | boolean | number] => {
-			const value = props.options[id] ?? option.default;
-			if (option.type === 'boolean') {
-				return [id, String(value) === 'true'];
-			}
-			if (option.type === 'number') {
-				return [id, Number(value ?? Math.min(option.max ?? Infinity, Math.max(option.min ?? -Infinity, 0)))];
-			}
-			return [
-				id,
-				String(value ?? (option.type === 'select' ? option.choices[0] : option.type === 'color' ? '#000000' : '')),
-			];
-		}),
+		Object.entries(extensionOptions(widget)).map(([id, option]) => [
+			id,
+			option.schema.parse(props.options[id] ?? option.default),
+		]),
 	);
 	const bindings = Object.fromEntries(
 		Object.entries(widget.bindings ?? {}).map(([name, definition]) => {

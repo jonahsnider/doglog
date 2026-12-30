@@ -1,3 +1,4 @@
+import { extensionOptions } from './options';
 import * as z from 'zod';
 import { getTimeRange } from '@/data/data-store';
 import { setHoverTime } from '@/timeline/hover';
@@ -91,28 +92,15 @@ export function handleCommand(
 		}
 		case 'option': {
 			const { id, value } = command;
-			if (!widget.options || !Object.hasOwn(widget.options, id)) {
+			const options = extensionOptions(widget);
+			if (!Object.hasOwn(options, id)) {
 				return;
 			}
-			const option = widget.options[id]!;
-			if (value !== undefined) {
-				if (option.type === 'number') {
-					if (typeof value !== 'number' || value < (option.min ?? -Infinity) || value > (option.max ?? Infinity)) {
-						return;
-					}
-				} else if (option.type === 'boolean') {
-					if (typeof value !== 'boolean') {
-						return;
-					}
-				} else if (
-					typeof value !== 'string' ||
-					(option.type === 'select' && !option.choices?.includes(value)) ||
-					(option.type === 'color' && !/^#[\da-f]{6}$/iu.test(value))
-				) {
-					return;
-				}
+			const encoded = value === undefined ? undefined : z.safeEncode(options[id]!.schema, value);
+			if (encoded && !encoded.success) {
+				return;
 			}
-			props.setOption(id, value === undefined ? undefined : String(value));
+			props.setOption(id, encoded?.data);
 			break;
 		}
 	}

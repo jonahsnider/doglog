@@ -1,3 +1,5 @@
+import * as z from 'zod';
+import { choiceOptions, widgetOptions } from './widget-info.ts';
 import { expect, test } from 'vite-plus/test';
 import { createPane, findPane } from '../panes/layout.ts';
 import { resolveBindings } from './bindings.ts';
@@ -6,13 +8,12 @@ import { optionValues, setWidgetOption } from './options.ts';
 import type { WidgetDefinition, WidgetOptionDefinition } from './widget-definition.ts';
 
 const layout: WidgetOptionDefinition = {
-	kind: 'choice',
 	id: 'layout',
 	label: 'Layout',
-	choices: [
+	...choiceOptions([
 		{ id: 'xbox', label: 'Xbox' },
 		{ id: 'ps4', label: 'PS4' },
-	],
+	]),
 	default: 'xbox',
 	infer: (bindings) => bindings[0]?.name,
 };
@@ -62,4 +63,15 @@ test.each([
 	expect(optionValues(widgetDefinitions.field, field, [], false)['orientation']).toBe(landscape);
 	const picked = { ...field, config: { options: { coordinates, orientation: 'red-left' } } };
 	expect(optionValues(widgetDefinitions.field, picked, [], true)['orientation']).toBe('red-left');
+});
+
+test('typed controls expose their bounds and round-trip saved dashboard values', () => {
+	const { fov } = widgetOptions.field;
+	expect(z.toJSONSchema(fov.schema)).toMatchObject({ type: 'integer', minimum: 30, maximum: 90 });
+	expect(fov.schema.encode(70)).toBe('70');
+	expect(fov.schema.safeEncode(91).success).toBe(false);
+	expect(optionValues(widgetDefinitions.field, widget({ fov: '29' }), [])['fov']).toBe('45');
+	const { serpentine } = widgetOptions.leds;
+	expect(serpentine.schema.decode('off')).toBe(false);
+	expect(serpentine.schema.encode(true)).toBe('on');
 });

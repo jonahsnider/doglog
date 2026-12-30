@@ -3,28 +3,19 @@ import * as z from 'zod';
 import { findPane, type PaneNode, setPaneWidget, type Widget } from '../panes/layout.ts';
 import type { EntryInfo } from '../data/entry-kind.ts';
 import type { OptionValues, WidgetBinding, WidgetDefinition, WidgetOptionDefinition } from './widget-definition.ts';
-import type { WidgetOptionInfo } from './widget-info.ts';
+import { storedOptionSchema, type WidgetOptionInfo } from './widget-info.ts';
 
 const configSchema = z
 	.object({ options: z.record(z.string(), z.unknown()).catch({}) })
 	.catch({ options: {} })
 	.transform((config) => config.options);
 
-function choiceSchema(option: WidgetOptionInfo) {
-	if (option.kind === 'text') {
-		return z.string().regex(option.pattern);
-	}
-	return option.openChoices
-		? z.string().min(1)
-		: z.string().refine((id) => option.choices.some((choice) => choice.id === id));
-}
-
-/** The choice picked for an option, `undefined` when none is, or the saved one isn't valid anymore */
+/** The saved value, or `undefined` if missing or invalid under the current schema. */
 export function pickedOption(widget: Widget | undefined, option: WidgetOptionInfo): string | undefined {
-	return choiceSchema(option).safeParse(configSchema.parse(widget?.config)[option.id]).data;
+	return storedOptionSchema(option).safeParse(configSchema.parse(widget?.config)[option.id]).data;
 }
 
-/** The choice an option's Auto choice uses, `undefined` for options without one. `earlier` has the values of the options before it. */
+/** The value Auto uses, or `undefined` for options without Auto. Inference can depend on earlier options. */
 export function inferredOption<E extends EntryInfo>(
 	option: WidgetOptionDefinition<E>,
 	bindings: readonly WidgetBinding<E>[],
@@ -35,10 +26,10 @@ export function inferredOption<E extends EntryInfo>(
 		return undefined;
 	}
 	const inferred = option.infer(bindings, earlier, mobile);
-	return inferred !== undefined && choiceSchema(option).safeParse(inferred).success ? inferred : option.default;
+	return inferred !== undefined && storedOptionSchema(option).safeParse(inferred).success ? inferred : option.default;
 }
 
-/** Every option's value as the widget uses it: the picked choice, or the inferred one, or the default */
+/** Explicit values take precedence over inferred values and defaults. */
 export function optionValues<E extends EntryInfo>(
 	type: Pick<WidgetDefinition<E>, 'options'>,
 	widget: Widget | undefined,

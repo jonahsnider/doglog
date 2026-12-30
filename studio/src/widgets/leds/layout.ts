@@ -1,8 +1,9 @@
+import { widgetOptions } from '@doglog/dashboards/widgets/widget-info';
 import type { OptionValues } from '@doglog/dashboards/widgets/widget-definition';
 
-export function ledColumns(options: OptionValues) {
+function ledColumns(options: OptionValues) {
 	const columns = Number(options['columns']);
-	return columns > 0 ? columns : 10;
+	return columns > 0 ? columns : Number(widgetOptions.leds.columns.default);
 }
 
 /** Map a buffer index to its physical position, leaving any unused cells at the end of the wiring path. */

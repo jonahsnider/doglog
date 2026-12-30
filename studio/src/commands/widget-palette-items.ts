@@ -135,7 +135,7 @@ export function paneWidgetItems(
 	// A locked dashboard's widgets keep their choices, see the dashboards spec
 	for (const option of dashboard.locked === true ? [] : (type.options ?? [])) {
 		// Text options and ones with a menu have their own controls in the widget options
-		if (option.kind !== 'choice' || option.menu) {
+		if (!('choices' in option) || option.menu) {
 			continue;
 		}
 		const choiceLabel = (id: string) => option.choices.find((choice) => choice.id === id)?.label ?? id;

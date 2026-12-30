@@ -1,4 +1,3 @@
-import { AgentError } from '@doglog/dashboards/agent/agent-error';
 import { getEntry } from '@/data/data-store';
 import { extensionWidgets } from '@/extensions/registration';
 import { getExtensions, type Extension } from '@/extensions/manager';
@@ -15,23 +14,7 @@ export function extensionWidgetType(id: string, extensions: readonly Extension[]
 	if (!widget) {
 		return undefined;
 	}
-	const options = type.options?.map((option) => {
-		const spec = widget.options?.[option.id];
-		if (spec?.type !== 'number') {
-			return option;
-		}
-		return {
-			...option,
-			fromAgent(value: string) {
-				const number = Number(value);
-				if (!Number.isFinite(number) || number < (spec.min ?? -Infinity) || number > (spec.max ?? Infinity)) {
-					throw new AgentError(`Choose a value within the range for ${option.label}.`);
-				}
-				return value;
-			},
-		};
-	});
-	return { ...type, roleIds: Object.keys(widget.bindings ?? {}), ...(options && { options }) };
+	return { ...type, roleIds: Object.keys(widget.bindings ?? {}) };
 }
 
 export const layoutContext = {

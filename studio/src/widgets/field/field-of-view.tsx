@@ -6,7 +6,7 @@ import { widgetOptions } from '@doglog/dashboards/widgets/widget-info';
 import type { OptionControlProps } from '@/widgets/widget-type';
 
 export function FieldOfView({ values, setOption, disabled }: OptionControlProps) {
-	const { id, label, default: defaultFov } = widgetOptions.field.fov;
+	const { id, label, schema, default: defaultFov } = widgetOptions.field.fov;
 	const value = values[id] ?? defaultFov;
 	if (disabled) {
 		return (
@@ -22,8 +22,8 @@ export function FieldOfView({ values, setOption, disabled }: OptionControlProps)
 	}
 	const input = {
 		label,
-		min: 30,
-		max: 90,
+		min: schema.out.minValue!,
+		max: schema.out.maxValue!,
 		value: Number(value),
 		onChange: (degrees: number) => setOption(id, String(degrees)),
 	};

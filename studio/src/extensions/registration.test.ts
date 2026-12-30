@@ -79,3 +79,11 @@ test('disabling and restoring an extension keeps the saved options and private s
 		mode: 'Speed',
 	});
 });
+
+test('a saved number outside the current manifest bounds uses the default without overwriting it', () => {
+	const type = extensionWidgets([extension])[0]!;
+	const widget = { type: type.id, config: { options: { limit: '9', tint: '#ABCDEF' } } };
+	expect(optionValues(type, widget, [])).toMatchObject({ limit: '10', tint: '#ABCDEF' });
+	expect(widget.config.options.limit).toBe('9');
+	expect(optionValues(type, { ...widget, config: { options: { limit: '12.5' } } }, [])['limit']).toBe('12.5');
+});

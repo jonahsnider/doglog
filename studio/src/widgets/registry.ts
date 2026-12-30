@@ -23,7 +23,7 @@ import { Graph } from '@/widgets/graph/graph';
 import { Histogram } from '@/widgets/histogram/histogram';
 import { widgetIcons } from '@/widgets/icons';
 import { colorChannelMax } from '@doglog/dashboards/widgets/leds';
-import { Leds, LedColumns } from '@/widgets/leds/leds';
+import { Leds } from '@/widgets/leds/leds';
 import { robotOptionParts } from '@/widgets/robot/robot-option';
 import { Swerve } from '@/widgets/swerve/swerve';
 import { swerveRoles } from '@doglog/dashboards/widgets/swerve/roles';
@@ -84,7 +84,7 @@ export const allWidgetTypes: readonly WidgetType[] = [
 	{
 		...definition('leds'),
 		hotkey: 'L',
-		options: withDeviceOptions(widgetDefinitions.leds, { columns: { control: LedColumns }, start: { dropdown: true } }),
+		options: withDeviceOptions(widgetDefinitions.leds, { start: { dropdown: true } }),
 		component: Leds,
 	},
 	{

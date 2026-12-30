@@ -9,16 +9,14 @@ const id = z
 const name = z.string().trim().min(1);
 const path = z.string().regex(/^(?:\.\/)?(?:[\w@+ -][\w@+. -]*\/)*[\w@+ -][\w@+. -]*$/u);
 const binding = z.strictObject({ name, type: name, default: name.optional(), multiple: z.boolean().optional() });
+export const optionColor = z.string().regex(/^#[\da-f]{6}$/iu);
 const option = z
 	.discriminatedUnion('type', [
 		z.strictObject({ name, type: z.literal('string'), default: z.string().optional() }),
 		z.strictObject({
 			name,
 			type: z.literal('color'),
-			default: z
-				.string()
-				.regex(/^#[\da-f]{6}$/iu)
-				.optional(),
+			default: optionColor.optional(),
 		}),
 		z.strictObject({ name, type: z.literal('boolean'), default: z.boolean().optional() }),
 		z.strictObject({

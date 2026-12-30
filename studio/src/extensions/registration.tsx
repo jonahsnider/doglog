@@ -1,3 +1,5 @@
+import * as z from 'zod';
+import { extensionOptions } from './options';
 import { Icon } from '@astryxdesign/core/Icon';
 import BlocksIcon from 'lucide-react/icons/blocks';
 import { useDragOperation } from '@dnd-kit/react';
@@ -7,115 +9,22 @@ import { strFromU8 } from 'fflate';
 import { lookup } from 'mrmime';
 import { CollapsibleLegend } from '@/widgets/legend/collapsible-legend';
 import { Legend } from '@/widgets/legend/legend';
-import { Field } from '@astryxdesign/core/Field';
-import { HStack } from '@astryxdesign/core/Layout';
-import { Code } from '@astryxdesign/core/Code';
-import { NumberInput } from '@astryxdesign/core/NumberInput';
-import { TextInput } from '@astryxdesign/core/TextInput';
 import { entryKinds } from '@doglog/dashboards/data/entry-kind';
 import { findPane } from '@doglog/dashboards/panes/layout';
 import { pickedOption } from '@doglog/dashboards/widgets/options';
-import { useId, useRef } from 'react';
+import { useRef } from 'react';
 import { supportsExtensions } from '@/embed/mode';
-import type { WidgetType, WidgetOption, OptionControlProps, WidgetProps } from '@/widgets/widget-type';
+import type { WidgetType, WidgetProps } from '@/widgets/widget-type';
 import { ExtensionFrame } from './frame';
 import { extensionFiles, getExtensions, useExtensions, type Extension } from './manager';
 import type { ExtensionWidget } from './manifest';
 
-type Option = NonNullable<ExtensionWidget['options']>[string];
-
-function extensionOption(id: string, option: Option): WidgetOption {
-	const label = option.name;
-	if (option.type === 'boolean') {
-		return {
-			id,
-			label,
-			kind: 'choice',
-			choices: [
-				{ id: 'false', label: 'Off' },
-				{ id: 'true', label: 'On' },
-			],
-			default: String(option.default ?? false),
-		};
-	}
-	if (option.type === 'select') {
-		const choices = option.choices.map((value) => ({ id: value, label: value }));
-		return {
-			id,
-			label,
-			kind: 'choice',
-			choices,
-			dropdown: true,
-			default: option.default ?? choices[0]!.id,
-		};
-	}
-	const text = { id, label, kind: 'text' as const, description: label };
-	if (option.type === 'number') {
-		const initial = Math.min(option.max ?? Infinity, Math.max(option.min ?? -Infinity, 0));
-		return {
-			...text,
-			default: String(option.default ?? initial),
-			pattern: /^-?\d+(?:\.\d+)?(?:e[+-]?\d+)?$/iu,
-			control: ({ disabled, values, setOption }) => (
-				<NumberInput
-					label={label}
-					size="sm"
-					width="100%"
-					isReadOnly={disabled}
-					min={option.min}
-					max={option.max}
-					value={Number(values[id])}
-					onChange={(value) => setOption(id, String(value))}
-				/>
-			),
-		};
-	}
-	if (option.type === 'color') {
-		return {
-			...text,
-			default: option.default ?? '#000000',
-			pattern: /^#[\da-f]{6}$/iu,
-			control: function ColorControl({ values, setOption }: OptionControlProps) {
-				const input = useId();
-				return (
-					<Field label={label} inputID={input}>
-						<HStack gap={3} vAlign="center">
-							<input
-								id={input}
-								type="color"
-								value={values[id]}
-								onChange={(event) => setOption(id, event.currentTarget.value)}
-							/>
-							<Code color="secondary">{values[id]}</Code>
-						</HStack>
-					</Field>
-				);
-			},
-		};
-	}
-	return {
-		...text,
-		default: option.default ?? '',
-		pattern: /[\s\S]*/u,
-		control: ({ disabled, values, setOption }) => (
-			<TextInput
-				label={label}
-				size="sm"
-				width="100%"
-				isReadOnly={disabled}
-				value={values[id] ?? ''}
-				onChange={(value) => setOption(id, value)}
-			/>
-		),
-	};
-}
-
 const stateOption = {
 	id: 'extensionState',
-	kind: 'text',
+	schema: z.string(),
 	label: 'Widget state',
 	description: 'Saved widget state',
-	pattern: /[\s\S]*/u,
+
 	default: '',
 } as const;
 
@@ -174,7 +83,7 @@ function registerWidget(extension: Extension, widget: ExtensionWidget): WidgetTy
 			return unused.find(({ id }) => widget.bindings?.[id]?.default === entry.name) ?? unused[0] ?? roles[0];
 		},
 		defaultEntryNames: defaults,
-		options: Object.entries(widget.options ?? {}).map(([id, option]) => extensionOption(id, option)),
+		options: Object.values(extensionOptions(widget)),
 		rendersEmpty: true,
 		component: function ExtensionRenderer(props: WidgetProps) {
 			// Keep drag events in Studio while the pointer crosses the iframe.

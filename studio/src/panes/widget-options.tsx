@@ -1,3 +1,4 @@
+import { ValueControl } from './value-control';
 import { Icon } from '@astryxdesign/core/Icon';
 import { IconButton } from '@astryxdesign/core/IconButton';
 import {
@@ -91,9 +92,32 @@ export function WidgetOptions({
 								Unlock the dashboard to change its options.
 							</Text>
 						)}
-						{options.map((option) =>
-							option.kind === 'text' ? (
-								option.control && (
+						{options.map((option) => {
+							const value = values[option.id] ?? option.default;
+							const onChange = (next: string | undefined) => onOptionChange(option.id, next);
+							if ('choices' in option) {
+								return option.menu ? (
+									<MenuOptionControl
+										key={option.id}
+										option={option}
+										menu={option.menu}
+										value={value}
+										disabled={disabled}
+										onChange={onChange}
+									/>
+								) : (
+									<OptionControl
+										key={option.id}
+										option={option}
+										picked={pickedOption(widget, option)}
+										infer={() => inferredOption(option, bindings, values, mobile)}
+										disabled={disabled}
+										onChange={onChange}
+									/>
+								);
+							}
+							if (option.control) {
+								return (
 									<fieldset key={option.id} disabled={disabled} {...stylex.props(styles.fieldset)}>
 										<option.control
 											disabled={disabled}
@@ -103,27 +127,12 @@ export function WidgetOptions({
 											closeOptions={() => setOpen(false)}
 										/>
 									</fieldset>
-								)
-							) : option.menu ? (
-								<MenuOptionControl
-									key={option.id}
-									option={option}
-									menu={option.menu}
-									value={values[option.id] ?? option.default}
-									disabled={disabled}
-									onChange={(value) => onOptionChange(option.id, value)}
-								/>
-							) : (
-								<OptionControl
-									key={option.id}
-									option={option}
-									picked={pickedOption(widget, option)}
-									infer={() => inferredOption(option, bindings, values, mobile)}
-									disabled={disabled}
-									onChange={(value) => onOptionChange(option.id, value)}
-								/>
-							),
-						)}
+								);
+							}
+							return option.format === 'custom' ? null : (
+								<ValueControl key={option.id} option={option} value={value} disabled={disabled} onChange={onChange} />
+							);
+						})}
 					</VStack>
 				)
 			}
@@ -143,8 +152,7 @@ export function WidgetOptions({
 }
 
 /** An option picked from choices */
-type ChoiceOption = Extract<WidgetOption, { kind: 'choice' }>;
-
+type ChoiceOption = Extract<WidgetOption, { choices: readonly unknown[] }>;
 function OptionControl({
 	option,
 	picked,
