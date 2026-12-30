@@ -208,7 +208,10 @@ private fun LazyListScope.runs(
         item(key = "day:$date") {
             DaySection(date, runs, shown, if (searching) null else ({ expand(date, !shown) }))
         }
-        if (shown) items(runs, key = { it.getString("id") }) { TeamRun(s, it) }
+        if (shown)
+            itemsIndexed(runs, key = { _, run -> run.getString("id") }) { index, run ->
+                TeamRun(s, run, index to runs.size)
+            }
     }
     if (days.isEmpty())
         item {
@@ -271,9 +274,64 @@ private fun DaySection(
     }
 }
 
+/** A run's match code, filled by how much the match matters, or an icon for runs outside matches. */
+@Composable
+private fun RunBadge(run: JSONObject) {
+    val colors = MaterialTheme.colorScheme
+    val (container, content) =
+        when (run.getString("kind")) {
+            "elimination" -> colors.primary to colors.onPrimary
+            "qualification" -> colors.primaryContainer to colors.onPrimaryContainer
+            else -> colors.surfaceContainerHighest to colors.onSurfaceVariant
+        }
+    val style = MaterialTheme.typography.labelLarge
+    val width = with(LocalDensity.current) { style.fontSize.toDp() * 3.6f }
+    Surface(shape = MaterialTheme.shapes.small, color = container, contentColor = content) {
+        Box(
+            Modifier.widthIn(min = width).heightIn(min = 32.dp).padding(horizontal = 6.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            val code = run.opt("matchCode") as? String
+            if (code == null) Icon(Icons.Default.Description, null, Modifier.size(18.dp))
+            else Text(code, style = style)
+        }
+    }
+}
+
+/** A run's badge, start time, event and details. */
+@Composable
+private fun RunItem(
+    run: JSONObject,
+    segment: Pair<Int, Int>,
+    date: String? = null,
+    menu: MutableState<Boolean>? = null,
+    end: @Composable (() -> Unit)? = null,
+    action: () -> Unit,
+) {
+    val time = run.opt("time") as? String
+    val event = run.opt("event") as? String
+    val name = run.rows("logs").first().getString("name")
+    // Undated matches have their event to go by
+    val title = time ?: if (run.isNull("matchCode")) name else event ?: name
+    val length = (run.opt("length") as? String).orEmpty()
+    Item(
+        title,
+        run.getString("files"),
+        detailLines = Int.MAX_VALUE,
+        secondaryTitle = event.orEmpty().takeIf { it != title }.orEmpty(),
+        titleEnd = date ?: length,
+        detailEnd = if (date == null) "" else length,
+        leading = { RunBadge(run) },
+        menu = menu,
+        end = end,
+        segment = segment,
+        action = action,
+    )
+}
+
 /** A run opens its robot logs. Its menu offers the rest. */
 @Composable
-private fun TeamRun(s: Session, run: JSONObject) {
+private fun TeamRun(s: Session, run: JSONObject, segment: Pair<Int, Int>) {
     val logs = run.rows("logs")
     val ids = run.getJSONArray("defaultLogs")
     val defaults = (0 until ids.length()).map { ids.getString(it) }.toSet()
@@ -281,21 +339,11 @@ private fun TeamRun(s: Session, run: JSONObject) {
     val match = run.opt("matchCode") as? String
     val time = run.opt("time") as? String
     val title = match ?: time ?: logs.first().getString("name")
-    val detail =
-        listOfNotNull(
-                time.takeIf { match != null },
-                run.opt("length") as? String,
-                run.getString("files"),
-            )
-            .filter { it.isNotEmpty() }
-            .joinToString("\u2003")
     val menu = remember { mutableStateOf(false) }
     var choosing by remember(menu.value) { mutableStateOf<Pair<String, (JSONObject) -> Unit>?>(null) }
-    Item(
-        title,
-        detail,
-        detailLines = Int.MAX_VALUE,
-        secondaryTitle = match?.let { (run.opt("event") as? String).orEmpty() },
+    RunItem(
+        run,
+        segment,
         menu = menu,
         end = {
             Box {
@@ -587,47 +635,18 @@ fun RecentLogs(s: Session) {
                         )
                 )
             }
-        var previousSection: String? = null
-        for (run in if (showAll) all else all.take(5)) {
-            val section = run.getString("section")
-            if (showAll && section != previousSection) Section(section)
-            previousSection = section
-            val logs = run.rows("logs")
-            val match = run.optString("matchCode").takeUnless { run.isNull("matchCode") }
-            val time = run.optString("time").takeUnless { run.isNull("time") }
-            val title = match ?: time ?: logs.first().getString("name")
-            val event = match?.let { (run.opt("event") as? String).orEmpty() }
-            val length = run.optString("length").takeUnless { run.isNull("length") }
-            val matchTime = time.takeIf { match != null }
-            val top = if (showAll) length else run.getString("shortDate")
-            val bottom = if (showAll) matchTime else matchTime ?: length
-            val stacked = LocalDensity.current.fontScale >= 1.3f
-            val detail =
-                listOfNotNull(
-                        run.getString("files").takeIf { it.isNotEmpty() },
-                        length.takeIf { !showAll && matchTime != null },
-                        top.takeIf { stacked },
-                        bottom.takeIf { stacked },
-                    )
-                    .joinToString("\u2003")
-            Item(
-                title,
-                detail,
-                detailLines = Int.MAX_VALUE,
-                secondaryTitle = event,
-                end =
-                    if (stacked || (top == null && bottom == null)) null
-                    else
-                        ({
-                            Column(horizontalAlignment = Alignment.End) {
-                                if (top != null)
-                                    Text(top, style = MaterialTheme.typography.bodyMedium)
-                                if (bottom != null)
-                                    Text(bottom, style = MaterialTheme.typography.bodyMedium)
-                            }
-                        }),
-            ) {
-                s.openRun(logs, local)
+        val sections =
+            if (showAll) all.groupBy { it.getString("section") } else mapOf("" to all.take(5))
+        for ((section, shown) in sections) {
+            if (showAll) Section(section)
+            shown.forEachIndexed { index, run ->
+                RunItem(
+                    run,
+                    index to shown.size,
+                    date = if (showAll) null else run.getString("shortDate"),
+                ) {
+                    s.openRun(run.rows("logs"), local)
+                }
             }
         }
         if (all.size > 5 && !showAll) {

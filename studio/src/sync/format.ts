@@ -49,10 +49,10 @@ export function formatRunDuration(seconds: number): string {
 	}
 	const minutes = Math.round(seconds / 60);
 	if (minutes < 60) {
-		return `~${minuteFormat.format(minutes)}`;
+		return minuteFormat.format(minutes);
 	}
 	const hours = Math.round(seconds / 3600);
-	return hours < 24 ? `~${hourFormat.format(hours)}` : `~${dayDurationFormat.format(Math.round(seconds / 86_400))}`;
+	return hours < 24 ? hourFormat.format(hours) : dayDurationFormat.format(Math.round(seconds / 86_400));
 }
 
 export const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`;

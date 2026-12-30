@@ -107,6 +107,12 @@ Studio SHALL use the shared runs table, search, selection and shortcuts to brows
 - **AND** checking whether transfers are paused does not rescan the log directories
 - **AND** an unrecognized file name appears as its own run dated by its modification time
 
+#### Scenario: Browse robot logs on a phone
+
+- **WHEN** a student opens the logs page on a phone
+- **THEN** each run's size ends the line with its name or start time, and its file counts and storage go below
+- **AND** a name that doesn't fit ends in an ellipsis
+
 #### Scenario: Review a renamed test
 
 - **WHEN** a student selects a descriptively named log on USB

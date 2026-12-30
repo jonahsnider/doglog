@@ -168,7 +168,7 @@ test('recent runs merge local copies with team files, newest first and undated l
 	});
 	expect(runs).toMatchObject([
 		{ id: other, logs: [{ id: 'b', name: 'practice.wpilog' }] },
-		{ id: runId, duration: 140, files: '', length: '~2 minutes', logs: [{ id: 'a', name, localPath: path }] },
+		{ id: runId, duration: 140, files: '', length: '2 minutes', logs: [{ id: 'a', name, localPath: path }] },
 		{ id: undated, date: 'No date', time: null, files: '2 logs', logs: [{ id: 'c' }] },
 	]);
 });

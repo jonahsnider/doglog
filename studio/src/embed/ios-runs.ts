@@ -25,6 +25,7 @@ function runDetails(run: Run, section: string) {
 		time: run.start === 0 ? null : time.format(run.start),
 		match: runMatchLabel(run) ?? null,
 		event: run.event ?? null,
+		kind: run.kind,
 		matchCode: runMatchCode(run) ?? null,
 		duration: run.duration ?? null,
 		shortDate: recentRunDate(run.start),
@@ -95,7 +96,6 @@ export function runDays(data: CloudRuns) {
 			{
 				id: run.id,
 				...runDetails(run, sectionFor(run.start)),
-				kind: run.kind,
 				link: `https://doglog.studio${runPathname(run)}`,
 				logs,
 				/** The logs opening the run opens */

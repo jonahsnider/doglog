@@ -88,6 +88,7 @@ struct CloudLogs: View {
         }
       }
     }
+    .listSectionSpacing(.compact)
     .navigationTitle(path.split(separator: "/").last.map(String.init) ?? "Team logs")
     .searchable(
       text: $search, placement: .navigationBarDrawer(displayMode: .always),
@@ -204,6 +205,33 @@ struct TeamFiles {
   }
 }
 
+/// A run's match code, filled by how much the match matters, or an icon for runs outside matches.
+private struct RunBadge: View {
+  let run: Cloud.Run
+
+  var body: some View {
+    let elimination = run.kind == "elimination"
+    let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
+    ZStack {
+      Text(verbatim: "Q888").hidden().accessibilityHidden(true)
+      if let code = run.matchCode {
+        Text(code).foregroundStyle(elimination ? Color(.systemBackground) : .primary)
+      } else {
+        Image(systemName: "doc.text").foregroundStyle(.secondary).accessibilityHidden(true)
+      }
+    }
+    .font(.footnote.weight(.semibold)).monospacedDigit().fixedSize()
+    .padding(.horizontal, 6).padding(.vertical, 6)
+    .background {
+      switch run.kind {
+      case "elimination": shape.fill(.tint)
+      case "qualification": shape.fill(.tint.opacity(0.25))
+      default: shape.fill(.fill.tertiary)
+      }
+    }
+  }
+}
+
 private struct RunLabel: View {
   let run: Cloud.Run
   var recent = false
@@ -211,38 +239,48 @@ private struct RunLabel: View {
   @Environment(\.dynamicTypeSize) private var typeSize
 
   var body: some View {
-    let matchTime = run.match == nil ? nil : run.time
-    let detail = [run.files, recent && matchTime != nil ? run.length : nil].compactMap { $0 }.filter { !$0.isEmpty }
-      .joined(separator: "\u{2003}")
-    let top = recent ? run.shortDate : run.length
-    let bottom = recent ? (matchTime ?? run.length) : matchTime
-    HStack {
-      if pending {
-        ProgressView()
-      }
-      let stacked = typeSize.isAccessibilitySize
-      let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
-      layout {
-        VStack(alignment: .leading) {
-          if let code = run.matchCode {
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-              ZStack(alignment: .trailing) {
-                Text(verbatim: "Q888").hidden().accessibilityHidden(true)
-                Text(code)
-              }
-              .fontWeight(.medium).monospacedDigit().fixedSize().layoutPriority(1)
-              if let event = run.event { Text(event).font(.subheadline).foregroundStyle(.secondary) }
+    let stacked = typeSize.isAccessibilitySize
+    let layout =
+      stacked ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout(spacing: 12))
+    layout {
+      RunBadge(run: run).opacity(pending ? 0 : 1).overlay { if pending { ProgressView() } }
+      VStack(alignment: .leading, spacing: 2) {
+        line(trailing: recent ? run.shortDate : run.length) {
+          HStack(alignment: .firstTextBaseline, spacing: 8) {
+            if let title = run.time ?? (run.match == nil ? run.title : nil) {
+              Text(title).fontWeight(.medium).monospacedDigit()
             }
-          } else {
-            Text(run.title)
+            if let event = run.event { Text(event).font(.subheadline).foregroundStyle(.secondary) }
           }
-          if !detail.isEmpty { Text(detail).font(.subheadline).foregroundStyle(.secondary) }
-        }.frame(maxWidth: .infinity, alignment: .leading)
-        VStack(alignment: stacked ? .leading : .trailing) {
-          if let top { Text(top) }
-          if let bottom { Text(bottom) }
-        }.font(.subheadline).foregroundStyle(.secondary)
+        }
+        let length = recent ? run.length : nil
+        if !run.files.isEmpty || length != nil {
+          line(trailing: length) { Text(run.files).font(.subheadline).foregroundStyle(.secondary) }
+        }
       }
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
+    }
+  }
+
+  /// Moves the trailing text to its own line when it doesn't fit.
+  @ViewBuilder private func line(trailing: String?, @ViewBuilder content: () -> some View) -> some View {
+    if let trailing {
+      let content = content()
+      let end = Text(trailing).font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
+      ViewThatFits(in: .horizontal) {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+          content
+          Spacer(minLength: 0)
+          end
+        }
+        VStack(alignment: .leading, spacing: 2) {
+          content
+          end
+        }
+      }
+    } else {
+      content()
     }
   }
 }
@@ -276,7 +314,8 @@ private struct TeamRunRow: View {
       Button {
         actions.open(run.id, run.logsToOpen)
       } label: {
-        RunLabel(run: run).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
+        RunLabel(run: run).padding(.vertical, 4).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+          .contentShape(Rectangle())
       }
       .buttonStyle(.plain)
       .accessibilityHint("Opens the run without saving it to Files.")
@@ -286,7 +325,8 @@ private struct TeamRunRow: View {
         Menu {
           menu
         } label: {
-          Image(systemName: "ellipsis").frame(width: 44, height: 44).contentShape(Rectangle())
+          Image(systemName: "ellipsis").foregroundStyle(Color.secondary).frame(width: 44, height: 44)
+            .contentShape(Rectangle())
         }
         .accessibilityLabel("Actions for \(run.title)")
       }

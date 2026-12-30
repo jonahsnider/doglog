@@ -373,7 +373,7 @@ Studio SHALL keep changes to the team's runs that it can't save to Cloud yet, in
 
 ### Requirement: Runs table
 
-The Logs page SHALL show runs from the sync folder and Cloud in one table, newest first, grouped by start date with each section's events. Each row MUST show the run's match or start time, its approximate duration, its log and video counts unless it has only one log and no videos, and its status (see Run status). For matches, the row MUST show the match code first, followed by the event in secondary text when available. Hovering the name MUST show a frame from its first video.
+The Logs page SHALL show runs from the sync folder and Cloud in one table, newest first, grouped by start date with each section's events. Rows MUST omit the date already shown in the heading. Hovering a run's name MUST show a frame from its first video.
 
 #### Scenario: Browse runs by start date
 
@@ -381,12 +381,6 @@ The Logs page SHALL show runs from the sync folder and Cloud in one table, newes
 - **THEN** each local calendar day has its own heading, with Today and Yesterday for the two most recent calendar days
 - **AND** older headings include the weekday, month and day, plus the year outside the current year
 - **AND** each row omits the date already shown in the heading
-
-#### Scenario: Inspect a duration
-
-- **GIVEN** a run lasted 1,143.107 seconds and its row shows `~19 minutes`
-- **WHEN** a member hovers over or focuses the duration label
-- **THEN** its tooltip shows `19:03.11`, rounded to hundredths, with an hours field for durations of one hour or more after rounding
 
 #### Scenario: Offline at an event
 
@@ -399,6 +393,29 @@ The Logs page SHALL show runs from the sync folder and Cloud in one table, newes
 - **GIVEN** a member uploaded `phone.mov` to a folder without a date in its path
 - **WHEN** the user opens the Logs page
 - **THEN** it shows first, under a heading saying it has no date, instead of at the end of the runs table
+
+### Requirement: Run rows
+
+Each run in the runs table and in Team logs on iOS and Android SHALL start with a badge, followed by its start time, its event in secondary text when available, its approximate duration, its log and video counts unless it has only one log and no videos, and its status (see Run status). The badge MUST show a match's code, or an icon for other runs.
+
+#### Scenario: Find the eliminations in a day
+
+- **GIVEN** a day has practice, qualification and elimination matches, and runs outside matches
+- **WHEN** a member looks through the day's runs
+- **THEN** elimination badges stand out most, followed by qualification badges
+- **AND** start times line up between matches and other runs
+
+#### Scenario: Browse runs on a phone
+
+- **WHEN** a member opens the run viewer on a phone
+- **THEN** each run's duration ends the line with its start time, and its file counts go below the time
+- **AND** a duration that doesn't fit goes on its own line
+
+#### Scenario: Inspect a duration
+
+- **GIVEN** a run lasted 1,143.107 seconds and its row in a wide window shows `19 minutes`
+- **WHEN** a member hovers over or focuses the duration label
+- **THEN** its tooltip shows `19:03.11`, rounded to hundredths, with an hours field for durations of one hour or more after rounding
 
 ### Requirement: Run status
 
@@ -413,7 +430,7 @@ Local runs SHALL show when they aren't uploaded or how far their upload has prog
 
 ### Requirement: Select runs
 
-Members SHALL be able to select one run, a range, or all search results. The table header SHALL offer actions for the selection: save to this computer, fill in details, and remove missing files. Changing the search MUST clear the selection and its range anchor.
+Members SHALL be able to select one run, a range, or all search results. With a mouse, a run's checkbox and menu MUST only show while the run is hovered or focused, or while any run is selected. Without one, they MUST always show. The table header SHALL offer actions for the selection: save to this computer, fill in details, and remove missing files. Changing the search MUST clear the selection and its range anchor.
 
 #### Scenario: Toggle a run without opening it
 

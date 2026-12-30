@@ -1,5 +1,6 @@
 // oxlint-disable max-lines -- The table's columns, search, and actions share its helpers
 import { iconStyles } from '../components/icon.stylex';
+import { runRowMarker } from './markers.stylex';
 import { Icon } from '@astryxdesign/core/Icon';
 import { HStack, StackItem, VStack } from '@astryxdesign/core/Layout';
 import { Link } from '@astryxdesign/core/Link';
@@ -58,7 +59,7 @@ import { TextMorph } from '@/components/text-morph';
 import { groupBy } from '@/lib/group-by';
 import { useMobileLayout } from '@/lib/mobile-layout';
 import { youtubeId } from '@/storage/format';
-import { count, fileCounts, formatRunDuration, formatSize, runMatchLabel, runName, runTime } from '@/sync/format';
+import { count, fileCounts, formatRunDuration, formatSize, runMatchLabel, runName } from '@/sync/format';
 import { runMenu } from '@/storage/log-links';
 import { useStorageUrl } from '@/storage/media';
 import { useCanReachStorage } from '@/storage/listing';
@@ -67,9 +68,9 @@ import { onDayChange, runSectionFor } from '@/storage/run-section';
 import { savableLogs, saveRuns } from '@/storage/save-runs';
 import { isOnThisComputer, isUploaded, missingFiles, openableLogs, runKinds, thisDevice } from '@/storage/runs';
 import type { UploadStatus } from '@/storage/uploads';
-import { RunLabel } from '@/sync/run-label';
+import { RunBadge, RunLabel } from '@/sync/run-label';
 import type { Run, RunLog, RunVideo } from '@/sync/runs';
-import { formatRoughDuration, formatTime } from '@/timeline/format-time';
+import { formatTime } from '@/timeline/format-time';
 
 const styles = stylex.create({
 	thumbnail: {
@@ -94,22 +95,64 @@ const styles = stylex.create({
 		transitionTimingFunction: easeVars['--ease-move'],
 	},
 	hiddenStatus: { paddingInline: 0, opacity: 0, visibility: 'hidden' },
+	runLabel: {
+		display: 'inline-flex',
+		alignItems: 'center',
+		gap: spacingVars['--spacing-3'],
+		minWidth: 0,
+		maxWidth: '100%',
+	},
+	runText: { display: 'flex', flexDirection: 'column', minWidth: 0 },
+	// The text at the end moves to its own line when it doesn't fit
+	runLine: {
+		display: 'flex',
+		flexWrap: 'wrap',
+		alignItems: 'center',
+		justifyContent: 'space-between',
+		columnGap: spacingVars['--spacing-2'],
+	},
+	// Lets long names truncate
+	link: { minWidth: 0 },
+	// The link wraps its content in a span that only fills a block
+	fillLink: { display: 'block', width: '100%', textAlign: 'start' },
+	fill: { width: '100%' },
 	duration: { whiteSpace: 'normal' },
+	// Rounds the hover and selection fills, a row's background ignores its border radius
+	runRow: { clipPath: `inset(0 round ${radiusVars['--radius-element']})` },
+	// Keep rows quiet until they're pointed at or something is selected
+	rowControl: {
+		opacity: {
+			default: 1,
+			'@media (hover: hover)': {
+				default: 0,
+				[stylex.when.ancestor(':hover', runRowMarker)]: 1,
+				[stylex.when.ancestor(':focus-within', runRowMarker)]: 1,
+				':has([aria-expanded="true"])': 1,
+			},
+		},
+	},
 	status: { display: 'flex', alignItems: 'center', gap: spacingVars['--spacing-1'] },
 	locationIcon: { marginInline: 'auto' },
-	// Section rows are quiet dividers, not data, so they don't take the hover fill
+	// Section rows are headings, not data, so they don't take the hover fill
 	sectionRow: { backgroundColor: 'transparent' },
+	sectionCell: {
+		paddingInline: 0,
+		paddingTop: spacingVars['--spacing-5'],
+		paddingBottom: spacingVars['--spacing-1-5'],
+	},
 	spacer: { padding: 0, borderWidth: 0 },
 	sectionToggle: {
 		display: 'flex',
 		alignItems: 'center',
-		gap: spacingVars['--spacing-1'],
 		padding: 0,
 		borderWidth: 0,
 		backgroundColor: 'transparent',
 		color: colorVars['--color-text-secondary'],
 		cursor: 'pointer',
 	},
+	sectionLabel: { display: 'flex', alignItems: 'baseline', gap: spacingVars['--spacing-3'] },
+	// Centers the chevron over the checkboxes and lines the heading up with the runs' badges
+	sectionChevron: { display: 'flex', justifyContent: 'center', width: 44 },
 	chevron: { transitionProperty: 'transform', transitionDuration: '150ms' },
 	expanded: { transform: 'rotate(90deg)' },
 });
@@ -138,7 +181,7 @@ function suggestRunFilters(field: PowerSearchField): PowerSearchField {
  * Whether a run is uploading, isn't uploaded yet, or has files missing from storage, and in the desktop app, whether
  * opening an uploaded run downloads it or opens it from this computer
  */
-function runBadge(
+function runStatus(
 	run: Run,
 	hasStorage: boolean,
 	upload: UploadStatus,
@@ -167,6 +210,46 @@ function runBadge(
 		: { icon: CloudIcon, label: 'In Cloud', iconOnly: true };
 }
 
+const totalSize = (run: Run) => formatSize(run.logs.reduce((sum, log) => sum + log.size, 0));
+
+/** The columns between a run's name and its status, which phones show beside the name instead */
+function detailColumns(robot: boolean): TableColumn<RunItem>[] {
+	const columns: TableColumn<RunItem>[] = [];
+	if (robot) {
+		columns.push({
+			key: 'size',
+			header: 'Size',
+			width: pixel(172),
+			align: 'end',
+			renderCell: ({ run }) => totalSize(run),
+		});
+	} else {
+		columns.push({
+			key: 'duration',
+			header: 'Duration',
+			width: pixel(172),
+			align: 'start',
+			renderCell: ({ run }) =>
+				run.duration === undefined ? undefined : (
+					<div {...stylex.props(styles.duration)}>
+						<Tooltip content={formatTime(run.duration * 1_000_000, 0, 'clock')} hasHoverIndication={false}>
+							<Text color="secondary" hasTabularNumbers>
+								{formatRunDuration(run.duration)}
+							</Text>
+						</Tooltip>
+					</div>
+				),
+		});
+	}
+	columns.push({
+		key: 'files',
+		header: 'Files',
+		width: proportional(2),
+		renderCell: ({ run }) => <Text color="secondary">{fileCounts(run)}</Text>,
+	});
+	return columns;
+}
+
 function statusColumn({
 	shown,
 	mobile,
@@ -185,13 +268,13 @@ function statusColumn({
 	const openingKey = opening && runId(opening);
 	const visible =
 		robot !== undefined ||
-		shown.some(({ key, run }) => key === openingKey || runBadge(run, hasStorage, upload) !== undefined);
+		shown.some(({ key, run }) => key === openingKey || runStatus(run, hasStorage, upload) !== undefined);
 	const width = mobile ? 52 : 112;
 	return {
 		key: 'status',
 		header: robot ? 'Storage' : mobile ? <VisuallyHidden>Status</VisuallyHidden> : 'Status',
-		width: pixel(robot ? (mobile ? 96 : 128) : visible ? width : 0),
-		align: mobile && !robot ? 'center' : 'start',
+		width: pixel(robot ? 128 : visible ? width : 0),
+		align: mobile ? 'center' : 'start',
 		renderCell: ({ key, run }) => {
 			if (key === openingKey) {
 				if (mobile) {
@@ -209,7 +292,7 @@ function statusColumn({
 			if (robot) {
 				return robot.storage(run);
 			}
-			const badge = runBadge(run, hasStorage, upload);
+			const badge = runStatus(run, hasStorage, upload);
 			if (!badge) {
 				return null;
 			}
@@ -223,14 +306,25 @@ function statusColumn({
 			if (mobile || badge.iconOnly === true) {
 				return (
 					<Tooltip content={badge.label}>
-						<Icon icon={badge.icon} size="sm" color="secondary" label={badge.label} xstyle={styles.locationIcon} />
+						<Icon
+							icon={badge.icon}
+							size="sm"
+							color={badge.icon === TriangleAlertIcon ? 'warning' : 'secondary'}
+							label={badge.label}
+							xstyle={styles.locationIcon}
+						/>
 					</Tooltip>
 				);
 			}
 			return (
 				<Text type="supporting" color="secondary" hasTabularNumbers>
 					<span {...stylex.props(styles.status)}>
-						<Icon icon={badge.icon} size="xsm" xstyle={iconStyles.inline} />
+						<Icon
+							icon={badge.icon}
+							size="xsm"
+							color={badge.icon === TriangleAlertIcon ? 'warning' : 'inherit'}
+							xstyle={iconStyles.inline}
+						/>
 						<TextMorph as="span">{badge.label}</TextMorph>
 					</span>
 				</Text>
@@ -283,7 +377,7 @@ type RunItem = {
 	key: string;
 	run: Run;
 	sectionName?: string;
-	section?: { name: string; label: string; count: number; collapsed: boolean };
+	section?: { name: string; events: string; count: number; collapsed: boolean };
 	/** The spacer's height */
 	spacer?: number;
 };
@@ -291,20 +385,30 @@ type RunItem = {
 /** Rows are about this tall in the compact table, the virtualizer measures the rows it renders */
 const rowHeight = 38;
 
+/** The key of the column `useTableSelection` adds */
+const selectionColumn = '__xds_selection';
+
 const isRunRow = (item: RunItem) => item.section === undefined && item.spacer === undefined;
 
 /** The run's name, which opens it, with a frame from its first video in a tooltip */
 function RunName({
 	run,
+	mobile,
 	onOpen,
 	robot,
 }: {
 	robot: RobotActions | undefined;
 	run: Run;
+	/** Phones show the run's details here, since the table has fewer columns */
+	mobile: boolean;
 	onOpen: (run: Run, logs?: readonly RunLog[]) => void;
 }) {
 	const link = useRef<HTMLAnchorElement | HTMLButtonElement>(null);
 	const [video] = run.videos;
+	const length = run.duration === undefined ? undefined : formatRunDuration(run.duration);
+	const end = robot ? totalSize(run) : length;
+	const files = fileCounts(run);
+	const storage = robot?.storage(run);
 	return (
 		<span {...stylex.props(styles.title)}>
 			{/* Option-click or Alt-click opens its vendor logs too */}
@@ -313,8 +417,34 @@ function RunName({
 				isDisabled={robot?.paused}
 				onClick={(event) => onOpen(run, event.altKey ? (robot ? run.logs : openableLogs(run)) : undefined)}
 				type="inherit"
+				color="primary"
+				xstyle={[styles.link, mobile && styles.fillLink]}
 			>
-				{robot?.name(run) ?? <RunLabel run={run} />}
+				<span {...stylex.props(styles.runLabel, mobile && styles.fill)}>
+					<RunBadge run={run} />
+					<span {...stylex.props(styles.runText, mobile && styles.fill)}>
+						<span {...stylex.props(styles.runLine)}>
+							<RunLabel run={run} name={robot?.name(run)} />
+							{mobile && end !== undefined && (
+								<Text type="supporting" color="secondary" hasTabularNumbers>
+									{end}
+								</Text>
+							)}
+						</span>
+						{mobile && (files !== '' || storage !== undefined) && (
+							<span {...stylex.props(styles.runLine)}>
+								<Text type="supporting" color="secondary">
+									{files}
+								</Text>
+								{storage !== undefined && (
+									<Text type="supporting" color="secondary">
+										{storage}
+									</Text>
+								)}
+							</span>
+						)}
+					</span>
+				</span>
 			</Link>
 			{video && <RunPreview video={video} anchor={link} />}
 		</span>
@@ -528,7 +658,12 @@ function useRunSelection(shown: RunItem[], rows: RunItem[], robot?: RobotActions
 				onClickCapture: (event) => selectRun(event, item),
 				onContextMenuCapture: (event) => selectRun(event, item),
 			};
-			return { ...props, htmlProps };
+			return { ...props, htmlProps, xstyle: props.xstyle.concat(styles.runRow, runRowMarker) };
+		},
+		transformBodyCell(props, column) {
+			return selectedKeys.size === 0 && (column.key === selectionColumn || column.key === 'actions')
+				? { ...props, xstyle: props.xstyle.concat(styles.rowControl) }
+				: props;
 		},
 	};
 	const selectedRuns = shown.filter(({ key }) => selectedKeys.has(key)).map(({ run }) => run);
@@ -539,12 +674,11 @@ function groupBySection(shown: RunItem[], collapsed: ReadonlySet<string>) {
 	const rows: RunItem[] = [];
 	for (const [name, items] of groupBy(shown, (item) => item.sectionName!)) {
 		const events = [...new Set(items.flatMap(({ run }) => (run.event === undefined ? [] : [run.event])))];
-		const label = events.length > 0 ? `${name}\u2003${events.join(', ')}` : name;
 		const isCollapsed = collapsed.has(name);
 		rows.push({
 			key: `section:${name}`,
 			run: items[0]!.run,
-			section: { name, label, count: items.length, collapsed: isCollapsed },
+			section: { name, events: events.join(', '), count: items.length, collapsed: isCollapsed },
 		});
 		if (!isCollapsed) {
 			rows.push(...items);
@@ -659,54 +793,11 @@ export function RunsTable({
 			key: 'name',
 			header: selectedRuns.length > 0 ? `${count(selectedRuns.length, 'run')} selected` : 'Run',
 			width: mobile ? proportional(1, { minWidth: 70 }) : proportional(2),
-			renderCell: ({ run }) => {
-				const detail = mobile
-					? [run.match === undefined ? undefined : runTime(run), fileCounts(run)].filter(Boolean).join('\u2003')
-					: '';
-				return (
-					<VStack>
-						<RunName robot={robot} run={run} onOpen={onOpen} />
-						{detail !== '' && (
-							<Text type="supporting" color="secondary">
-								{detail}
-							</Text>
-						)}
-					</VStack>
-				);
-			},
+			renderCell: ({ run }) => <RunName robot={robot} run={run} mobile={mobile} onOpen={onOpen} />,
 		},
-		...(mobile
-			? []
-			: [
-					{
-						key: 'time',
-						header: 'Time',
-						width: pixel(96),
-						// Runs without a match are named after their time already
-						renderCell: ({ run }: RunItem) =>
-							run.match === undefined && robot?.name(run) === undefined ? undefined : runTime(run),
-					},
-				]),
-		{
-			key: 'duration',
-			header: robot ? 'Size' : 'Duration',
-			width: pixel(mobile ? 76 : 156),
-			align: 'end',
-			renderCell: ({ run }) =>
-				robot ? (
-					formatSize(run.logs.reduce((sum, log) => sum + log.size, 0))
-				) : run.duration === undefined ? undefined : (
-					<div {...stylex.props(styles.duration)}>
-						<Tooltip content={formatTime(run.duration * 1_000_000, 0, 'clock')}>
-							{mobile ? formatRoughDuration(run.duration * 1_000_000) : formatRunDuration(run.duration)}
-						</Tooltip>
-					</div>
-				),
-		},
-		...(mobile
-			? []
-			: [{ key: 'files', header: 'Files', width: proportional(2), renderCell: ({ run }: RunItem) => fileCounts(run) }]),
-		statusColumn({ shown, mobile, hasStorage, upload, opening, robot }),
+		...(mobile ? [] : detailColumns(robot !== undefined)),
+		// Phones show a robot run's storage under its name
+		statusColumn({ shown, mobile, hasStorage, upload, opening, robot: mobile ? undefined : robot }),
 		{
 			key: 'actions',
 			header: robot ? (
@@ -744,21 +835,33 @@ export function RunsTable({
 				...props,
 				xstyle: props.xstyle.concat(styles.sectionRow),
 				children: (
-					<TableCell colSpan={columns.length + 1}>
+					<TableCell colSpan={columns.length + 1} xstyle={styles.sectionCell}>
 						<button
 							type="button"
 							aria-expanded={!section.collapsed}
 							onClick={() => toggleSection(section.name)}
 							{...stylex.props(styles.sectionToggle)}
 						>
-							<Icon
-								icon={ChevronRightIcon}
-								size="sm"
-								xstyle={[iconStyles.inline, styles.chevron, !section.collapsed && styles.expanded]}
-							/>
-							<Text as="h2" type="supporting" color="secondary" hasTabularNumbers>
-								{section.label} ({section.count})
-							</Text>
+							<span {...stylex.props(styles.sectionChevron)}>
+								<Icon
+									icon={ChevronRightIcon}
+									size="sm"
+									xstyle={[styles.chevron, !section.collapsed && styles.expanded]}
+								/>
+							</span>
+							<span {...stylex.props(styles.sectionLabel)}>
+								<Text as="h2" weight="semibold">
+									{section.name}
+								</Text>
+								{section.events !== '' && (
+									<Text type="supporting" color="secondary">
+										{section.events}
+									</Text>
+								)}
+								<Text type="supporting" color="secondary" hasTabularNumbers>
+									{count(section.count, 'run')}
+								</Text>
+							</span>
 						</button>
 					</TableCell>
 				),
@@ -814,6 +917,7 @@ export function RunsTable({
 						columns={columns}
 						plugins={{ selection, sections, windowing, runActions, statusMotion }}
 						density="compact"
+						dividers="none"
 						textOverflow="truncate"
 						hasHover
 						emptyState={<Text color="secondary">{runs.length === 0 ? 'No runs yet' : 'No runs match the search'}</Text>}

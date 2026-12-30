@@ -55,7 +55,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
@@ -813,9 +812,15 @@ fun Item(
     menu: MutableState<Boolean>? = null,
     checked: Boolean? = null,
     secondaryTitle: String? = null,
+    /** Ends the title's line when there's a `secondaryTitle`, or goes below it when it doesn't fit */
+    titleEnd: String = "",
+    /** Ends the detail's line */
+    detailEnd: String = "",
     /** Offsets of the characters in the title that match a search */
     highlights: Set<Int> = emptySet(),
     highlighted: Boolean = false,
+    /** Its place in a group of items drawn as one card, and how many there are */
+    segment: Pair<Int, Int>? = null,
     action: (() -> Unit)?,
 ) {
     val content = @Composable {
@@ -828,32 +833,33 @@ fun Item(
             }
             Text(text, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
-        else Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            val codeStyle = MaterialTheme.typography.titleMedium
-            val codeWidth = with(LocalDensity.current) { codeStyle.fontSize.toDp() * 2.6f }
-            Text(
-                title,
-                Modifier.alignByBaseline().widthIn(min = codeWidth),
-                style = codeStyle,
-                textAlign = TextAlign.End,
-            )
-            if (secondaryTitle.isNotEmpty()) Text(
-                secondaryTitle,
-                Modifier.alignByBaseline(),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
+        else SpacedLine(titleEnd) {
+            Row(it, Arrangement.spacedBy(8.dp)) {
+                Text(title, Modifier.alignByBaseline(), style = MaterialTheme.typography.titleMedium)
+                if (secondaryTitle.isNotEmpty()) Text(
+                    secondaryTitle,
+                    Modifier.alignByBaseline(),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
     val supporting: @Composable (() -> Unit)? =
-        if (detail.isEmpty()) null
-        else ({ Text(detail, maxLines = detailLines, overflow = TextOverflow.Ellipsis) })
+        if (detail.isEmpty() && detailEnd.isEmpty()) null
+        else ({
+            SpacedLine(detailEnd) {
+                Text(detail, it, maxLines = detailLines, overflow = TextOverflow.Ellipsis)
+            }
+        })
     val colors =
         ListItemDefaults.colors(
             containerColor =
-                if (highlighted) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
+                if (highlighted) MaterialTheme.colorScheme.primaryContainer
+                else if (segment != null) MaterialTheme.colorScheme.surfaceContainer
+                else Color.Transparent
         )
     if (action == null)
         ListItem(
@@ -866,8 +872,14 @@ fun Item(
     else
         ListItem(
             modifier =
-                if (checked == null) Modifier
-                else Modifier.semantics { toggleableState = ToggleableState(checked) },
+                (if (checked == null) Modifier
+                else Modifier.semantics { toggleableState = ToggleableState(checked) }).then(
+                    if (segment == null) Modifier
+                    else Modifier.padding(bottom = ListItemDefaults.SegmentedGap)
+                ),
+            shapes =
+                if (segment == null) ListItemDefaults.shapes()
+                else ListItemDefaults.segmentedShapes(segment.first, segment.second),
             content = content,
             supportingContent = supporting,
             colors = colors,
@@ -876,6 +888,21 @@ fun Item(
             onClick = action,
             onLongClick = if (menu == null) null else ({ menu.value = true }),
         )
+}
+
+/** Puts secondary text at the end of a line, or below its start when it doesn't fit. */
+@Composable
+private fun SpacedLine(end: String, start: @Composable (Modifier) -> Unit) {
+    if (end.isEmpty()) return start(Modifier)
+    FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+        start(Modifier.alignByBaseline().padding(end = 8.dp))
+        Text(
+            end,
+            Modifier.alignByBaseline(),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
 }
 
 @Composable

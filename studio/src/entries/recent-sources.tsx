@@ -1,5 +1,5 @@
 import { Text } from '@astryxdesign/core/Text';
-import { fileCounts, formatRunDuration, recentRunDate, runTime } from '@/sync/format';
+import { fileCounts, formatRunDuration, recentRunDate } from '@/sync/format';
 import { Link } from '@astryxdesign/core/Link';
 import { Skeleton } from '@astryxdesign/core/Skeleton';
 import { Spinner } from '@astryxdesign/core/Spinner';
@@ -19,11 +19,13 @@ import { canReach, useListing } from '@/storage/listing';
 import { openRun } from '@/storage/open-run';
 import { cloudRuns, mergeRuns, recentRunLogs } from '@/storage/runs';
 import { useTeamStorage } from '@/storage/team-storage';
-import { RunLabel } from '@/sync/run-label';
+import { RunBadge, RunLabel } from '@/sync/run-label';
 import type { Run } from '@/sync/runs';
 import { useSyncedRuns } from '@/sync/synced-runs';
 
 const limit = 5;
+/** As wide as `RunBadge` */
+const badgeWidth = 44;
 const styles = stylex.create({
 	section: { marginTop: spacingVars['--spacing-2'], marginInline: `calc(-1 * ${spacingVars['--spacing-1']})` },
 	heading: {
@@ -40,8 +42,12 @@ const styles = stylex.create({
 	unavailable: { color: colorVars['--color-text-secondary'] },
 	labels: { display: 'flex', flexDirection: 'column', minWidth: 0, alignItems: 'stretch', textAlign: 'start' },
 	trailing: { marginInlineStart: 'auto', textAlign: 'end', display: 'flex', flexDirection: 'column', flexShrink: 0 },
+	// Keeps the row's text in place while its spinner replaces the badge
+	badge: { display: 'flex', justifyContent: 'center', flexShrink: 0, minWidth: badgeWidth },
 	run: { height: 'auto', minHeight: 48, paddingBlock: spacingVars['--spacing-1'] },
 	detail: {
+		// Lines up both sides of a row when only one has a second line
+		minHeight: '1lh',
 		whiteSpace: 'normal',
 		color: colorVars['--color-text-secondary'],
 		fontSize: typeScaleVars['--text-supporting-size'],
@@ -76,7 +82,7 @@ function Section({
 			{loading
 				? ['65%', '85%', '60%', '75%', '55%'].map((width, index) => (
 						<SidebarMenuButton key={width} aria-hidden disabled size={runs ? 'lg' : 'sm'} xstyle={styles.row}>
-							{!runs && <Skeleton width="1rem" height="1rem" radius={1} index={index} />}
+							<Skeleton width={runs ? badgeWidth : '1rem'} height={runs ? 24 : '1rem'} radius={1} index={index} />
 							<span {...stylex.props(styles.placeholder)}>
 								<Skeleton width={runs ? '35%' : width} height="0.8em" radius={1} index={index} />
 								{runs && <Skeleton width="45%" height="0.65em" radius={1} index={index} />}
@@ -125,7 +131,13 @@ function RecentRow({
 			xstyle={[styles.row, trailing !== undefined && styles.run, unavailable !== undefined && styles.unavailable]}
 			onClick={(event) => activate(event.altKey)}
 		>
-			{pending ? <Spinner size="sm" aria-hidden /> : icon}
+			{pending ? (
+				<span {...stylex.props(trailing !== undefined && styles.badge)}>
+					<Spinner size="sm" aria-hidden />
+				</span>
+			) : (
+				icon
+			)}
 			<span {...stylex.props(styles.labels)}>
 				<span className="overflow-fade">{label}</span>
 				{detail !== undefined && <span {...stylex.props(styles.detail)}>{detail}</span>}
@@ -158,21 +170,21 @@ function RecentlyOpened() {
 
 function RunRow({ run, offline }: { run: Run; offline?: string }) {
 	const duration = run.duration === undefined ? undefined : formatRunDuration(run.duration);
-	const matchTime = run.match === undefined ? undefined : runTime(run);
-	const detail = [fileCounts(run), matchTime === undefined ? undefined : duration].filter(Boolean).join('\u2003');
-	const secondary = matchTime ?? duration;
+	const files = fileCounts(run);
+	const twoLines = duration !== undefined || files !== '';
 	const reachable = offline === undefined;
 	const logs = recentRunLogs(run, { reachable });
 	const available = logs.some((log) => log.path !== undefined || (log.stored !== undefined && log.missing !== true));
 	return (
 		<RecentRow
+			icon={<RunBadge run={run} />}
 			label={<RunLabel run={run} />}
 			showLabelTooltip={run.match === undefined && run.start === 0}
-			detail={detail === '' ? undefined : detail}
+			detail={twoLines ? files : undefined}
 			trailing={
-				<span {...stylex.props(styles.detail, styles.trailing)}>
-					<span>{recentRunDate(run.start)}</span>
-					{secondary !== undefined && <span>{secondary}</span>}
+				<span {...stylex.props(styles.trailing)}>
+					<span {...stylex.props(styles.detail)}>{recentRunDate(run.start)}</span>
+					{twoLines && <span {...stylex.props(styles.detail)}>{duration}</span>}
 				</span>
 			}
 			unavailable={available ? undefined : (offline ?? 'This run’s logs are missing from storage.')}
