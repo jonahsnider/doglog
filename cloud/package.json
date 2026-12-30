@@ -17,7 +17,7 @@
 		"@convex-dev/mcp": "0.1.0",
 		"@doglog/dashboards": "workspace:*",
 		"@hono/zod-openapi": "1.7.3",
-		"@posthog/convex": "3.1.0",
+		"@posthog/convex": "3.1.1",
 		"aws4fetch": "1.0.20",
 		"convex": "1.52.0",
 		"convex-helpers": "0.1.140",
