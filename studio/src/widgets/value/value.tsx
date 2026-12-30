@@ -2,6 +2,8 @@ import { useMergedRefs } from '@astryxdesign/core/hooks';
 import { colorVars, spacingVars, typeScaleVars, typographyVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import { displayAt, isDriverDisplay } from './display';
+import { numberText } from './number-format';
+import type { Samples } from '@/data/samples';
 import { useDataVersion } from '@/data/data-store';
 import { formatValue } from '@/data/format-value';
 import { EntryName } from '@/entries/entry-name';
@@ -11,7 +13,7 @@ import { preferredTargets } from '@/preferred-units';
 import { usePreferredUnits } from '@/settings';
 import { useCursorTime } from '@/timeline/timeline';
 import { NoData } from '@/widgets/no-data';
-import { columnFormat } from '@/widgets/table/column-format';
+import { displayUnit, toDisplayUnit } from '@/widgets/table/column-format';
 import type { WidgetBinding, WidgetProps } from '@/widgets/widget-type';
 
 const styles = stylex.create({
@@ -61,6 +63,7 @@ const styles = stylex.create({
 		width: 'max-content',
 		flexShrink: 0,
 	},
+	hidden: { visibility: 'hidden' },
 	display: { fontFamily: typographyVars['--font-family-code'], fontWeight: 400, textAlign: 'start' },
 });
 
@@ -83,6 +86,39 @@ function fit(text: HTMLDivElement | null) {
 	return () => observer.disconnect();
 }
 
+function NumberReading({
+	samples,
+	index,
+	units,
+}: {
+	samples: Samples;
+	index: number;
+	units: ReturnType<typeof displayUnit>;
+}) {
+	// Samples change in place, which React Compiler can't see
+	'use no memo';
+	const convert = (value: number) => (units ? toDisplayUnit(value, units) : value);
+	const { text, negative, signed } = numberText(
+		samples,
+		index,
+		convert,
+		units && `${units.unit.label} to ${units.target.label}`,
+	);
+	// Room for the sign on both sides keeps the digits centered and the same size when it changes
+	return (
+		<>
+			{signed && <span {...stylex.props(!negative && styles.hidden)}>-</span>}
+			{text}
+			{units && ` ${units.target.label}`}
+			{signed && (
+				<span aria-hidden {...stylex.props(styles.hidden)}>
+					-
+				</span>
+			)}
+		</>
+	);
+}
+
 function Reading({ entry, source }: { entry: WidgetBinding['entry']; source: WidgetBinding['source'] }) {
 	// Samples change in place, which React Compiler can't see
 	'use no memo';
@@ -92,7 +128,7 @@ function Reading({ entry, source }: { entry: WidgetBinding['entry']; source: Wid
 	const samples = entry?.samples;
 	const index = samples && time !== undefined ? samples.indexAtOrBefore(time) : -1;
 	const display = entry?.kind === 'string' && isDriverDisplay(entry.name);
-	const format = entry && columnFormat(entry, undefined, preferredTargets(preferences), true);
+	const units = entry?.kind === 'number' ? displayUnit(entry, preferredTargets(preferences)) : undefined;
 	return (
 		<>
 			{source?.labeled === true && <div {...stylex.props(styles.label)}>{source.label}</div>}
@@ -101,14 +137,18 @@ function Reading({ entry, source }: { entry: WidgetBinding['entry']; source: Wid
 					<NoData />
 				) : (
 					<div ref={fit} {...stylex.props(styles.text, display && styles.display)}>
-						{display
-							? displayAt(samples, index).map((run, i) => (
-									// oxlint-disable-next-line react/no-array-index-key -- Text runs occupy consecutive positions on the display
-									<span key={i} style={run.style}>
-										{run.text}
-									</span>
-								))
-							: formatValue(samples.value(index), format)}
+						{display ? (
+							displayAt(samples, index).map((run, i) => (
+								// oxlint-disable-next-line react/no-array-index-key -- Text runs occupy consecutive positions on the display
+								<span key={i} style={run.style}>
+									{run.text}
+								</span>
+							))
+						) : entry.kind === 'number' ? (
+							<NumberReading samples={samples} index={index} units={units} />
+						) : (
+							formatValue(samples.value(index))
+						)}
 					</div>
 				)}
 			</div>
