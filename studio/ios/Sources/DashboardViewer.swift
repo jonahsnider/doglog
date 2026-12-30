@@ -208,7 +208,7 @@ struct DashboardViewer: View {
       .onChange(of: reveal) {
         guard let reveal else { return }
         self.reveal = nil
-        guard !locked, let panel = panels.first(where: { $0.id == reveal.pane }) else { return }
+        guard !locked || !reveal.name.isEmpty, let panel = panels.first(where: { $0.id == reveal.pane }) else { return }
         if renderer.sources.isEmpty {
           openLog()
         } else if reveal.name.isEmpty {

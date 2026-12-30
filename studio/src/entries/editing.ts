@@ -77,6 +77,7 @@ export function useEditingPane(dashboardId: string, paneId: string): boolean {
 export const revealEntryStore = createAtom<{ name: string } | undefined>(undefined);
 
 export function revealEntry(name: string) {
+	getEntryBrowserOpenStore().set(true);
 	revealEntryStore.set({ name });
 }
 
@@ -87,7 +88,6 @@ export function startEditing(dashboardId: string, paneId: string, reveal?: strin
 	if (reveal === undefined) {
 		focusEntrySearch();
 	} else {
-		getEntryBrowserOpenStore().set(true);
 		revealEntry(reveal);
 	}
 }

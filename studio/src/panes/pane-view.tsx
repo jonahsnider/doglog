@@ -46,7 +46,7 @@ import { focusPane, hoveredPaneIdStore } from '@/dashboards/pane-state';
 import { canCapture, copyImage } from '@/desktop/capture';
 import { useVideoExport } from '@/desktop/video-export';
 import { dragRegion } from '@/desktop/title-bar';
-import { focusEditingPane, startEditing, useEditingPane } from '@/entries/editing';
+import { focusEditingPane, revealEntry, startEditing, useEditingPane } from '@/entries/editing';
 import { browseNativeEntries, canBrowseNativeEntries } from '@/entries/native-browser';
 import { canEditDashboards, useEmbedParts } from '@/embed/options';
 import { getEntry, getVisibleEntry, useDataSnapshot } from '@/data/data-store';
@@ -291,14 +291,16 @@ export function PaneView({
 		const boundIds = new Set(bindings.map((binding) => binding.id));
 		const { actions = [], contextual = [] } = widgetMenuItems(pane.id, targetBinding, target, point);
 		const reveal: MenuEntry[] = [];
-		const canReveal = nativeLayout ? canBrowseNativeEntries() : entryBrowser && canEditDashboards();
-		if (canReveal && !dashboardLocked && targetBinding && getVisibleEntry(targetBinding.name)) {
+		const canReveal = nativeLayout ? canBrowseNativeEntries() : entryBrowser;
+		if (canReveal && targetBinding && getVisibleEntry(targetBinding.name)) {
 			const { name } = targetBinding;
 			reveal.push({
 				label: 'Show in entry browser',
 				onSelect: () => {
 					if (nativeLayout) {
 						browseNativeEntries(pane.id, name);
+					} else if (dashboardLocked || !canEditDashboards()) {
+						revealEntry(name);
 					} else {
 						startEditing(dashboardId, pane.id, name);
 					}
@@ -331,7 +333,7 @@ export function PaneView({
 		if (nativeLayout) {
 			// The native toolbar has the commands for the pane itself
 			return dashboardLocked
-				? [...actions, ...contextual]
+				? [...actions, ...reveal, ...contextual]
 				: [...actions, ...(listed.length > 0 ? [entryItem] : []), ...reveal, ...bindingItems, ...contextual];
 		}
 		const capture: MenuEntry[] = captureTarget
@@ -341,6 +343,7 @@ export function PaneView({
 			const items: MenuEntry[] = [
 				...layoutMenuItems(allowed, split, { zoomed, canZoom: dashboardLayout.kind === 'split', onZoom: zoom }),
 				...actions,
+				...reveal,
 				...contextual,
 				...capture,
 			];

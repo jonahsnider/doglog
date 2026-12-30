@@ -809,7 +809,13 @@ Where the Robot editor is available, a HOOT device group or signal SHALL offer E
 
 ### Requirement: Show in entry browser
 
-On an editable dashboard, users SHALL be able to reveal an available entry from a widget legend or the widget's active entries. Studio SHALL clear the search, show the entry alongside its neighbors, and briefly highlight it without changing the widget's entries or the entry's placement.
+On any dashboard with an entry browser, users SHALL be able to reveal an available entry from a widget legend or the widget's active entries. Studio SHALL clear the search, show the entry alongside its neighbors, and briefly highlight it without changing the widget's entries or the entry's placement.
+
+#### Scenario: Locate an entry on a locked or read-only dashboard
+
+- **GIVEN** a graph on a locked or read-only dashboard shows an available Angle entry
+- **WHEN** the user chooses Show in entry browser from the legend for Angle
+- **THEN** the entry browser opens and highlights Angle without enabling edits
 
 #### Scenario: Find a related entry
 

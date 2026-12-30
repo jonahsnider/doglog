@@ -1448,6 +1448,13 @@ fun EntryBrowser(
     }
     var adding by remember { mutableStateOf<JSONObject?>(null) }
     var metadata by remember { mutableStateOf<JSONObject?>(null) }
+    var highlighted by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(highlighted) {
+        if (highlighted != null) {
+            delay(1500)
+            highlighted = null
+        }
+    }
     LaunchedEffect(reveal, tree, visible) {
         val name = reveal ?: return@LaunchedEffect
         if (query.isNotEmpty()) {
@@ -1467,6 +1474,7 @@ fun EntryBrowser(
             val position = rows.indexOfFirst { it.name == name }
             if (position >= 0) {
                 list.scrollToItem(index + position)
+                highlighted = name
                 revealed()
                 break
             }
@@ -1715,7 +1723,12 @@ fun EntryBrowser(
                                         toggleableState = ToggleableState(name in checked)
                                     },
                             contentPadding = PaddingValues(start = 8.dp),
-                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                            colors =
+                                ListItemDefaults.colors(
+                                    containerColor =
+                                        if (name == highlighted) MaterialTheme.colorScheme.primaryContainer
+                                        else Color.Transparent
+                                ),
                             onClick = {
                                 when {
                                     entry == null -> toggle(node.key)

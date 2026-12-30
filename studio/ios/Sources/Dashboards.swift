@@ -647,6 +647,7 @@ private struct EntryBrowser: View {
   private var tree: EntryTree? { computedTree ?? renderer.tree }
   private var panel: DashboardPane? { dashboard?.activePane }
   private var locked: Bool { dashboard?.locked == true }
+  private var availableReveal: String? { reveal.flatMap { tree?.compatible[$0] == nil ? nil : $0 } }
   private var selected: [Entry] {
     (panel?.entries ?? []).map { Entry(name: $0, widget: panel?.type ?? "") }
   }
@@ -681,7 +682,7 @@ private struct EntryBrowser: View {
           }
           EntryRows(
             tree: tree, sections: tree.matching(search), defaults: tree.expanded(for: selected), search: search,
-            selected: selected, reveal: reveal, openDashboard: open, groupActions: groupActions(tree),
+            selected: selected, reveal: availableReveal, openDashboard: open, groupActions: groupActions(tree),
             metadata: $metadata
           ) { entry, title in
             row(entry, title: title, tree: tree)
@@ -689,8 +690,8 @@ private struct EntryBrowser: View {
           }
         }
       }
-      .task(id: reveal) {
-        guard let reveal else { return }
+      .task(id: availableReveal) {
+        guard let reveal = availableReveal else { return }
         await Task.yield()
         proxy.scrollTo("entry:" + reveal, anchor: .center)
         try? await Task.sleep(for: .milliseconds(1500))
