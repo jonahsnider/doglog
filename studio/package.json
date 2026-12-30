@@ -142,7 +142,7 @@
 		"@babel/core": "8.1.9",
 		"@cloudflare/workers-types": "5.20261225.1",
 		"@codspeed/vitest-plugin": "6.1.1",
-		"@fission-ai/openspec": "2.4.2",
+		"@fission-ai/openspec": "2.5.0",
 		"@fontsource-variable/ibm-plex-sans": "6.0.1",
 		"@interfere/landmines": "0.5.0",
 		"@msgpack/msgpack": "3.1.3",
