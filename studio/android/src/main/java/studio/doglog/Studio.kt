@@ -5,6 +5,7 @@
 
 package studio.doglog
 
+import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -38,6 +39,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
@@ -88,6 +90,14 @@ fun Studio(s: Session) {
             else -> isSystemInDarkTheme()
         }
     val reduceMotion = s.options.optBoolean("reduceMotion")
+    val configuration = LocalConfiguration.current
+    val keyboardConnected =
+        configuration.keyboard == Configuration.KEYBOARD_QWERTY &&
+            configuration.hardKeyboardHidden == Configuration.HARDKEYBOARDHIDDEN_NO
+    LaunchedEffect(keyboardConnected) {
+        s.viewer.ready.await()
+        s.viewer.send("setKeyboardConnected", keyboardConnected)
+    }
     LaunchedEffect(dark, reduceMotion) {
         s.viewer.ready.await()
         s.viewer.send("updateOptions", s.options)

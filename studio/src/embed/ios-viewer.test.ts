@@ -1,11 +1,28 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { InlineShortcut } from '@/components/shortcut';
 import { expect, test, vi } from 'vite-plus/test';
 import { updateDashboard } from '@/dashboards/dashboards';
 import { createPane, setPaneWidget, splitPane } from '@doglog/dashboards/panes/layout';
 import { createWidget, dropEntry, toggleBindingHidden, widgetBindings } from '@doglog/dashboards/widgets/bindings';
 import { widgetDefinitions } from '@doglog/dashboards/widgets/definitions';
 import { widgetOptionsPane } from '@/panes/widget-options-handle';
-import { nativePaneIndex } from '@/lib/mobile-layout';
+import { keyboardHints, nativePaneIndex } from '@/lib/mobile-layout';
 import { viewerControls } from './ios-viewer';
+
+const hint = () => renderToStaticMarkup(createElement(InlineShortcut, { hotkey: 'M' }));
+
+test('widget hints follow the native keyboard connection', ({ onTestFinished }) => {
+	const viewer = viewerControls(vi.fn(), vi.fn<() => void>());
+	const previous = keyboardHints.get();
+	onTestFinished(() => keyboardHints.set(previous));
+	viewer.setKeyboardConnected(false);
+	expect(hint()).toBe('');
+	viewer.setKeyboardConnected(true);
+	expect(hint()).toContain('>M</kbd>');
+	viewer.setKeyboardConnected(false);
+	expect(hint()).toBe('');
+});
 
 const parse = (json: string): unknown => JSON.parse(json);
 

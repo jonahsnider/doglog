@@ -1,3 +1,4 @@
+import GameController
 import Network
 import Sentry
 import SwiftUI
@@ -121,6 +122,8 @@ private struct StudioWindow: View {
   private let documents = URL.documentsDirectory
   @State private var files: [URL] = []
   @State private var renderer = Renderer()
+  @State private var keyboardConnected = GCKeyboard.coalesced != nil
+  private var showShortcuts: Bool { keyboardConnected && UIDevice.current.userInterfaceIdiom == .pad }
   @State private var dashboard: String?
   private var preferences = Preferences()
   @State private var connecting = false
@@ -223,13 +226,27 @@ private struct StudioWindow: View {
         items: commands
           + (recentCommands.isEmpty
             ? [] : [.init(group: .file, title: "Open recent", icon: "clock", items: recentCommands)]),
-        recent: recentCommands, widgetItems: widgetCommands, selection: $pendingCommand)
+        recent: recentCommands, showShortcuts: showShortcuts, widgetItems: widgetCommands, selection: $pendingCommand)
     }
     .sheet(item: $formula) { formula in
       if let row = openDashboard { FormulaEditor(dashboard: row, initial: formula) }
     }
     .modifier(CloseConfirmation(closing: $closing))
     .modifier(NewFolderPrompt(dashboard: $grouping))
+    .onReceive(NotificationCenter.default.publisher(for: .GCKeyboardDidConnect)) { _ in
+      keyboardConnected = true
+    }
+    .onReceive(NotificationCenter.default.publisher(for: .GCKeyboardDidDisconnect)) { _ in
+      keyboardConnected = false
+    }
+    .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
+      keyboardConnected = GCKeyboard.coalesced != nil
+    }
+    .onChange(of: renderer.ready && showShortcuts) {
+      if renderer.ready {
+        renderer.view.evaluateJavaScript("window.studio.setKeyboardConnected(\(showShortcuts))", completionHandler: nil)
+      }
+    }
     .onChange(of: preferences.options(cloud) as NSDictionary) {
       renderer.updateOptions(preferences.options(cloud))
     }

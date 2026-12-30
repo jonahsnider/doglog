@@ -8,7 +8,8 @@ import {
 import * as stylex from '@stylexjs/stylex';
 import { type DisplayHotkeyChord, detectPlatform, useFormatForDisplay } from '@tanstack/react-hotkeys';
 import { Fragment, type ReactNode } from 'react';
-import { useMobileLayout } from '@/lib/mobile-layout';
+import { useSelector } from '@tanstack/react-store';
+import { keyboardHints, useMobileLayout } from '@/lib/mobile-layout';
 
 const styles = stylex.create({
 	key: {
@@ -48,6 +49,9 @@ const chordOptions = detectPlatform() === 'mac' ? { separatorToken: '' } : {};
  */
 export function Shortcut({ hotkey }: { hotkey: DisplayHotkeyChord | readonly DisplayHotkeyChord[] }) {
 	const formatForDisplay = useFormatForDisplay();
+	if (!useSelector(keyboardHints)) {
+		return null;
+	}
 	const chords = ([] as readonly DisplayHotkeyChord[]).concat(hotkey);
 	return chords.map((chord, step) => (
 		// Steps can repeat a chord, so they're keyed by position

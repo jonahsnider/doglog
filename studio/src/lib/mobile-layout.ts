@@ -14,6 +14,9 @@ export const nativePaneIndex = createAtom<number | undefined>(undefined);
 /** The layout while a divider is dragged in a native app, shown in place of the layout it started from */
 export const resizedLayout = createAtom<{ from: PaneNode; layout: PaneNode } | undefined>(undefined);
 
+// Native renderers wait for the host to report a hardware keyboard.
+export const keyboardHints = createAtom(import.meta.env.VITE_DOGLOG_IOS_RENDERER !== '1');
+
 export function useMobileLayout(): boolean {
 	const mobile = useMediaQuery(mobileLayoutQuery);
 	return !STUDIO_DESKTOP && mobile;

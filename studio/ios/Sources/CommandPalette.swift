@@ -156,6 +156,7 @@ struct CommandPalette: View {
 
   let items: [Item]
   let recent: [Item]
+  let showShortcuts: Bool
   let widgetItems: () async -> [Item]
   @Binding var selection: Item?
   @State private var widget: [Item] = []
@@ -193,8 +194,7 @@ struct CommandPalette: View {
             }
             Spacer()
             if let detail = match.item.detail { Text(detail).foregroundStyle(.secondary).lineLimit(1) }
-            // Phones hide shortcuts, like the web's phone layout.
-            if let shortcut = match.item.shortcut, UIDevice.current.userInterfaceIdiom == .pad {
+            if showShortcuts, let shortcut = match.item.shortcut {
               Text(shortcut.label).foregroundStyle(.secondary)
             }
             if match.item.checked { Image(systemName: "checkmark").accessibilityHidden(true) }

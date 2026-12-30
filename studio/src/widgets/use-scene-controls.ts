@@ -1,6 +1,7 @@
 import { type DOMAttributes, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useMediaQuery } from '@/hooks/use-media-query';
-import { useMobileLayout } from '@/lib/mobile-layout';
+import { useSelector } from '@tanstack/react-store';
+import { keyboardHints, useMobileLayout } from '@/lib/mobile-layout';
 
 const idleMs = 3000;
 const visibleMs = 5000;
@@ -15,7 +16,8 @@ export const scene3dNavigationHints = {
 export function useSceneHintInput() {
 	const touch = useMediaQuery('(pointer: coarse)');
 	const mobile = useMobileLayout();
-	return touch ? 'touch' : mobile ? 'pointer' : 'pointer-with-keys';
+	const showKeys = useSelector(keyboardHints);
+	return touch ? 'touch' : mobile || !showKeys ? 'pointer' : 'pointer-with-keys';
 }
 
 /** Shows the reference once on mount and once per stretch of input, not on camera or data updates. */

@@ -5,7 +5,7 @@ import { type ComputedDefinition, writeComputed } from '@doglog/dashboards/dashb
 import { checkComputed } from '@/computed/check';
 import { getVisibleEntries, type Entry } from '@/data/data-store';
 import { widgetOptionsPane } from '@/panes/widget-options-handle';
-import { nativePaneIndex } from '@/lib/mobile-layout';
+import { keyboardHints, nativePaneIndex } from '@/lib/mobile-layout';
 
 function movePanes(index: number, position = index, duration = 0) {
 	if (nativePaneIndex.get() !== index) {
@@ -21,6 +21,9 @@ export function viewerControls(show: (input: { id: string }) => unknown, updateO
 	let stopWatching: (() => void) | undefined;
 	return {
 		movePanes,
+		setKeyboardConnected(connected: boolean) {
+			keyboardHints.set(connected);
+		},
 		toggleWidgetOptions() {
 			const layout = getDashboard('viewer')?.layout;
 			const index = nativePaneIndex.get();

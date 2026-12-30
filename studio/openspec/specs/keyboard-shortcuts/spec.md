@@ -226,6 +226,16 @@ While the user holds the modifier for switching dashboards (⌘ in the desktop a
 - **WHEN** the user presses Alt+2
 - **THEN** the second dashboard opens, and the folder stays collapsed
 
+### Requirement: Native tablet shortcut hints
+
+Native tablet apps SHALL hide widget and menu shortcut hints until the operating system detects an external keyboard. Connecting or disconnecting a keyboard SHALL update the hints without changing which shortcuts work.
+
+#### Scenario: Disconnect a tablet keyboard
+
+- **GIVEN** a Field widget shows measurement shortcuts in a native tablet app
+- **WHEN** the user disconnects the keyboard
+- **THEN** the measurement controls remain available without shortcut labels
+
 ### Requirement: Inline shortcut hints on phones
 
 The phone layout SHALL hide persistent shortcut badges in the widget picker, entry search, Field widget, and tuning controls. This MUST NOT disable the shortcuts or remove their labels from tooltips or the keyboard shortcuts dialog.

@@ -54,10 +54,20 @@ The command palette SHALL sit where it would be centered with a full list. As fe
 
 Each item SHALL show an icon and its label in sentence case, without the `…` the macOS menu bar adds. On the right, it SHALL show its shortcut, formatted for the user's platform, followed by its kind: Dashboard, Page, Widget, Command, or Log.
 
+Native mobile apps SHALL show shortcut labels only on tablets with a detected external keyboard. Phones SHALL keep them hidden.
+
 #### Scenario: Item details
 
-- **WHEN** the user opens the command palette
+- **WHEN** the user opens the command palette on macOS
 - **THEN** Settings shows its icon, ⌘, and Page
+
+#### Scenario: Connect a keyboard while the palette is open
+
+- **GIVEN** the native tablet app supports keyboard shortcuts
+- **WHEN** the user opens the palette without an external keyboard
+- **THEN** the palette hides shortcut labels
+- **WHEN** the tablet detects an external keyboard
+- **THEN** the palette shows shortcut labels until the keyboard disconnects
 
 ### Requirement: Palette search
 
