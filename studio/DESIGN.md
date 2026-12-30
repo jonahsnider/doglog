@@ -14,7 +14,7 @@ Change rules shared by all Team 581 apps in `@team581/astryx-theme`.
 
 ## Native mobile apps
 
-- Use native controls, icons and transitions for standard actions and navigation. Follow Material 3 Expressive on Android. Use Studio's dashboard and widget icons on both platforms.
+- Use native controls, icons and transitions for standard actions and navigation. Follow the Human Interface Guidelines on iOS and Material 3 Expressive on Android. Use Studio's dashboard and widget icons on both platforms.
 - On phones, prioritize quick checks. Keep the dashboard name, current widget and playback controls visible. Preserve the saved layout for wider screens.
 - If a row has a menu, offer the same actions on long press.
 - Match the shared renderer's fonts and background to the native app, including the system monospace font for code and log values. Keep visualization colors independent of light and dark mode.
