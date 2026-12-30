@@ -1,6 +1,7 @@
 import { hashKey } from '@tanstack/react-query';
 import { balanceLayout, type PaneNode } from '@doglog/dashboards/panes/layout';
 import { getDashboard, updateDashboard } from '@/dashboards/dashboards';
+import { zoomPane } from '@/dashboards/pane-state';
 import { resizedLayout } from '@/lib/mobile-layout';
 import {
 	canMove,
@@ -82,10 +83,10 @@ export const resizeControls = {
 		resizedLayout.set(undefined);
 	},
 	/**
-	 * Applies a saved layout that only differs in its pane sizes, ex. after an undo, without loading the widgets again.
+	 * Applies the zoom and a saved layout that only differs in its pane sizes, ex. after an undo, without loading the widgets again.
 	 * Returns whether it could.
 	 */
-	syncPaneSizes(layout: PaneNode) {
+	syncPanes(layout: PaneNode, zoomed: string | null) {
 		const current = viewerLayout();
 		if (!current || hashKey([balanceLayout(current)]) !== hashKey([balanceLayout(layout)])) {
 			return false;
@@ -93,6 +94,7 @@ export const resizeControls = {
 		if (hashKey([current]) !== hashKey([layout])) {
 			updateDashboard('viewer', (dashboard) => ({ ...dashboard, layout }));
 		}
+		zoomPane('viewer', zoomed ?? undefined);
 		return true;
 	},
 };

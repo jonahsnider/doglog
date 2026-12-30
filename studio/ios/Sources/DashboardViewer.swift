@@ -34,6 +34,7 @@ private struct WidgetNavigation: UIViewControllerRepresentable {
 
 private final class WidgetChanges: NSObject, WKScriptMessageHandler {
   var reveal: ((String, String) -> Void)?
+  var zoom: ((String) -> Void)?
   let update: ([[String: String]]) -> Void
   init(update: @escaping ([[String: String]]) -> Void) { self.update = update }
   func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
@@ -44,6 +45,8 @@ private final class WidgetChanges: NSObject, WKScriptMessageHandler {
       let pane = body["pane"], let name = body["name"]
     {
       reveal?(pane, name)
+    } else if message.name == "zoomPane", let body = message.body as? [String: String], let pane = body["pane"] {
+      zoom?(pane)
     }
   }
 }
@@ -78,7 +81,8 @@ struct DashboardViewer: View {
   @State private var lastEdit: [String: String]?
   @State private var shown: Display?
   @State private var resize: PaneResize?
-  private var canResize: Bool { splitView && !locked && !preview }
+  private var zoomed: String? { splitView ? dashboard.zoomed : nil }
+  private var canResize: Bool { splitView && zoomed == nil && !locked && !preview }
   private var panels: [DashboardPane] { dashboard.panes ?? [] }
   private var pane: DashboardPane? { dashboard.activePane }
   private var locked: Bool { dashboard.locked == true }
@@ -99,7 +103,7 @@ struct DashboardViewer: View {
         completion: { saved in
           guard !saved, let layout = dashboard.layout else { return }
           Task {
-            _ = await renderer.syncPaneSizes(layout)
+            _ = await renderer.syncPanes(layout, zoomed: dashboard.zoomed)
             await resize?.refresh()
           }
         })
@@ -193,6 +197,8 @@ struct DashboardViewer: View {
       .navigationTitle(wide ? "" : dashboard.title)
       .navigationBarTitleDisplayMode(.inline)
       .toolbar { viewerToolbar }
+      // The phone layout can select another pane without restoring the zoomed one.
+      .onChange(of: zoomed, initial: true) { if let zoomed, zoomed != pane?.id { focus(zoomed) } }
       .onChange(of: canResize) { if !canResize { resize = nil } }
       .onChange(of: dashboard.id) { resize = nil }
       .onChange(of: resize == nil) {
@@ -216,6 +222,7 @@ struct DashboardViewer: View {
           lastEdit = Dictionary(uniqueKeysWithValues: changes.map { ($0["pane"] ?? "", $0["value"] ?? "") })
           cloud.change("options", dashboard, extra: ["changes": changes])
         }
+        handler.zoom = { cloud.change("zoom", dashboard, pane: $0) }
         handler.reveal = { id, name in reveal = Reveal(pane: id, name: name) }
         // A sidebar selection mounts the next viewer before the previous one disappears.
         let controller = renderer.view.configuration.userContentController
@@ -224,11 +231,14 @@ struct DashboardViewer: View {
         controller.add(handler, name: "widgetOptions")
         controller.removeScriptMessageHandler(forName: "revealEntry")
         controller.add(handler, name: "revealEntry")
+        controller.removeScriptMessageHandler(forName: "zoomPane")
+        controller.add(handler, name: "zoomPane")
       }
       .onDisappear {
         guard renderer.widgetOwner == owner else { return }
         renderer.widgetOwner = nil
         renderer.view.configuration.userContentController.removeScriptMessageHandler(forName: "revealEntry")
+        renderer.view.configuration.userContentController.removeScriptMessageHandler(forName: "zoomPane")
         renderer.view.configuration.userContentController.removeScriptMessageHandler(forName: "widgetOptions")
       }
       .task(id: display) { await showDashboard(display) }
@@ -236,8 +246,8 @@ struct DashboardViewer: View {
 
   private func showDashboard(_ display: Display) async {
     guard !preview, renderer.ready, let panel = pane else { return }
-    if loaded, splitView, shown?.sameBesidesLayout(display) == true, let layout = dashboard.layout,
-      await renderer.syncPaneSizes(layout)
+    if loaded, splitView, shown?.sameBesidesPanes(display) == true, let layout = dashboard.layout,
+      await renderer.syncPanes(layout, zoomed: zoomed)
     {
       await resize?.refresh()
       return
@@ -269,27 +279,30 @@ struct DashboardViewer: View {
 
   private var display: Display {
     Display(
-      id: dashboard.id, pane: dashboard.layout == nil ? pane : nil, layout: dashboard.layout, wide: wide,
-      locked: locked, computed: dashboard.computed, ready: renderer.ready && !preview)
+      id: dashboard.id, pane: dashboard.layout == nil ? pane : nil, layout: dashboard.layout,
+      zoomed: zoomed, wide: wide, locked: locked, computed: dashboard.computed, ready: renderer.ready && !preview)
   }
   private struct Display: Equatable {
     let id: String
     let pane: DashboardPane?
     var layout: String?
+    var zoomed: String?
     let wide: Bool
     let locked: Bool
     let computed: [Formula]?
     let ready: Bool
 
-    func sameBesidesLayout(_ other: Display) -> Bool {
+    func sameBesidesPanes(_ other: Display) -> Bool {
       var copy = self
       copy.layout = other.layout
+      copy.zoomed = other.zoomed
       return copy == other
     }
   }
 
   /// A dragged handle moves the panes before the dashboard changes.
   private var rects: [PaneRect] {
+    if let zoomed { return [PaneRect(paneId: zoomed, x: 0, y: 0, width: 1, height: 1)] }
     if let rects = resize?.rects, rects.map(\.paneId) == panels.map(\.id) { return rects }
     return dashboard.rects ?? []
   }

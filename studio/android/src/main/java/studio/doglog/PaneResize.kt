@@ -116,7 +116,7 @@ class PaneResize(private val s: Session, val dashboard: String) {
             s.change("resize", row, resizes = resizes) { saved = true }.join()
             val layout = row()?.optString("layout").orEmpty()
             if (!saved && layout.isNotEmpty()) {
-                s.viewer.call("syncPaneSizes", JSONObject(layout))
+                s.viewer.call("syncPanes", JSONObject(layout), null)
                 refresh()
             }
         }

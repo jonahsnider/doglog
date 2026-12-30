@@ -68,7 +68,8 @@ export function DashboardPanes({ dashboard, parked = false }: { dashboard: Dashb
 	const zoomedPaneId = mobile ? undefined : getZoomedPane(dashboard)?.id;
 	const container = useRef<HTMLDivElement>(null);
 	const size = useSize(container);
-	const zoom = useZoomAnimation(container, layout, zoomedPaneId);
+	// Panes the native apps draw can't slide along with the ones here, so all of them zoom at once
+	const zoom = useZoomAnimation(container, layout, nativeSplit ? undefined : zoomedPaneId);
 	const zooming = zoom !== undefined;
 	// The zoomed pane once it fills the dashboard, which hides the other panes
 	const hiddenBy = zooming ? undefined : zoomedPaneId;
@@ -124,7 +125,7 @@ export function DashboardPanes({ dashboard, parked = false }: { dashboard: Dashb
 						{nativeSplit ? (
 							<div {...stylex.props(styles.native)}>
 								{index === undefined ? (
-									<TabletPanels layout={layout} hosts={hosts} />
+									<TabletPanels layout={layout} zoomedPaneId={zoomedPaneId} hosts={hosts} />
 								) : (
 									<div {...stylex.props(styles.track)}>
 										{panes(layout).map(({ id }, i) => (
@@ -185,7 +186,15 @@ export function DashboardPanes({ dashboard, parked = false }: { dashboard: Dashb
 	);
 }
 
-function TabletPanels({ layout, hosts }: { layout: Dashboard['layout']; hosts: PaneHosts }) {
+function TabletPanels({
+	layout,
+	zoomedPaneId,
+	hosts,
+}: {
+	layout: Dashboard['layout'];
+	zoomedPaneId: string | undefined;
+	hosts: PaneHosts;
+}) {
 	const resized = useSelector(resizedLayout);
 	// On the root, where the theme's colors resolve and `useThemeColor()` notices the change
 	useLayoutEffect(() => {
@@ -195,9 +204,13 @@ function TabletPanels({ layout, hosts }: { layout: Dashboard['layout']; hosts: P
 			delete dataset['nativeSplit'];
 		};
 	}, []);
+	const rects =
+		zoomedPaneId === undefined
+			? paneRects(resized?.from === layout ? resized.layout : layout)
+			: [{ paneId: zoomedPaneId, x: 0, y: 0, width: 1, height: 1 }];
 	return (
 		<div {...stylex.props(styles.native, styles.frame)}>
-			{paneRects(resized?.from === layout ? resized.layout : layout).map(({ paneId, x, y, width, height }) => (
+			{rects.map(({ paneId, x, y, width, height }) => (
 				<div key={paneId} {...stylex.props(styles.panel(x, y, width, height))}>
 					<PaneSlot hosts={hosts} paneId={paneId} />
 				</div>

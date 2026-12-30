@@ -1,5 +1,6 @@
 import { hashKey } from '@tanstack/react-query';
 import { getDashboard, getDoc, docs, idsStore, subscribeDashboards } from '@/dashboards/dashboards';
+import { zoomPane } from '@/dashboards/pane-state';
 import { type PaneNode, panes } from '@doglog/dashboards/panes/layout';
 import { type ComputedDefinition, writeComputed } from '@doglog/dashboards/dashboards/computed-doc';
 import { checkComputed } from '@/computed/check';
@@ -49,6 +50,8 @@ export function viewerControls(show: (input: { id: string }) => unknown, updateO
 			/** Widgets changed by one edit, ex. both of them when a binding is moved */
 			saveWidgets: (changes: { pane: string; previous: string; value: string }[]) => void,
 			index?: number | null,
+			/** The pane filling the dashboard, only when its panes are shown together */
+			zoomed?: string | null,
 		) {
 			stopWatching?.();
 			if (index === undefined || index === null) {
@@ -81,6 +84,7 @@ export function viewerControls(show: (input: { id: string }) => unknown, updateO
 				writeComputed(doc, name, definition);
 			}
 			doc.commit();
+			zoomPane(id, zoomed ?? undefined);
 			idsStore.set([id]);
 			await show({ id });
 			// A newer native load can replace the viewer during navigation. Only its listener should save edits.

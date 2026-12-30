@@ -206,7 +206,12 @@ fun Studio(s: Session) {
                 (display.value != WidgetDisplay.Loading || active == null || active.needsOverlay())
         val widget = active?.takeUnless { it.needsOverlay() || (wide && panes.size > 1) }
         val resizable =
-            viewing && wide && ready && panes.size > 1 && dashboard?.optBoolean("locked") == false
+            viewing &&
+                wide &&
+                ready &&
+                panes.size > 1 &&
+                dashboard?.optBoolean("locked") == false &&
+                !dashboard.has("zoomed")
         var resize by remember { mutableStateOf<PaneResize?>(null) }
         fun stopResizing() {
             resize = null
@@ -480,7 +485,15 @@ fun Studio(s: Session) {
             EntrySheet({ showEntries = false }) { short ->
                 Box(Modifier.weight(1f, fill = false)) {
                     pageState.SaveableStateProvider("entries") {
-                        EntryBrowser(s, short, dashboard, active, reveal, { reveal = null }) {
+                        EntryBrowser(
+                            s,
+                            short,
+                            wide,
+                            dashboard,
+                            active,
+                            reveal,
+                            { reveal = null },
+                        ) {
                             showEntries = false
                         }
                     }

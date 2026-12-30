@@ -10,6 +10,8 @@ import { canSplitPane, isBalanced, panes } from '@doglog/dashboards/panes/layout
 import { isCloudScope } from '@/cloud/session';
 import { canAccessScope, savedDashboardTeam } from './ios-sharing';
 import { getDashboard, getDoc, getSidebarRows } from '@/dashboards/dashboards';
+import { getZoomedPane } from '@/dashboards/panes';
+
 export const widgetChoices = allWidgetTypes.map((type) => {
 	const limit = entryLimit(type.id);
 	return {
@@ -66,6 +68,7 @@ export function dashboardRows() {
 			undo: loaded.canTravel('undo'),
 			redo: loaded.canTravel('redo'),
 			focus: dashboard.focusedPaneId,
+			zoomed: getZoomedPane(dashboard)?.id,
 			layout: dashboard.layout.kind === 'split' ? JSON.stringify(dashboard.layout) : undefined,
 			balanced: isBalanced(dashboard.layout),
 			rects: paneRects(dashboard.layout),
@@ -100,6 +103,7 @@ export function dashboardPreview(rows: ReturnType<typeof dashboardRows>) {
 			return Object.assign(common, {
 				mainWidget: row.mainWidget,
 				focus: row.focus,
+				zoomed: row.zoomed,
 				rects: row.rects,
 				panes: row.panes.map(({ id: paneId, type, right, down }) => {
 					const choice = widgetChoices.find((item) => item.id === type);

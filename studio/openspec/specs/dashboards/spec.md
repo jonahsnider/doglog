@@ -1164,9 +1164,26 @@ When a native app shows several panes together, it SHALL separate them with visi
 - **WHEN** the user drags across the graph's edge
 - **THEN** the panes keep their sizes and no handles are shown
 
+### Requirement: Zoom panes on tablets
+
+On tablets, native apps MUST zoom and restore instantly instead of sliding, since they draw empty panes and notes themselves and those can't stay in step with the widgets. Their dashboard menu SHALL offer Zoom pane, or Restore pane while zoomed, because those panes have no header. Selecting another pane from the menu or the entry browser while one is zoomed MUST zoom the selected pane.
+
+#### Scenario: Zoom a widget beside an empty pane on a tablet
+
+- **GIVEN** a graph, a field, and an empty pane side by side in a native app
+- **WHEN** the user taps Zoom pane in the graph's header
+- **THEN** the graph fills the dashboard and the field and the empty pane are hidden
+- **AND** tapping Restore pane brings them back at their previous sizes
+
+#### Scenario: Zoom notes on a tablet
+
+- **GIVEN** a graph beside notes in a native app, with the notes selected
+- **WHEN** the user chooses Zoom pane from the dashboard menu
+- **THEN** the notes fill the dashboard, and the menu offers Restore pane even if the dashboard is locked
+
 ### Requirement: Resize mode on tablets
 
-In native apps, the dashboard menu SHALL offer **Resize panes** while the dashboard is unlocked and shows several panes. Resize mode SHALL show a handle on every divider that can move, including those in nested splits, and MUST keep touches from reaching the widgets. The toolbar SHALL offer Undo, Redo, and **Done** in place of its usual actions. When no divider can move, it MUST say there isn't enough room.
+In native apps, the dashboard menu SHALL offer **Resize panes** while the dashboard is unlocked and shows several panes, unless one is zoomed. Resize mode SHALL show a handle on every divider that can move, including those in nested splits, and MUST keep touches from reaching the widgets. The toolbar SHALL offer Undo, Redo, and **Done** in place of its usual actions. When no divider can move, it MUST say there isn't enough room.
 
 #### Scenario: Resize nested panes on a tablet
 

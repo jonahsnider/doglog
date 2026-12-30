@@ -28,6 +28,7 @@ export function startAndroidBridge() {
 	}
 	const messageHandlers = {
 		revealEntry: undefined as ReturnType<typeof handler> | undefined,
+		zoomPane: handler('zoomPane'),
 		cloudState: handler('library'),
 		cloudSignIn: request('signIn'),
 		ntSocket: handler('nt'),
@@ -50,10 +51,9 @@ export function startAndroidBridge() {
 		async invokeStudio(id: number, method: string, args: unknown[]) {
 			try {
 				if (method === 'show') {
-					const index = args.pop();
-					const owner = args.pop();
+					const [owner, index, zoomed] = args.splice(-3);
 					messageHandlers.revealEntry = handler('revealEntry');
-					args.push((changes: unknown) => send('widget', { owner, changes }), index);
+					args.push((changes: unknown) => send('widget', { owner, changes }), index, zoomed);
 				}
 				if (method === 'watchPlayback') {
 					args.push((state: unknown) => send('playback', state));

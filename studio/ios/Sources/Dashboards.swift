@@ -55,6 +55,8 @@ struct DashboardRow: Decodable, Identifiable {
   var notes: String? = nil
   var computed: [Formula]? = nil
   var focus: String? = nil
+  /// The pane filling the dashboard where its panes are shown together.
+  var zoomed: String? = nil
   var panes: [DashboardPane]? = nil
   func paneTitle(_ panel: DashboardPane) -> String {
     "Pane \((panes?.firstIndex { $0.id == panel.id } ?? 0) + 1) (\(panel.label))"
@@ -253,12 +255,14 @@ struct Dashboards<Actions: View>: View {
     .onChange(of: page.wrappedValue) { _, _ in browsingEntries = false }
     .sheet(isPresented: $browsingEntries, onDismiss: { reveal = nil }) {
       NavigationStack {
-        EntryBrowser(renderer: renderer, dashboard: rows.first { $0.id == selection }, open: select, reveal: reveal)
-          .toolbar {
-            ToolbarItem(placement: .confirmationAction) {
-              Button("Done") { browsingEntries = false }
-            }
+        EntryBrowser(
+          renderer: renderer, dashboard: rows.first { $0.id == selection }, wide: wide, open: select, reveal: reveal
+        )
+        .toolbar {
+          ToolbarItem(placement: .confirmationAction) {
+            Button("Done") { browsingEntries = false }
           }
+        }
       }
     }
     .onChange(of: renderer.sources.isEmpty) { if renderer.sources.isEmpty { browsingEntries = false } }
@@ -632,6 +636,7 @@ private struct EntryBrowser: View {
   @Environment(\.dynamicTypeSize) private var typeSize
   let renderer: Renderer
   let dashboard: DashboardRow?
+  let wide: Bool
   let open: (String) -> Void
   @State var reveal: String?
   @Environment(Cloud.self) private var cloud
@@ -753,7 +758,7 @@ private struct EntryBrowser: View {
           if let panels = dashboard.panes, panels.count > 1 {
             Menu {
               ForEach(panels) { item in
-                Button(dashboard.paneTitle(item)) { cloud.change("focus", dashboard, pane: item.id) }
+                Button(dashboard.paneTitle(item)) { cloud.change(wide ? "select" : "focus", dashboard, pane: item.id) }
                   .disabled(item.id == panel.id)
               }
             } label: {
@@ -928,20 +933,27 @@ struct DashboardMenu: View {
   var expand: () -> Void = {}
   var activate: (() -> Void)?
   @ViewBuilder private var actions: some View {
-    if let editEntries, row.locked != true {
-      if let panel = row.activePane {
-        Section(row.paneTitle(panel)) {
-          if splitLayout, let panels = row.panes, panels.count > 1 {
-            Menu("Select pane", systemImage: "rectangle.split.2x1") {
-              ForEach(panels) { item in
-                Button(row.paneTitle(item)) { cloud.change("focus", row, pane: item.id) }
-                  .disabled(item.id == panel.id)
-              }
+    if let editEntries, let panel = row.activePane, row.locked != true || splitLayout && row.panes?.count ?? 0 > 1 {
+      Section(row.paneTitle(panel)) {
+        if splitLayout, let panels = row.panes, panels.count > 1 {
+          Menu("Select pane", systemImage: "rectangle.split.2x1") {
+            ForEach(panels) { item in
+              Button(row.paneTitle(item)) { cloud.change("select", row, pane: item.id) }
+                .disabled(item.id == panel.id)
             }
           }
+          let zoomed = row.zoomed == panel.id
+          Button(
+            zoomed ? "Restore pane" : "Zoom pane",
+            systemImage: zoomed ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right"
+          ) { cloud.change("zoom", row, pane: panel.id) }
+        }
+        if row.locked != true {
           PaneActions(row: row, panel: panel, splitLayout: splitLayout, editEntries: editEntries)
         }
       }
+    }
+    if editEntries != nil, row.locked != true {
       if let resize { Button("Resize panes", systemImage: "arrow.left.and.right", action: resize) }
       ControlGroup {
         Button("Undo", systemImage: "arrow.uturn.backward") { cloud.change("undo", row) }.disabled(row.undo != true)

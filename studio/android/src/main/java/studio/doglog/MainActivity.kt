@@ -300,6 +300,10 @@ class Session(val activity: MainActivity) {
             "revealEntry" -> {
                 revealEntry = data!!.getString("pane") to data.getString("name")
             }
+            "zoomPane" ->
+                dashboards
+                    .find { it.getString("id") == selected }
+                    ?.let { change("zoom", it, pane = data!!.getString("pane")) }
             "widget" -> {
                 val owner = data!!.getString("owner")
                 dashboards

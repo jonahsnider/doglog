@@ -62,6 +62,7 @@ import {
 	widgetBindings,
 } from '@doglog/dashboards/widgets/bindings';
 import { useMobileLayout } from '@/lib/mobile-layout';
+import { zoomNativePane } from '@/panes/native-zoom';
 import { usePaneDrag } from '@/panes/drag';
 import { usePaneSwipeArea } from '@/panes/pane-swipe';
 import { bindingMenuItems } from '@/panes/binding-menu';
@@ -266,7 +267,7 @@ export function PaneView({
 	const close = () => closeDashboardPane(dashboardId, pane.id);
 	const focused = pane.id === focusedPaneId;
 	const zoomed = pane.id === zoomedPaneId;
-	const zoom = () => toggleZoom(dashboardId, pane.id);
+	const zoom = () => (nativeLayout ? zoomNativePane(pane.id) : toggleZoom(dashboardId, pane.id));
 	const editing = useEditingPane(dashboardId, pane.id);
 	const focus = (target: EventTarget) => {
 		focusPane(dashboardId, pane.id);

@@ -95,11 +95,11 @@ struct PaneDivider: Decodable, Identifiable {
 }
 
 extension Renderer {
-  /// Apply a layout that only differs in its pane sizes without loading its widgets again.
-  func syncPaneSizes(_ layout: String) async -> Bool {
+  /// Apply the zoom and a layout that only differs in its pane sizes without loading its widgets again.
+  func syncPanes(_ layout: String, zoomed: String?) async -> Bool {
     let result = try? await view.callAsyncJavaScript(
-      "return window.studio.syncPaneSizes(JSON.parse(layout))", arguments: ["layout": layout], in: nil,
-      contentWorld: .page)
+      "return window.studio.syncPanes(JSON.parse(layout), zoomed)",
+      arguments: ["layout": layout, "zoomed": zoomed ?? NSNull()], in: nil, contentWorld: .page)
     return result as? Bool == true
   }
 }

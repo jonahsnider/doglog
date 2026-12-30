@@ -277,7 +277,7 @@ fun DashboardMenu(
                         row.rows("panes").forEachIndexed { index, panel ->
                             if (panel != pane)
                                 action("Pane ${index + 1} (${panel.paneName(s)})") {
-                                    s.change("focus", row, pane = panel.getString("id"))
+                                    s.change("select", row, pane = panel.getString("id"))
                                 }
                         }
                     }
@@ -301,9 +301,17 @@ fun DashboardMenu(
                             Section(
                                 "Pane ${row.rows("panes").indexOf(pane) + 1} (${pane.paneName(s)})"
                             )
-                            if (selectPane) submenu(DashboardSubmenu.Panes)
+                            val id = pane.getString("id")
+                            if (selectPane) {
+                                submenu(DashboardSubmenu.Panes)
+                                action(
+                                    if (row.optString("zoomed") == id) "Restore pane"
+                                    else "Zoom pane"
+                                ) {
+                                    s.change("zoom", row, pane = id)
+                                }
+                            }
                             if (!locked) {
-                                val id = pane.getString("id")
                                 if (
                                     (s.sources.isNotEmpty() || s.live != null) &&
                                         (!pane.has("widget") ||
@@ -1327,6 +1335,7 @@ private fun EntryLabel(label: String, value: String, sources: String? = null) {
 fun EntryBrowser(
     s: Session,
     short: Boolean,
+    wide: Boolean,
     dashboard: JSONObject?,
     pane: JSONObject?,
     reveal: String?,
@@ -1523,7 +1532,7 @@ fun EntryBrowser(
                                             choosing = false
                                             applyChange {
                                                 s.change(
-                                                    "focus",
+                                                    if (wide) "select" else "focus",
                                                     dashboard,
                                                     pane = item.getString("id"),
                                                 )
@@ -1933,7 +1942,12 @@ fun Viewer(
         val preview = !s.cloud.has("dashboards")
         val wide = tablet && panes.size > 1
         val layout = row.optString("layout")
+        val zoomed = if (wide) row.opt("zoomed") as? String else null
         val notes = pane.optString("type") == "notepad"
+        // The phone layout can select another pane without restoring the zoomed one.
+        LaunchedEffect(zoomed) {
+            if (zoomed != null && zoomed != id) s.focus(row, zoomed)
+        }
         // What the renderer shows besides the layout, which can be resized without loading the widgets again.
         val content =
             listOf(row.optString("id"), wide, locked, row.optJSONArray("computed")?.toString())
@@ -1942,13 +1956,15 @@ fun Viewer(
             preview,
             content,
             layout.ifEmpty { widget },
+            zoomed,
             if (layout.isEmpty()) id else null,
         ) {
             if (preview) return@LaunchedEffect
             if (wide && loaded == content) {
                 var synced = false
                 s.attempt {
-                    synced = s.viewer.call("syncPaneSizes", JSONObject(layout)) as? Boolean == true
+                    synced =
+                        s.viewer.call("syncPanes", JSONObject(layout), zoomed) as? Boolean == true
                 }
                 if (synced) {
                     resize?.refresh()
@@ -1980,6 +1996,7 @@ fun Viewer(
                         s.options,
                         row.getString("id"),
                         if (wide || layout.isEmpty()) null else index,
+                        zoomed,
                     )
                     result = WidgetDisplay.Shown
                 }
@@ -2006,9 +2023,15 @@ fun Viewer(
                                 panes.map { it.getString("id") }
                         } ?: row.rows("rects")
                     panes.forEachIndexed { i, panel ->
-                        if (!shown || panel.needsOverlay())
-                            key(panel.getString("id")) {
-                                val rect = rects[i]
+                        val panelId = panel.getString("id")
+                        if (
+                            (zoomed == null || zoomed == panelId) &&
+                                (!shown || panel.needsOverlay())
+                        )
+                            key(panelId) {
+                                val rect =
+                                    if (zoomed == null) rects[i]
+                                    else json("x" to 0, "y" to 0, "width" to 1, "height" to 1)
                                 Surface(
                                     Modifier.absoluteOffset(
                                             maxWidth * rect.fraction("x"),

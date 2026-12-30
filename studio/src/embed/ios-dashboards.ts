@@ -1,3 +1,4 @@
+// oxlint-disable max-lines -- Every native dashboard action shares the same lookups and saving
 // The native apps present Studio's sidebar and pane controls. The original document stays here, including on phones.
 import { getDashboardNotes, setDashboardNotes } from '@doglog/dashboards/dashboards/doc';
 
@@ -30,6 +31,7 @@ import * as dashboards from '@/dashboards/dashboards';
 import { applyResizes } from '@/panes/layout-dividers';
 import { createFolder, folderContents, renameFolder, setFolderColor } from '@/dashboards/folders';
 import { focusPane } from '@/dashboards/pane-state';
+import { getZoomedPane, toggleZoom } from '@/dashboards/panes';
 import { isGuest } from '@/dashboards/scope';
 import { moveFolder, placeDashboard, shareDashboards } from '@/dashboards/sharing';
 
@@ -238,6 +240,7 @@ export function changeDashboard(input: DashboardAction, team?: string): string |
 		throw new Error('This pane was closed.');
 	}
 	const changed = () => widgetDiffers(active.widget, input.previous);
+	const zoomed = getZoomedPane(current);
 	let next = layout;
 	let focused = pane;
 	function show(edit: { layout: PaneNode; focused: string }) {
@@ -247,6 +250,17 @@ export function changeDashboard(input: DashboardAction, team?: string): string |
 	switch (action) {
 		case 'focus':
 			focusPane(id, pane);
+			return undefined;
+		// Where panes are shown together, selecting one that's hidden by the zoomed pane zooms it instead
+		case 'select':
+			if (zoomed === undefined || zoomed.id === pane) {
+				focusPane(id, pane);
+			} else {
+				toggleZoom(id, pane);
+			}
+			return undefined;
+		case 'zoom':
+			toggleZoom(id, pane);
 			return undefined;
 		case 'toggleEntry':
 			if (widgetBindings(active.widget).some(({ name }) => name === entries[0]) === input.checked) {
