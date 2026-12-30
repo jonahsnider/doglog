@@ -9,10 +9,10 @@ diff --git a/dist/react-resizable-panels.js b/dist/react-resizable-panels.js
 +// Panels aren't reordered with CSS, so both orders are the same.
  function Tt(e, t) {
 -  return Array.from(t).sort((n, o) => {
--    const r = e === "horizontal" ? vc(n, o) : wc(n, o);
--    return r !== 0 ? r : ir(n.element, o.element);
+-    const r = e === "horizontal" ? zc(n, o) : Ic(n, o);
+-    return r !== 0 ? r : lr(n.element, o.element);
 -  });
-+  return Array.from(t).sort((n, o) => ir(n.element, o.element));
++  return Array.from(t).sort((n, o) => lr(n.element, o.element));
  }
- function vc(e, t) {
+ function zc(e, t) {
    const n = e.element.offsetLeft - t.element.offsetLeft;
