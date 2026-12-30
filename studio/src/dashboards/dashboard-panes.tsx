@@ -1,7 +1,7 @@
 import type { Draggable, Droppable } from '@dnd-kit/dom';
 import { useDragDropMonitor } from '@dnd-kit/react';
 import * as stylex from '@stylexjs/stylex';
-import { Activity, startTransition, useEffect, useRef, useState } from 'react';
+import { Activity, startTransition, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { PaneView } from '@/panes/pane-view';
 import { dropDashboardEntry } from '@/dashboards/entry-drop';
 import { DashboardLayoutContext, getFocusedPane, getZoomedPane, WidgetBodiesShownContext } from '@/dashboards/panes';
@@ -39,10 +39,9 @@ const styles = stylex.create({
 		left: `${index * 100}%`,
 		width: '100%',
 		height: '100%',
-		'--pane-radius': '0px',
-		'--pane-border-width': '0px',
 	}),
-	frame: { backgroundColor: 'var(--native-frame)' },
+	// Matches the corners of the panes the native apps draw
+	frame: { backgroundColor: 'var(--native-frame)', '--pane-radius': 'var(--native-pane-radius)' },
 	panel: (x: number, y: number, width: number, height: number) => ({
 		position: 'absolute',
 		left: `${x * 100}%`,
@@ -123,7 +122,7 @@ export function DashboardPanes({ dashboard, parked = false }: { dashboard: Dashb
 				<DashboardLockedContext value={dashboard.locked === true}>
 					<WidgetBodiesShownContext value={bodiesShown}>
 						{nativeSplit ? (
-							<div {...stylex.props(styles.native, index === undefined && styles.frame)}>
+							<div {...stylex.props(styles.native)}>
 								{index === undefined ? (
 									<TabletPanels layout={layout} hosts={hosts} />
 								) : (
@@ -188,9 +187,21 @@ export function DashboardPanes({ dashboard, parked = false }: { dashboard: Dashb
 
 function TabletPanels({ layout, hosts }: { layout: Dashboard['layout']; hosts: PaneHosts }) {
 	const resized = useSelector(resizedLayout);
-	return paneRects(resized?.from === layout ? resized.layout : layout).map(({ paneId, x, y, width, height }) => (
-		<div key={paneId} {...stylex.props(styles.panel(x, y, width, height))}>
-			<PaneSlot hosts={hosts} paneId={paneId} />
+	// On the root, where the theme's colors resolve and `useThemeColor()` notices the change
+	useLayoutEffect(() => {
+		const { dataset } = document.documentElement;
+		dataset['nativeSplit'] = '';
+		return () => {
+			delete dataset['nativeSplit'];
+		};
+	}, []);
+	return (
+		<div {...stylex.props(styles.native, styles.frame)}>
+			{paneRects(resized?.from === layout ? resized.layout : layout).map(({ paneId, x, y, width, height }) => (
+				<div key={paneId} {...stylex.props(styles.panel(x, y, width, height))}>
+					<PaneSlot hosts={hosts} paneId={paneId} />
+				</div>
+			))}
 		</div>
-	));
+	);
 }

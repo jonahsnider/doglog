@@ -187,7 +187,8 @@ function DashboardEntryBrowser({ dashboard }: { dashboard: Dashboard }) {
 function PanesColumn({ dashboard, dashboards }: { dashboard: Dashboard; dashboards: readonly Dashboard[] }) {
 	const exporting = useVideoExport()?.dashboardId === dashboard.id;
 	const frameless = useEmbedParts().frameless && dashboard.layout.kind === 'pane';
-	const edgeToEdge = useMobileLayout() || frameless;
+	// The native apps draw their own panes over the same area, however wide it is.
+	const edgeToEdge = useMobileLayout() || frameless || import.meta.env.VITE_DOGLOG_IOS_RENDERER === '1';
 	const [recent, setRecent] = useState({ active: dashboard.id, parked: undefined as string | undefined });
 	if (recent.active !== dashboard.id) {
 		const previous = dashboards.find(({ id }) => id === recent.active);

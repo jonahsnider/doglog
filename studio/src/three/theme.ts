@@ -36,9 +36,13 @@ export function useThemeColor(css: string, backdrop?: string): string {
 	useEffect(() => {
 		const update = () => setResolved(resolveColor(css, backdrop));
 		update();
-		// The theme changes the `dark` class on the root, and the generated colors in a style element in the head
+		// The theme changes the `dark` class on the root, and the generated colors in a style element in the head. Split panes
+		// in the native apps have their own surface color.
 		const observer = new MutationObserver(update);
-		observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'style'] });
+		observer.observe(document.documentElement, {
+			attributes: true,
+			attributeFilter: ['class', 'style', 'data-native-split'],
+		});
 		observer.observe(document.head, { childList: true, subtree: true, characterData: true });
 		return () => observer.disconnect();
 	}, [css, backdrop]);

@@ -18,6 +18,8 @@ export const studioTheme = defineTheme({
 			'--font-family-code': 'ui-monospace, monospace',
 			'--color-background-body': 'var(--native-surface, Canvas)',
 			'--color-background-surface': 'var(--native-surface, Canvas)',
+			'--color-background-card': `var(--native-card, var(${themeColorVariable('--color-background-card')}))`,
+			'--color-background-popover': `var(--native-popover, var(${themeColorVariable('--color-background-popover')}))`,
 			'--color-text-primary': 'CanvasText',
 			'--color-icon-primary': 'CanvasText',
 		}),

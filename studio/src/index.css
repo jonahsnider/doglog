@@ -510,23 +510,37 @@
 
 html[data-mobile-renderer] {
 	font-family: system-ui, sans-serif;
+	/* Panes are flat like the ones the native apps draw, and fill the screen unless they're beside each other */
+	--pane-border-width: 0px;
+	--pane-radius: 0px;
+	--pane-shadow: none;
 
 	& :is(code, kbd, samp, pre) {
 		font-family: ui-monospace, monospace;
 	}
 }
 
-/* Panes beside each other sit on a darker frame, matching the native surface behind the renderer while it loads. */
+/* Panes beside each other sit on a contrasting frame, matching the native surface behind the renderer while it loads. */
 html[data-mobile-renderer='ios'] {
-	--native-frame: light-dark(#f2f2f7, #000);
+	/* Follows the system's lighter dark mode colors for windowed apps, like the panes' Canvas background */
+	--native-frame: -apple-system-secondary-background;
+	--native-pane-radius: 12px;
 }
 html[data-mobile-renderer='android'] {
-	--native-frame: light-dark(#f7efed, #292120);
+	--native-frame: light-dark(#f7efed, #121212);
+	--native-pane-radius: 20px;
 }
 
 /* Android WebView's Canvas color can differ from the Material surface beside it. */
 html[data-mobile-renderer='android'] {
 	--native-surface: light-dark(#fff, #121212);
+}
+
+/* Panes beside each other are brighter than their frame, so what sits on them is brighter too */
+html[data-mobile-renderer='android'][data-native-split] {
+	--native-surface: light-dark(#fff, #292120);
+	--native-card: var(--native-surface);
+	--native-popover: light-dark(#fff, #342b2a);
 }
 
 /* Only the content inside the native Cloud page scrolls. Keep inputs at native scale on focus. */

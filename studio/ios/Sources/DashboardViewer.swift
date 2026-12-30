@@ -111,8 +111,11 @@ struct DashboardViewer: View {
   private var dashboardContent: some View {
     VStack(spacing: 0) {
       if splitView {
-        measured(split)
-        if !renderer.sources.isEmpty { PlaybackControls(renderer: renderer).background(.bar) }
+        VStack(spacing: 0) {
+          measured(split)
+          if !renderer.sources.isEmpty { PlaybackControls(renderer: renderer) }
+        }
+        .background(Color(.secondarySystemBackground))
       } else if let panel = pane {
         PaneSwitcher(
           title: wide ? nil : dashboard.title, loading: preview || (!loaded && error == nil), panels: panels,
@@ -318,7 +321,6 @@ struct DashboardViewer: View {
           }
         }
       }
-      .background(Color(.systemGroupedBackground))
       .allowsHitTesting(resize == nil)
       .accessibilityHidden(resize != nil)
       .overlay { if let resize, loaded { PaneResizeHandles(resize: resize, size: size, panels: panels) } }

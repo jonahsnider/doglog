@@ -108,7 +108,7 @@ const styles = stylex.create({
 		borderWidth: `var(--pane-border-width, ${borderVars['--border-width']})`,
 		borderRadius: `var(--pane-radius, ${radiusVars['--radius-element']})`,
 		backgroundColor: colorVars['--color-background-surface'],
-		boxShadow: shadowVars['--shadow-low'],
+		boxShadow: `var(--pane-shadow, ${shadowVars['--shadow-low']})`,
 		transition: `opacity ${durationVars['--duration-fast']} ${easeVars['--ease-standard']}`,
 	},
 	dragged: { opacity: effects.dimmedOpacity },

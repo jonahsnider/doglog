@@ -1996,7 +1996,7 @@ fun Viewer(
             val slide = !tablet && panes.size > 1 && !s.options.optBoolean("reduceMotion")
             if (wide) {
                 BoxWithConstraints(
-                    Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainer)
+                    Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceDim)
                 ) {
                     if (!preview) Page(s.viewer)
                     // A dragged handle moves the panes before the dashboard changes.
@@ -2019,10 +2019,8 @@ fun Viewer(
                                             maxHeight * rect.fraction("height"),
                                         )
                                         .padding(3.dp),
-                                    shape = MaterialTheme.shapes.medium,
-                                    color =
-                                        if (preview) MaterialTheme.colorScheme.surfaceContainerLow
-                                        else MaterialTheme.colorScheme.surface,
+                                    shape = MaterialTheme.shapes.largeIncreased,
+                                    color = MaterialTheme.colorScheme.surfaceBright,
                                 ) {
                                     PaneContent(s, row, panel, notesDraft, failed)
                                 }

@@ -102,6 +102,8 @@ fun Studio(s: Session) {
                 onPrimaryContainer = Color(0xffffdad5),
                 onPrimary = Color(0xff561412),
                 surface = Color(0xff121212),
+                surfaceDim = Color(0xff121212),
+                surfaceBright = Color(0xff292120),
                 surfaceContainerLow = Color(0xff251e1d),
                 surfaceContainer = Color(0xff292120),
                 surfaceContainerHigh = Color(0xff342b2a),
@@ -117,6 +119,8 @@ fun Studio(s: Session) {
                     primaryContainer = Color(0xffffdad5),
                     onPrimaryContainer = Color(0xff641914),
                     surface = Color.White,
+                    surfaceDim = Color(0xfff7efed),
+                    surfaceBright = Color.White,
                     surfaceContainerLow = Color(0xfffcf8f7),
                     surfaceContainer = Color(0xfff7efed),
                     surfaceContainerHigh = Color(0xfff2e9e7),
@@ -202,12 +206,17 @@ fun Studio(s: Session) {
             if (resize != null && !(resizable && resize?.dashboard == s.selected)) stopResizing()
         }
         BackHandler(resize != null && !showEntries) { stopResizing() }
+        // Panes beside each other sit on a frame that also covers the bars around them.
+        val background =
+            if (viewing && wide && panes.size > 1) MaterialTheme.colorScheme.surfaceDim
+            else MaterialTheme.colorScheme.surface
         val workspace: @Composable () -> Unit = {
             Scaffold(
-                containerColor = MaterialTheme.colorScheme.surface,
+                containerColor = background,
                 modifier = if (notesDraft.focusedPane != null) Modifier.imePadding() else Modifier,
                 topBar = {
                     TopAppBar(
+                        colors = TopAppBarDefaults.topAppBarColors(containerColor = background),
                         expandedHeight =
                             if (viewing && short) 48.dp
                             else TopAppBarDefaults.TopAppBarExpandedHeight,
@@ -333,7 +342,7 @@ fun Studio(s: Session) {
                                     WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
                                 )
                             ) {
-                                Playback(s)
+                                Playback(s, background)
                                 if (!wide && dashboard != null && !WindowInsets.isImeVisible)
                                     PaneTabs(
                                         s,
@@ -467,7 +476,12 @@ fun Studio(s: Session) {
                     }
                 }
                 if (!WindowInsets.isImeVisible)
-                    Playback(s, Modifier.padding(top = 8.dp), compact = true)
+                    Playback(
+                        s,
+                        BottomSheetDefaults.ContainerColor,
+                        Modifier.padding(top = 8.dp),
+                        compact = true,
+                    )
             }
         }
         if (s.connecting) ConnectDialog(s)
@@ -1147,14 +1161,10 @@ fun LogList(s: Session, team: Boolean) {
 }
 
 @Composable
-fun Playback(s: Session, modifier: Modifier = Modifier, compact: Boolean = false) {
+fun Playback(s: Session, color: Color, modifier: Modifier = Modifier, compact: Boolean = false) {
     val state = s.playback
     if (!state.has("percent")) return
-    Surface(
-        modifier,
-        color =
-            if (compact) BottomSheetDefaults.ContainerColor else MaterialTheme.colorScheme.surface,
-    ) {
+    Surface(modifier, color = color) {
         BoxWithConstraints(Modifier.padding(horizontal = 12.dp)) {
             val inline = !compact && maxWidth >= 600.dp
             val stackTime = maxWidth - 128.dp < 120.dp * LocalDensity.current.fontScale
