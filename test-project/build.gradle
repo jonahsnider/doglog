@@ -1,7 +1,7 @@
 plugins {
 	id "java"
 	id "application"
-	id "org.wpilib.GradleRIO" version "2027.1-1.0-beta"
+	id "org.wpilib.GradleRIO" version "2027.1-1.1-beta"
 	id "com.diffplug.spotless" version "8.12.0"
 }
 
