@@ -850,13 +850,14 @@ When Studio reopens after closing with a live session, including after a crash, 
 
 ### Requirement: Export live data
 
-The live session's menu SHALL offer Export as WPILOG in its own section above its connection actions whenever the live session has data. Exporting MUST save a copy of the whole recording, including history no longer kept in memory, without interrupting the session. The desktop app MUST ask where to save it, and the web app MUST download it. The suggested file name MUST be `WPILIB_<date>_<time>.wpilog` with the date and time the session started in UTC, like WPILib names its logs.
+Studio SHALL save a snapshot of the entire live recording, including history no longer in memory, without interrupting the session. Both formats MUST preserve the original WPILOG bytes. The suggested name MUST use the UTC session start time, with `WPILIB_<date>_<time>.wpilog` for plain files and an additional `.zst` suffix for Zstd compression.
 
-#### Scenario: Export while connected
+#### Scenario: Save while connected on desktop
 
-- **GIVEN** Studio has been connected to the robot since 22:30 UTC on November 21, 2026
-- **WHEN** the user chooses Export as WPILOG in the desktop app
-- **THEN** the save dialog suggests `WPILIB_20261121_223000.wpilog`
+- **GIVEN** the user first connected at 22:30 UTC on November 21, 2026
+- **WHEN** the user chooses Save compressed WPILOG
+- **THEN** the native save dialog suggests `WPILIB_20261121_223000.wpilog.zst`
+- **AND** Save uncompressed WPILOG instead suggests `WPILIB_20261121_223000.wpilog`
 - **AND** Studio stays connected, still adding to the same session
 
 #### Scenario: Export a long session
@@ -865,11 +866,12 @@ The live session's menu SHALL offer Export as WPILOG in its own section above it
 - **WHEN** the user exports it
 - **THEN** the file includes the oldest data
 
-#### Scenario: Export in the web app
+#### Scenario: Choose a recording format
 
-- **GIVEN** the user is connected to the simulator in the web app
-- **WHEN** the user chooses Export as WPILOG
-- **THEN** the browser downloads the recording
+- **GIVEN** the live session has recorded data
+- **WHEN** the user opens the session menu or command palette
+- **THEN** Studio offers Save compressed WPILOG followed by Save uncompressed WPILOG
+- **AND** either action downloads directly on web, opens a native save dialog on desktop or saves on the device on mobile
 
 ### Requirement: Open an exported recording
 

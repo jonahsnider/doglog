@@ -477,10 +477,17 @@ export const commands = {
 	exportLive: {
 		label: menuCommands.exportLive.label,
 		icon: DownloadIcon,
-		keywords: ['save'],
+		keywords: ['save', 'export', 'wpilog'],
 		shortcut: exportLiveShortcut,
 		canRun: canExportLive,
 		run: () => void exportLive(),
+	},
+	exportLiveUncompressed: {
+		label: menuCommands.exportLiveUncompressed.label,
+		icon: DownloadIcon,
+		keywords: ['save', 'export', 'wpilog'],
+		canRun: canExportLive,
+		run: () => void exportLive(false),
 	},
 	connectRemotely: {
 		label: connectRemotely,

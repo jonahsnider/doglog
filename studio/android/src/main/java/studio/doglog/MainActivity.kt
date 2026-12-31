@@ -50,6 +50,14 @@ class MainActivity : ComponentActivity() {
                 session.commands = true
             return true
         }
+        if (event.keyCode == KeyEvent.KEYCODE_S && (event.isCtrlPressed || event.isMetaPressed) &&
+            !event.isShiftPressed && !event.isAltPressed && !session.busy &&
+            session.live != null && session.live?.optString("status") != "connecting"
+        ) {
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0)
+                session.download { session.logs.receive(session.viewer) }
+            return true
+        }
         return super.dispatchKeyEvent(event)
     }
 

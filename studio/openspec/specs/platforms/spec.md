@@ -187,13 +187,13 @@ Links to Studio's website that the desktop app handles, ex. shared dashboards, l
 
 ### Requirement: Save files on iOS
 
-Where the desktop app saves a file with a save dialog or the web app downloads one, ex. exporting a live session, the iOS app SHALL show the share sheet, so the user can save the file to Files or send it to another app.
+The iOS app SHALL save live recordings directly to Files and confirm the filename. For other downloads, it SHALL show the share sheet so the user can save the file to Files or send it to another app.
 
 #### Scenario: Export a live session on an iPhone
 
 - **GIVEN** a live session is recording
 - **WHEN** the user exports it
-- **THEN** the share sheet opens with the exported log, offering Save to Files
+- **THEN** Studio saves the selected WPILOG format to Files and shows the filename
 
 ### Requirement: Install screenshots
 

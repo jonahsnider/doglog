@@ -234,13 +234,19 @@ struct SourceList<Actions: View>: View {
       Button("Close log", systemImage: "xmark") { renderer.sourceAction(.close, source) }
     } else {
       if source.status != "connecting" {
-        Button(saving ? "Saving…" : "Save as WPILOG", systemImage: "square.and.arrow.down") {
-          saving = true
-          Task {
-            defer { saving = false }
-            do { saved = try await renderer.saveRecording() } catch { renderer.error = error.localizedDescription }
-          }
-        }.disabled(saving)
+        ForEach([true, false], id: \.self) { compressed in
+          Button(
+            compressed ? "Save compressed WPILOG" : "Save uncompressed WPILOG", systemImage: "square.and.arrow.down"
+          ) {
+            saving = true
+            Task {
+              defer { saving = false }
+              do { saved = try await renderer.saveRecording(compressed: compressed) } catch {
+                renderer.error = error.localizedDescription
+              }
+            }
+          }.disabled(saving)
+        }
         Divider()
       }
       if source.status == "disconnected" {

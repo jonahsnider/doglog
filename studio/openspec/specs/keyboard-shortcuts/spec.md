@@ -92,7 +92,7 @@ Studio SHALL provide Split left (⇧⌘←), Split up (⇧⌘↑), and Split bes
 
 ### Requirement: Data source shortcuts
 
-Studio SHALL provide these data source shortcuts, using ⌘ on macOS and Ctrl on Windows and Linux: Open log (⌘O), Open from URL (⇧⌘O), Export live data as WPILOG (⌘S), and Connect (⌘K), plus Start simulator (F5) in the desktop app (see the simulator-controls spec). Export live data as WPILOG MUST work on the web too, instead of the browser saving the page, and MUST do nothing while there's no live data.
+Studio SHALL provide these data source shortcuts, using ⌘ on macOS and Ctrl on Windows and Linux: Open log (⌘O), Open from URL (⇧⌘O), Save compressed WPILOG (⌘S), and Connect (⌘K), plus Start simulator (F5) in the desktop app (see the simulator-controls spec). Save compressed WPILOG MUST work on the web too, instead of the browser saving the page, and MUST do nothing while there's no live data.
 
 #### Scenario: Open from URL
 
@@ -103,7 +103,8 @@ Studio SHALL provide these data source shortcuts, using ⌘ on macOS and Ctrl on
 
 - **GIVEN** Studio has received data from a live session
 - **WHEN** the user presses ⌘S
-- **THEN** Studio exports the live data, the same way as choosing Export as WPILOG
+- **THEN** Studio downloads a compressed WPILOG on web or opens the save dialog for a compressed WPILOG on desktop
+- **AND** Save uncompressed WPILOG has no shortcut
 
 #### Scenario: Connect
 
@@ -316,7 +317,7 @@ On macOS, the desktop app SHALL show the Studio menu bar before the webview is r
 
 ### Requirement: App and File menus
 
-On macOS, the desktop app SHALL list Settings and Check for updates in its app menu, and New window, New dashboard, Reopen closed dashboard, Open log, Open from URL, Connect, Export live data as WPILOG, Export dashboard video, Close pane, and Close dashboard in its File menu. Check for updates MUST use the same action label as the About dialog's update button and download a found update, then restart into it once downloaded, like its shortcut.
+On macOS, the desktop app SHALL list Settings and Check for updates in its app menu, and New window, New dashboard, Reopen closed dashboard, Open log, Open from URL, Connect, Save compressed WPILOG, Save uncompressed WPILOG, Export dashboard video, Close pane, and Close dashboard in its File menu. Check for updates MUST use the same action label as the About dialog's update button and download a found update, then restart into it once downloaded, like its shortcut.
 
 #### Scenario: Update from the menu
 

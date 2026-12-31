@@ -199,10 +199,14 @@ fun CommandPalette(s: Session, wide: Boolean, dashboard: JSONObject?, browse: ((
             )
             if (recent.isNotEmpty())
                 add(Command("Open recent", Icons.Default.History, items = recent))
-            if (s.live != null && s.live?.optString("status") != "connecting")
-                add("Save live data as WPILOG", Icons.Default.SaveAlt, "export") {
+            if (s.live != null && s.live?.optString("status") != "connecting") {
+                add("Save compressed WPILOG", Icons.Default.SaveAlt, "export") {
                     s.download { s.logs.receive(s.viewer) }
                 }
+                add("Save uncompressed WPILOG", Icons.Default.SaveAlt, "export") {
+                    s.download { s.logs.receive(s.viewer, compressed = false) }
+                }
+            }
         }
         for (tab in Tab.entries) add(
             Command(

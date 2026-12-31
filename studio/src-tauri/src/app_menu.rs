@@ -124,7 +124,7 @@ pub fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
                     item("startSimulator"),
                 ])
                 .separator()
-                .items(&[item("exportLive"), item("exportVideo")])
+                .items(&[item("exportLive"), item("exportLiveUncompressed"), item("exportVideo")])
                 .separator()
                 // Close Pane owns ⌘W and closes the window when there's no dashboard.
                 .items(&[item("close"), item("closeDashboard")])

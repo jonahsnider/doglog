@@ -332,7 +332,7 @@ Agents SHALL be able to list the window's sources in order with whether each is 
 
 ### Requirement: Export live data
 
-`source_export` SHALL save a copy of the live session's recording, the same file Export as WPILOG saves, whether or not the live session is visible. It MUST save to the absolute path it's given, or to a new file in the temporary folder, and return the file's path. It MUST fail and say why when there's no live session with data.
+`source_export` SHALL save a copy of the live session's recording, the same file Save uncompressed WPILOG saves, whether or not the live session is visible. It MUST save to the absolute path it's given, or to a new file in the temporary folder, and return the file's path. It MUST fail and say why when there's no live session with data.
 
 #### Scenario: Analyze a practice session
 

@@ -742,7 +742,7 @@ export default defineConfig({
 			'draco3d/draco_decoder_nodejs.js',
 		],
 		// Pre-bundling loads Loro's WASM glue code twice, leaving the copy it uses uninitialized.
-		exclude: ['loro-crdt'],
+		exclude: ['loro-crdt', '@bokuweb/zstd-wasm'],
 	},
 	// Tauri expects a fixed dev server port
 	clearScreen: false,

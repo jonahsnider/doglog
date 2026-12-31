@@ -612,10 +612,14 @@ fun Source(
                                     s.source("solo", id)
                                 }
                             if (live) {
-                                if (status != "connecting")
-                                    put("Save as WPILOG") {
+                                if (status != "connecting") {
+                                    put("Save compressed WPILOG") {
                                         s.download { s.logs.receive(s.viewer) }
                                     }
+                                    put("Save uncompressed WPILOG") {
+                                        s.download { s.logs.receive(s.viewer, compressed = false) }
+                                    }
+                                }
                                 if (status == "disconnected")
                                     put("Reconnect to robot") { s.source("reconnect", id) }
                                 else

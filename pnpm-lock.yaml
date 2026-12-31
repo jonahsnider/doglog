@@ -558,6 +558,9 @@ importers:
       '@aws-sdk/s3-request-presigner':
         specifier: 3.1199.0
         version: 3.1199.0
+      '@bokuweb/zstd-wasm':
+        specifier: 0.0.28
+        version: 0.0.28
       '@codemirror/autocomplete':
         specifier: 6.20.4
         version: 6.20.4
@@ -1962,6 +1965,9 @@ packages:
 
   '@blazediff/core@1.10.0':
     resolution: {integrity: sha512-AOQff0zgR7cGsZL+4E7hVkmujoPUpm0J9xzWGWZj5wCjd3gmxESXAPfKyuzs93VdpQNFhHlBhfOjrcZ+XTERtQ==}
+
+  '@bokuweb/zstd-wasm@0.0.28':
+    resolution: {integrity: sha512-Dr3nA0oo1ZpoesYLurdoDAYJfLyomjzHT3emXJYsCLPqajv8O17VEwUE6Vve94ERqoNopD81tS5EurXymOp2aw==}
 
   '@bomb.sh/tab@0.0.24':
     resolution: {integrity: sha512-H8u9G+1PcrTHs8pkbx9oXKrTcuDFWP9rHqan4WZkCzB5tEod94gggDrJoJpWBaJY7Wc+W9tJtgGfSvLZpv9gHQ==}
@@ -13138,6 +13144,8 @@ snapshots:
   '@better-fetch/fetch@1.3.3': {}
 
   '@blazediff/core@1.10.0': {}
+
+  '@bokuweb/zstd-wasm@0.0.28': {}
 
   '@bomb.sh/tab@0.0.24(cac@7.1.1)(commander@15.1.0)':
     optionalDependencies:

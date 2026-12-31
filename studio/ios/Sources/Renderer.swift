@@ -496,13 +496,15 @@ final class Renderer: NSObject, WKNavigationDelegate {
       ], in: nil, contentWorld: .page)
   }
 
-  func saveRecording() async throws -> URL {
+  func saveRecording(compressed: Bool) async throws -> URL {
     // Read an immutable snapshot in chunks so WebKit doesn't bridge the entire recording in one message.
     defer { view.evaluateJavaScript("window.studio.endExport()", completionHandler: nil) }
     let result = try await view.callAsyncJavaScript(
-      "return await window.studio.exportRecording()", arguments: [:], in: nil, contentWorld: .page)
+      "return await window.studio.exportRecording(compressed)", arguments: ["compressed": compressed], in: nil,
+      contentWorld: .page)
     guard let info = result as? [String: Any], let name = info["name"] as? String,
-      name.wholeMatch(of: /WPILIB_[0-9]{8}_[0-9]{6}\.wpilog/) != nil, let size = info["size"] as? Int, size > 0
+      name.wholeMatch(of: /WPILIB_[0-9]{8}_[0-9]{6}\.wpilog(?:\.zst)?/) != nil, let size = info["size"] as? Int,
+      size > 0
     else { throw URLError(.cannotParseResponse) }
     return try await LogFile.receive(
       name: name, size: size, view: view, command: "return await window.studio.recordingChunk(offset, length)",
