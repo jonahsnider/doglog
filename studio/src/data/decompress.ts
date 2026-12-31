@@ -1,25 +1,9 @@
-import { Decompress } from 'fzstd';
+import { decompressionStream as xzStream } from 'compress-utils/xz/decompress';
+import { decompressionStream as zstdStream } from 'compress-utils/zstd/decompress';
 import { isZstd } from '@/data/compressed-log';
-import { XzReadableStream } from 'xz-decompress';
 
 export function decompressStream(input: ReadableStream<Uint8Array>, header: Uint8Array): ReadableStream<Uint8Array> {
-	if (!isZstd(header)) {
-		return new XzReadableStream(input);
-	}
-	const decoder = new Decompress();
-	return input.pipeThrough(
-		new TransformStream<Uint8Array, Uint8Array>({
-			start(controller) {
-				decoder.ondata = (bytes) => controller.enqueue(bytes);
-			},
-			transform(chunk) {
-				decoder.push(chunk);
-			},
-			flush() {
-				decoder.push(new Uint8Array(), true);
-			},
-		}),
-	);
+	return input.pipeThrough(isZstd(header) ? zstdStream() : xzStream());
 }
 
 /** Decompress a log, keeping what was read before an error since a robot that loses power cuts the file off */

@@ -731,7 +731,6 @@ export default defineConfig({
 		include: [
 			'revlog-parser',
 			'wpilog-parser',
-			'xz-decompress',
 			'js-aruco2',
 			'ml-levenberg-marquardt',
 			'ml-matrix',
@@ -741,8 +740,8 @@ export default defineConfig({
 			'meshoptimizer/simplifier',
 			'draco3d/draco_decoder_nodejs.js',
 		],
-		// Pre-bundling loads Loro's WASM glue code twice, leaving the copy it uses uninitialized.
-		exclude: ['loro-crdt'],
+		// Pre-bundling loads Loro's WASM glue twice and breaks compress-utils' relative WASM URLs.
+		exclude: ['loro-crdt', 'compress-utils'],
 	},
 	// Tauri expects a fixed dev server port
 	clearScreen: false,
