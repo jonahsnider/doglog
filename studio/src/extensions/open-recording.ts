@@ -5,7 +5,6 @@ import { openLogHandle, openLogPath } from '@/data/open-log';
 import { recordingHandle, recordingPath } from '@/data/recent-logs';
 import { type LogSource, type Source, closeLog, getSources, subscribeSource } from '@/data/source-store';
 import { cachedCloudRuns, cloudRunsStore } from '@/storage/cloud-runs';
-import { fetchRuns } from '@/storage/cloud-runs-fetch';
 import { canReach } from '@/storage/listing';
 import { openRun } from '@/storage/open-run';
 import { cloudRuns } from '@/storage/runs';
@@ -183,6 +182,7 @@ async function openCloudRecording(
 	let found = find();
 	if (!found) {
 		// Older runs aren't on every device
+		const { fetchRuns } = await import('@/storage/cloud-runs-fetch');
 		await fetchRuns([runId]);
 		found = await waitFor(find, (check) => cloudRunsStore.subscribe(check).unsubscribe);
 	}

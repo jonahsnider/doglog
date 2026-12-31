@@ -29,8 +29,10 @@ test('startup reads the first frame and lifecycle events preserve consecutive tr
 		});
 		for (const playback of ['playing', 'paused'])
 			port1.postMessage({ type: 'lifecycle', event: 'playbackChanged', payload: { playback } });
-		await vi.waitFor(() => expect(observed).toEqual(['playing', 'paused']));
-		expect(messages).toContainEqual({ type: 'notify', message: '2 open, 1 visible' });
+		await vi.waitFor(() => {
+			expect(observed).toEqual(['playing', 'paused']);
+			expect(messages).toContainEqual({ type: 'notify', message: '2 open, 1 visible' });
+		});
 		expect(studio.theme.get()).toBe('dark');
 	} finally {
 		stop();
