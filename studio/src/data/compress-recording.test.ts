@@ -5,7 +5,7 @@ import { decompress } from '@/data/decompress';
 import { hasWpilogMagic } from '@/data/fetch-log';
 import { syntheticLog } from '@/data/synthetic-log';
 
-test('standard Zstd and Studio restore every byte of a multi-frame export', async () => {
+test('standard Zstd and Studio restore every byte of a streamed export', async () => {
 	const original = syntheticLog(5 * 1024 * 1024);
 	const file = await compressRecording(new Blob([original]));
 	const bytes = new Uint8Array(await file.arrayBuffer());

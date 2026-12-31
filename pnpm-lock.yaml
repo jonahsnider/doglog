@@ -558,9 +558,6 @@ importers:
       '@aws-sdk/s3-request-presigner':
         specifier: 3.1199.0
         version: 3.1199.0
-      '@bokuweb/zstd-wasm':
-        specifier: 0.0.28
-        version: 0.0.28
       '@codemirror/autocomplete':
         specifier: 6.20.4
         version: 6.20.4
@@ -696,6 +693,9 @@ importers:
       ansi-sequence-parser:
         specifier: 1.1.3
         version: 1.1.3
+      compress-utils:
+        specifier: 0.12.4
+        version: 0.12.4
       convert:
         specifier: 8.3.0
         version: 8.3.0
@@ -723,9 +723,6 @@ importers:
       fuzzysort:
         specifier: 4.1.0
         version: 4.1.0
-      fzstd:
-        specifier: 0.1.1
-        version: 0.1.1
       idb-keyval:
         specifier: 6.3.0
         version: 6.3.0
@@ -828,9 +825,6 @@ importers:
       wpilog-parser:
         specifier: 4.8.0
         version: 4.8.0(cac@7.1.1)(commander@15.1.0)
-      xz-decompress:
-        specifier: 0.2.3
-        version: 0.2.3
       zod:
         specifier: 4.6.7
         version: 4.6.7
@@ -1965,9 +1959,6 @@ packages:
 
   '@blazediff/core@1.10.0':
     resolution: {integrity: sha512-AOQff0zgR7cGsZL+4E7hVkmujoPUpm0J9xzWGWZj5wCjd3gmxESXAPfKyuzs93VdpQNFhHlBhfOjrcZ+XTERtQ==}
-
-  '@bokuweb/zstd-wasm@0.0.28':
-    resolution: {integrity: sha512-Dr3nA0oo1ZpoesYLurdoDAYJfLyomjzHT3emXJYsCLPqajv8O17VEwUE6Vve94ERqoNopD81tS5EurXymOp2aw==}
 
   '@bomb.sh/tab@0.0.24':
     resolution: {integrity: sha512-H8u9G+1PcrTHs8pkbx9oXKrTcuDFWP9rHqan4WZkCzB5tEod94gggDrJoJpWBaJY7Wc+W9tJtgGfSvLZpv9gHQ==}
@@ -7648,6 +7639,10 @@ packages:
   commondir@1.0.1:
     resolution: {integrity: sha512-W9pAhw0ja1Edb5GVdIF1mjZw/ASI0AlShXM83UUGe2DVr5TdAPEA1OA8m/g8zWp9x6On7gqufY+FatDbC3MDQg==}
 
+  compress-utils@0.12.4:
+    resolution: {integrity: sha512-IkMhrc8MuboxLwJemroKvOkvHeW8FW7Q7msxWV9+56Eg+QL6GtW3Co7uyrkfx3u5KDAnQT7HOhFW2vvvuuUxPA==}
+    engines: {node: '>=18'}
+
   conf@15.1.0:
     resolution: {integrity: sha512-Uy5YN9KEu0WWDaZAVJ5FAmZoaJt9rdK6kH+utItPyGsCqCgaTKkrmZx3zoE0/3q6S3bcp3Ihkk+ZqPxWxFK5og==}
     engines: {node: '>=20'}
@@ -8673,9 +8668,6 @@ packages:
 
   fuzzysort@4.1.0:
     resolution: {integrity: sha512-PY29HdjM+bKeYODCZ2xCY+VMaPQ4Gk0XUyhdQk6hYrdszNdXyHr34IqE3v2ltm7NEOxXgP26u5xeL52/N1qrHg==}
-
-  fzstd@0.1.1:
-    resolution: {integrity: sha512-dkuVSOKKwh3eas5VkJy1AW1vFpet8TA/fGmVA5krThl8YcOVE/8ZIoEA1+U1vEn5ckxxhLirSdY837azmbaNHA==}
 
   generate-function@2.3.1:
     resolution: {integrity: sha512-eeB5GfMNeevm/GRYq20ShmsaGcmI81kIX2K9XQx5miC8KdHaC6Jm0qQ8ZNeGOi7wYB8OsdxKs+Y2oVuTFuVwKQ==}
@@ -13144,8 +13136,6 @@ snapshots:
   '@better-fetch/fetch@1.3.3': {}
 
   '@blazediff/core@1.10.0': {}
-
-  '@bokuweb/zstd-wasm@0.0.28': {}
 
   '@bomb.sh/tab@0.0.24(cac@7.1.1)(commander@15.1.0)':
     optionalDependencies:
@@ -17634,6 +17624,8 @@ snapshots:
 
   commondir@1.0.1: {}
 
+  compress-utils@0.12.4: {}
+
   conf@15.1.0:
     dependencies:
       ajv: 8.20.0
@@ -18551,8 +18543,6 @@ snapshots:
   functions-have-names@1.2.3: {}
 
   fuzzysort@4.1.0: {}
-
-  fzstd@0.1.1: {}
 
   generate-function@2.3.1:
     dependencies:
