@@ -205,7 +205,7 @@ function TeamAccess({ team, session, minimum }: { team: Team; session: CloudSess
 				type: 'warning',
 				title: 'Update Studio to keep syncing with DogLog Cloud',
 				description: 'Your team’s dashboards won’t sync until you update.',
-				actionProps: { children: 'Update', onClick: () => void checkOrInstallUpdate() },
+				actionProps: { children: 'Update', onClick: () => void checkOrInstallUpdate('check') },
 				timeout: 0,
 			});
 		}

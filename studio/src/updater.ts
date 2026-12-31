@@ -25,6 +25,8 @@ export type UpdateState = { update: Update; phase: 'available' | 'downloading' |
 
 let desktopChannel = settingsStore.get().releaseChannel ?? installedReleaseChannel;
 let desktopCheckId = 0;
+let reportDownload = false;
+let manualCheckPending = false;
 
 const updateStore = createAtom<UpdateState | undefined>(undefined);
 
@@ -41,29 +43,15 @@ function showUpdateToast({ title, ...options }: Omit<ToastOptions, 'title'> & { 
 	});
 }
 
-/** Offers a desktop update, which only downloads once the user asks */
-function offerUpdate(update: Update): void {
-	const downloaded = update.downloaded === true;
-	updateStore.set({ update, phase: downloaded ? 'downloaded' : 'available' });
-	if (downloaded) {
-		showUpdateReadyToast();
-		return;
-	}
-	showUpdateToast({
-		type: 'info',
-		title: 'An update is available',
-		actionProps: {
-			children: 'Download',
-			onClick: () => void checkOrInstallUpdate(),
-			shortcut: shortcuts.update,
-		},
-		timeout: 0,
-	});
-}
-
 async function findUpdate(check: Check): Promise<Update | undefined> {
 	if (STUDIO_DESKTOP) {
-		return findDesktopUpdate(desktopChannel, (percent) => downloadPercentStore.set(percent), check);
+		const channel = desktopChannel;
+		const progress = (percent: number) => {
+			if (channel === desktopChannel) {
+				downloadPercentStore.set(percent);
+			}
+		};
+		return findDesktopUpdate(channel, progress, check);
 	}
 	// HTTP pages other than localhost, ex. Studio served on a LAN IP, have no `navigator.serviceWorker`
 	const registration = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration() : undefined;
@@ -90,7 +78,9 @@ export function offerWebUpdate(update: Update): void {
 
 /** Check for an update. Only report errors or no update if the user asked to check. */
 async function checkForUpdate(check: Check): Promise<void> {
-	const manual = check === 'manual';
+	// A release notification can supersede a pending manual check. Keep reporting its result.
+	const manual = check === 'manual' || manualCheckPending;
+	manualCheckPending = manual;
 	const request = STUDIO_DESKTOP ? ++desktopCheckId : desktopCheckId;
 	if (manual) {
 		showUpdateToast({ type: 'loading', title: 'Checking for updates…' });
@@ -107,9 +97,13 @@ async function checkForUpdate(check: Check): Promise<void> {
 			}
 		}
 		return;
+	} finally {
+		if (request === desktopCheckId) {
+			manualCheckPending = false;
+		}
 	}
 
-	// A newer release can replace an offer until the user starts downloading it.
+	// A newer release supersedes a failed download that the user could still retry.
 	const current = updateStore.get();
 	if (
 		request === desktopCheckId &&
@@ -128,12 +122,13 @@ async function checkForUpdate(check: Check): Promise<void> {
 		}
 		return;
 	}
-	if (update && !STUDIO_DESKTOP) {
-		// The browser is already downloading it, so there's nothing to ask first
-		showUpdateToast({ type: 'loading', title: undefined });
-		await downloadUpdate(update);
+	if (update?.downloaded === true) {
+		updateStore.set({ update, phase: 'downloaded' });
+		if (manual) {
+			showUpdateReadyToast();
+		}
 	} else if (update) {
-		offerUpdate(update);
+		await downloadUpdate(update, manual);
 	} else if (manual) {
 		showUpdateToast({
 			type: 'info',
@@ -142,16 +137,22 @@ async function checkForUpdate(check: Check): Promise<void> {
 	}
 }
 
-/** Check for a newer version, or take the next step with the one that was found */
-export async function checkOrInstallUpdate(): Promise<void> {
+/** Use 'check' for desktop actions whose labels don't tell the user that Studio will relaunch. */
+export async function checkOrInstallUpdate(action: 'check' | 'advance' = 'advance'): Promise<void> {
 	const state = updateStore.get();
 	if (!state) {
 		await checkForUpdate('manual');
-	} else if (state.phase === 'available') {
+	} else if (state.phase === 'downloading') {
+		reportDownload = true;
 		showUpdateToast({ type: 'loading', title: undefined });
+	} else if (state.phase === 'available') {
 		await downloadUpdate(state.update);
 	} else if (state.phase === 'downloaded') {
-		await restartIntoUpdate(state.update);
+		if (STUDIO_DESKTOP && action === 'check') {
+			showUpdateReadyToast();
+		} else {
+			await restartIntoUpdate(state.update);
+		}
 	}
 }
 
@@ -179,8 +180,10 @@ if (STUDIO_DESKTOP) {
 		}
 		desktopCheckId++;
 		desktopChannel = channel;
+		manualCheckPending = false;
 		const state = updateStore.get();
-		if (state === undefined || !isUpdateBusy(state)) {
+		if (state?.phase !== 'restarting') {
+			downloadPercentStore.set(undefined);
 			updateStore.set(undefined);
 			void state?.update.close?.().catch(() => {});
 			toastManager.close(updateToastId);
@@ -226,17 +229,17 @@ export async function advanceUpdate(update: Update): Promise<void> {
 		return;
 	}
 	if (state.phase === 'available') {
-		// The sidebar shows its own progress, so don't leave the availability toast on screen.
-		toastManager.close(updateToastId);
 		await downloadUpdate(update);
 	} else if (state.phase === 'downloaded') {
 		await restartIntoUpdate(update);
 	}
 }
 
-/** Download `update`, then offer to restart into it */
-async function downloadUpdate(update: Update): Promise<void> {
-	const channel = desktopChannel;
+async function downloadUpdate(update: Update, report = true): Promise<void> {
+	reportDownload = report;
+	if (report) {
+		showUpdateToast({ type: 'loading', title: undefined });
+	}
 	if (STUDIO_DESKTOP) {
 		desktopCheckId++;
 	}
@@ -244,26 +247,26 @@ async function downloadUpdate(update: Update): Promise<void> {
 	try {
 		await update.download();
 	} catch (error) {
-		if (STUDIO_DESKTOP && channel !== desktopChannel) {
-			// Another window may have switched channels while this update was downloading.
-			discardUpdate(update);
-		} else {
-			// The web app only offers updates that finished downloading, checking again retries this one
-			updateStore.set(STUDIO_DESKTOP ? { update, phase: 'available' } : undefined);
+		if (updateStore.get()?.update !== update) {
+			return;
 		}
-		showUpdateToast({ type: 'error', title: "Couldn't download the update", description: String(error) });
+		updateStore.set(STUDIO_DESKTOP ? { update, phase: 'available' } : undefined);
+		if (reportDownload) {
+			showUpdateToast({ type: 'error', title: "Couldn't download the update", description: String(error) });
+		}
 		return;
 	} finally {
-		downloadPercentStore.set(undefined);
+		if (updateStore.get()?.phase !== 'downloading' || updateStore.get()?.update === update) {
+			downloadPercentStore.set(undefined);
+		}
 	}
-	if (STUDIO_DESKTOP && channel !== desktopChannel) {
-		// Another window switched channels while this one was downloading, so this update is no longer wanted
-		discardUpdate(update);
-		toastManager.close(updateToastId);
+	if (updateStore.get()?.update !== update) {
 		return;
 	}
 	updateStore.set({ update, phase: 'downloaded' });
-	showUpdateReadyToast();
+	if (reportDownload) {
+		showUpdateReadyToast();
+	}
 }
 
 function showUpdateReadyToast(): void {
@@ -290,10 +293,4 @@ async function restartIntoUpdate(update: Update): Promise<void> {
 		updateStore.set({ update, phase: 'downloaded' });
 		showUpdateToast({ type: 'error', title: "Couldn't update Studio", description: String(error) });
 	}
-}
-
-function discardUpdate(update: Update): void {
-	updateStore.set(undefined);
-	void update.close?.().catch(() => {});
-	watchDesktopChannel();
 }

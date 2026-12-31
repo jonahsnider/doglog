@@ -424,6 +424,7 @@ fn handle_run_event(app: &AppHandle, event: RunEvent) {
     if let RunEvent::Exit = event {
         agent::window::close_all(app);
         simulator::stop_on_exit(app);
+        updater::install_on_exit(app);
     }
 
     // macOS sends opened files as an event, both on launch and while running
@@ -514,6 +515,7 @@ pub fn run() -> ExitCode {
     #[cfg(desktop)]
     let builder = builder
         .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(updater::DesktopUpdates::default())
         .plugin(window_state::plugin())
         .manage(agent::window::AgentWindows::default())
         .manage(simulator::Simulator::default())

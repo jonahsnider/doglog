@@ -1,3 +1,4 @@
+import { checkOrInstallUpdate } from '@/updater';
 import { relayChoices } from '@/relay/destinations';
 import type { Hotkey } from '@tanstack/react-hotkeys';
 import FileIcon from 'lucide-react/icons/file';
@@ -75,7 +76,9 @@ export function commandItems(router: RegisteredRouter, extensionCommands: readon
 		.toSorted((a, b) => Number(b.page === true) - Number(a.page === true))
 		.map((command) => {
 			const item = registeredItem(command);
-			if (command.id === 'connectRemotely') {
+			if (command.id === 'update') {
+				item.run = () => void checkOrInstallUpdate('check');
+			} else if (command.id === 'connectRemotely') {
 				item.items = () => relayChoices(router);
 			} else if (command.id === 'startSimulator') {
 				const project = runningSimulatorStore.get();

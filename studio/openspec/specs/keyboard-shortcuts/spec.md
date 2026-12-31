@@ -322,8 +322,7 @@ On macOS, the desktop app SHALL list Settings and Check for updates in its app m
 
 - **GIVEN** the user is using the desktop app on macOS and Studio found an update to 2026.2.0
 - **WHEN** the user opens the DogLog Studio menu
-- **THEN** it shows Update to 2026.2.0… with ⇧⌘U in place of Check for Updates…
-- **AND** choosing it downloads the update without restarting Studio
+- **THEN** it shows Downloading update… in place of Check for Updates… while the download runs
 - **AND** once the download finishes, it shows Relaunch to Update, and choosing it relaunches Studio into the update
 
 ### Requirement: Edit, View, Go, and Help menus

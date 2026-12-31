@@ -63,7 +63,7 @@ export function CrashScreen({ error }: { error: unknown }) {
 							<Button
 								label={update ? updateLabel(update) : 'Check for updates'}
 								isLoading={update !== undefined && isUpdateBusy(update)}
-								clickAction={checkOrInstallUpdate}
+								clickAction={() => checkOrInstallUpdate()}
 							/>
 						)}
 					</HStack>

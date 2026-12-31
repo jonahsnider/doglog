@@ -455,28 +455,34 @@ After publishing a desktop manifest or deploying the web app, the deploy job SHA
 
 - **GIVEN** Studio is open and signed out
 - **WHEN** a new release becomes available on its channel
-- **THEN** the desktop app offers the download or the web app starts downloading in the background
+- **THEN** Studio starts downloading the update in the background
 - **AND** releases on other channels have no effect
 
 ### Requirement: Desktop auto-update
 
-The desktop app SHALL check for updates on the release channel selected in Settings, defaulting to the installed build's channel. It MUST only offer newer versions within the installed channel, but MAY offer an older version on a different channel the user selected. Downloading an update and restarting into it MUST be separate actions, so Studio never restarts while the user waits on a download. A downloaded update MUST stay downloaded after Studio closes, until Studio installs it.
+Studio SHALL follow the channel in Settings, defaulting to the installed channel. It MAY downgrade only when switching channels. Studio SHALL download updates in the background and install them on normal quit without reopening Studio. It MUST NOT restart unless the user chooses to relaunch. Only a manual check or an update required for Cloud sync MAY show an update toast.
 
 #### Scenario: New version available
 
-- **GIVEN** a newer desktop version is released on the selected channel
-- **WHEN** the user opens the desktop app with internet access
-- **THEN** a toast says an update is available and offers to download it
-- **AND** the bottom of the sidebar shows a button to update to that version
-- **AND** clicking it downloads the update without the user downloading it manually, then offers to restart
-- **AND** Studio restarts into the update only once the user chooses to restart
+- **GIVEN** a newer desktop version is available on the selected channel
+- **WHEN** Studio learns about the release
+- **THEN** Studio downloads it once across all open windows without a toast
+- **AND** the sidebar offers Relaunch to update when the download finishes
+- **AND** if the download fails, the user can retry it from the sidebar
 
-#### Scenario: Relaunch into a download later
+#### Scenario: Install on quit
 
-- **GIVEN** the user downloaded an update without relaunching
-- **WHEN** they close Studio and open it again, with or without internet access
-- **THEN** a toast says Update ready and offers to relaunch, without downloading the update again
-- **AND** the bottom of the sidebar shows a button to relaunch into it
+- **GIVEN** Studio has finished downloading an update for the selected channel
+- **WHEN** the user quits Studio, even offline
+- **THEN** Studio installs the update without relaunching
+- **AND** closing one window while another stays open does not install it
+- **AND** quitting during a download does not wait for it or install a partial package
+
+#### Scenario: Recover a downloaded update
+
+- **GIVEN** Studio closed before installing a downloaded update
+- **WHEN** the user opens Studio again, even offline
+- **THEN** the sidebar offers to relaunch without another download or toast
 
 #### Scenario: New version on another channel
 
@@ -488,33 +494,37 @@ The desktop app SHALL check for updates on the release channel selected in Setti
 
 - **GIVEN** the user installed Studio 2026.0.0 from Stable
 - **WHEN** they select Dev, whose latest build is 2026.0.0-dev.24
-- **THEN** Studio offers 2026.0.0-dev.24 without installing it
+- **THEN** Studio downloads 2026.0.0-dev.24 and waits for quit or relaunch to install it
+- **AND** if the user switches back to Stable first, Studio discards the Dev update
 
 #### Scenario: Check for updates from the menu
 
 - **GIVEN** the desktop app is running on macOS
 - **WHEN** the user chooses DogLog Studio > Check for Updates…
-- **THEN** a toast says whether a newer version is released
-- **AND** if one is, the sidebar shows the button to update to it
+- **THEN** a toast says Studio is up to date or shows the download progress
+
+#### Scenario: Check after a background download
+
+- **GIVEN** a desktop update is ready
+- **WHEN** the user chooses Check for updates in the command palette or Update in the Cloud warning
+- **THEN** Studio offers to relaunch and waits for the user to choose Relaunch
 
 #### Scenario: Update with the keyboard
 
 - **GIVEN** the desktop app is running
-- **WHEN** the user presses ⇧⌘U
-- **THEN** a toast shows Studio checking for updates, then says whether a newer version is available
-- **AND** if one is, pressing ⇧⌘U again downloads the update, then a toast says Update ready and offers to relaunch
-- **AND** pressing ⇧⌘U once more relaunches Studio into the update
+- **WHEN** the user presses ⇧⌘U to check for updates
+- **THEN** a toast shows Studio checking for updates, then shows download progress if an update is available
+- **AND** pressing ⇧⌘U after the download finishes relaunches Studio into the update
 
 #### Scenario: Update from the toast
 
-- **GIVEN** a toast says a newer version is available
-- **THEN** it has a button that downloads the update, the same as pressing the update shortcut again
-- **AND** once the download finishes, the toast has a Relaunch button that relaunches Studio into the update
-- **AND** hovering either button shows a tooltip with the shortcut
+- **GIVEN** a manual check found and downloaded an update
+- **THEN** the toast has a Relaunch button that relaunches Studio into the update
+- **AND** hovering the button shows a tooltip with the shortcut
 
 #### Scenario: Update progress
 
-- **WHEN** the desktop app downloads an update from About, the shortcut, or the toast
+- **WHEN** the desktop app downloads an update from About, the shortcut, or the menu
 - **THEN** the toast shows the download's percent as it counts up, in the same toast
 - **AND** once the download finishes, the same toast says Update ready and stays until the user relaunches or dismisses it
 
@@ -667,7 +677,7 @@ Studio SHALL offer About in Settings on every platform and in the macOS app menu
 
 - **WHEN** the user selects Check for updates in the About dialog
 - **THEN** Studio checks for a newer version and reports the result without installing anything
-- **AND** if an update is found, the same button offers to download it, then to restart into it once downloaded
+- **AND** if an update is found, the same button shows the download in progress, then offers to restart
 - **AND** in the web app, a found update downloads without another click, then the button offers to reload into it
 
 #### Scenario: Open About in the native apps
