@@ -341,7 +341,9 @@ export const cloudCommands = {
 	account_update: cloudCommand({
 		title: 'Change display name',
 		description: "Change the account's display name, which other members see.",
-		input: z.strictObject({ displayName: z.string().trim().min(1).max(80) }),
+		input: z.strictObject({
+			displayName: z.string().trim().min(1).max(80).describe('The name other team members will see'),
+		}),
 		output: accountOutput,
 		summary: ({ displayName }) => `Changed your display name to "${displayName ?? ''}".`,
 		access: 'account',
@@ -419,7 +421,7 @@ export const cloudCommands = {
 	member_update: cloudCommand({
 		title: 'Change member role',
 		description: `Make a member an admin, or stop them being one. A team needs another admin before one steps down. ${onlyWhenAsked}`,
-		input: z.strictObject({ memberId, role }),
+		input: z.strictObject({ memberId, role: role.describe("The member's new team role") }),
 		output: membersOutput,
 		summary: ({ members }, input) =>
 			`${memberName(members.find((member) => member.id === input.memberId))} is now ${input.role === 'admin' ? 'an admin' : 'a member without admin rights'}.`,
@@ -487,12 +489,12 @@ export const cloudCommands = {
 			provider: s3Fields.provider.optional(),
 			endpoint: s3Fields.endpoint.optional(),
 			region: s3Fields.region.optional(),
-			bucket: s3Fields.bucket.optional(),
-			accessKeyId: s3Fields.accessKeyId.optional(),
-			secretAccessKey: z.string().optional(),
-			host: sftpFields.host.optional(),
-			port: sftpFields.port.optional(),
-			username: sftpFields.username.optional(),
+			bucket: s3Fields.bucket.optional().describe('S3 bucket name'),
+			accessKeyId: s3Fields.accessKeyId.optional().describe('S3 access key ID'),
+			secretAccessKey: z.string().optional().describe('S3 secret key paired with `accessKeyId`'),
+			host: sftpFields.host.optional().describe('SFTP server hostname or IP address'),
+			port: sftpFields.port.optional().describe('SFTP server port, usually 22'),
+			username: sftpFields.username.optional().describe('SFTP login name'),
 			password: z.string().optional().describe('For SFTP, instead of `privateKey`'),
 			privateKey: z.string().optional().describe('For SFTP, an OpenSSH or PEM private key, instead of `password`'),
 			root: root.optional(),
@@ -526,12 +528,17 @@ export const cloudCommands = {
 		input: z.strictObject({
 			search: z.string().min(1).optional().describe("Words in a file's path, ex. an event, match, or date"),
 			event: z.string().optional().describe('Only runs at this event, ex. `CAPH`'),
-			kind: runKind.optional(),
+			kind: runKind.optional().describe('Only runs with this match type'),
 			withVideo: z.boolean().optional().describe('Only runs with a video, or without one'),
 			missingFiles: z.boolean().optional().describe("Only runs with files storage didn't have, or without"),
 			missingDetails: z.boolean().optional().describe("Only runs whose logs' details haven't been filled in"),
 			cursor,
-			limit: z.int().min(1).max(200).default(50),
+			limit: z
+				.int()
+				.min(1)
+				.max(200)
+				.default(50)
+				.describe('Maximum runs per page before filtering. Ignored with `search`.'),
 		}),
 		output: z.object({ runs: z.array(runOutput), nextCursor }),
 		summary: ({ runs, nextCursor: next }) =>
@@ -552,7 +559,10 @@ export const cloudCommands = {
 		title: 'Update run details',
 		description:
 			"Change a run's details, the same ones Studio works out from its logs. Returns the run like `run_get`.",
-		input: z.strictObject({ runId, details: z.strictObject(runDetails) }),
+		input: z.strictObject({
+			runId,
+			details: z.strictObject(runDetails).describe('Fields to change. Omitted fields keep their current values.'),
+		}),
 		output: runOutput,
 		summary: (run) => `Updated ${runName(run)}.`,
 		access: 'team',
@@ -569,7 +579,7 @@ export const cloudCommands = {
 	file_list: cloudCommand({
 		title: 'List logs and videos',
 		description: "List the team's logs and videos in path order, a page at a time. Get a file's run with `run_get`.",
-		input: z.strictObject({ cursor, limit: z.int().min(1).max(500).default(100) }),
+		input: z.strictObject({ cursor, limit: z.int().min(1).max(500).default(100).describe('Maximum files per page') }),
 		output: z.object({ files: z.array(fileOutput), nextCursor }),
 		summary: ({ files, nextCursor: next }) =>
 			`Found ${count(files.length, 'file')}${next === null ? '' : ', with more on the next page'}.`,

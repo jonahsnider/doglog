@@ -412,7 +412,7 @@ export const commands = {
 				.describe(
 					"A locked dashboard's name, panes, widgets, options, and bindings can't change, for everyone it's shared with. Only unlock it when the user asked for an edit that needs it.",
 				),
-			shared: z.boolean().optional(),
+			shared: z.boolean().optional().describe('Whether to share this dashboard with the team'),
 		}),
 		output: localDashboard,
 		summary: dashboardSummary('Updated'),
@@ -521,7 +521,8 @@ export const commands = {
 						ghost: ghost.optional(),
 					}),
 				)
-				.min(1),
+				.min(1)
+				.describe('Entries to append to the widget in the order given'),
 		}),
 		output: z.object({ bindingIds: z.array(z.string()), dashboard: localDashboard }),
 		summary: ({ bindingIds, dashboard }) =>

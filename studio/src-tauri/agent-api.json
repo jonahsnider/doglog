@@ -392,6 +392,7 @@
 						"description": "Extension key from `extension_list`"
 					},
 					"paneId": {
+						"description": "Only diagnostics for this widget pane ID or parser ID",
 						"type": "string"
 					}
 				},
@@ -2254,6 +2255,7 @@
 						"type": "boolean"
 					},
 					"shared": {
+						"description": "Whether to share this dashboard with the team",
 						"type": "boolean"
 					}
 				},
@@ -5516,7 +5518,8 @@
 								"entry"
 							],
 							"additionalProperties": false
-						}
+						},
+						"description": "Entries to append to the widget in the order given"
 					}
 				},
 				"required": [
@@ -7279,6 +7282,7 @@
 				"type": "object",
 				"properties": {
 					"theme": {
+						"description": "Use light mode, dark mode, or the system setting",
 						"type": "string",
 						"enum": [
 							"light",
@@ -7365,6 +7369,7 @@
 				"type": "object",
 				"properties": {
 					"theme": {
+						"description": "Use light mode, dark mode, or the system setting",
 						"type": "string",
 						"enum": [
 							"light",
@@ -7426,6 +7431,7 @@
 				"type": "object",
 				"properties": {
 					"theme": {
+						"description": "Use light mode, dark mode, or the system setting",
 						"type": "string",
 						"enum": [
 							"light",
@@ -7592,7 +7598,8 @@
 					"displayName": {
 						"type": "string",
 						"minLength": 1,
-						"maxLength": 80
+						"maxLength": 80,
+						"description": "The name other team members will see"
 					}
 				},
 				"required": [
@@ -8028,7 +8035,8 @@
 						"enum": [
 							"admin",
 							"member"
-						]
+						],
+						"description": "The member's new team role"
 					}
 				},
 				"required": [
@@ -8402,23 +8410,29 @@
 						"description": "Ex. `auto` for R2 and Google Cloud Storage, `us-east-1` for Amazon S3"
 					},
 					"bucket": {
+						"description": "S3 bucket name",
 						"type": "string"
 					},
 					"accessKeyId": {
+						"description": "S3 access key ID",
 						"type": "string"
 					},
 					"secretAccessKey": {
+						"description": "S3 secret key paired with `accessKeyId`",
 						"type": "string"
 					},
 					"host": {
+						"description": "SFTP server hostname or IP address",
 						"type": "string"
 					},
 					"port": {
+						"description": "SFTP server port, usually 22",
 						"type": "integer",
 						"minimum": 1,
 						"maximum": 65535
 					},
 					"username": {
+						"description": "SFTP login name",
 						"type": "string"
 					},
 					"password": {
@@ -8602,6 +8616,7 @@
 						"type": "string"
 					},
 					"kind": {
+						"description": "Only runs with this match type",
 						"type": "string",
 						"enum": [
 							"qualification",
@@ -8628,6 +8643,7 @@
 					},
 					"limit": {
 						"default": 50,
+						"description": "Maximum runs per page before filtering. Ignored with `search`.",
 						"type": "integer",
 						"minimum": 1,
 						"maximum": 200
@@ -8950,7 +8966,8 @@
 								"type": "boolean"
 							}
 						},
-						"additionalProperties": false
+						"additionalProperties": false,
+						"description": "Fields to change. Omitted fields keep their current values."
 					}
 				},
 				"required": [
@@ -9117,6 +9134,7 @@
 					},
 					"limit": {
 						"default": 100,
+						"description": "Maximum files per page",
 						"type": "integer",
 						"minimum": 1,
 						"maximum": 500

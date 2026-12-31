@@ -98,6 +98,7 @@ async function connect(t: TestConvex<typeof schema>, principal: string) {
 		(await request('tools/list')).body.result.tools as {
 			name: string;
 			title?: string;
+			inputSchema: { properties: Record<string, { description?: string }> };
 			outputSchema?: object;
 			annotations?: ToolAnnotations;
 		}[];
@@ -223,6 +224,17 @@ test("members can't see or disconnect the team's connections or each other's", a
 		);
 	}
 	await expect(admin.client.query(api.agents.list)).resolves.toHaveLength(2);
+});
+
+test('hosted MCP tools describe every top-level parameter', async () => {
+	const t = setup();
+	const { admin } = await createTeam(t);
+	const agent = await connect(t, `user:${admin.userId}`);
+	for (const { name, inputSchema } of await agent.listed()) {
+		for (const [key, property] of Object.entries(inputSchema.properties)) {
+			expect.soft(property.description ?? '', `${name}.${key}`).toMatch(/\S/);
+		}
+	}
 });
 
 test('tool results hold only what their output schemas list, as structured content and the same JSON in text', async () => {
