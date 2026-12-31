@@ -1,5 +1,12 @@
 # Changelog
 
+## [2027.7.0](https://github.com/jonahsnider/doglog/compare/2027.6.0...2027.7.0) (2026-12-31)
+
+
+### Features
+
+* **formula:** round in the input unit and support decimal places ([cd362bb](https://github.com/jonahsnider/doglog/commit/cd362bb6adce1e4d0b98956405e0257e5fe33eca))
+
 ## [2027.6.0](https://github.com/jonahsnider/doglog/compare/2027.5.0...2027.6.0) (2026-12-29)
 
 
