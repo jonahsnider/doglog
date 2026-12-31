@@ -22,17 +22,18 @@ export type DashboardCommand = CommandDefinition & {
 	destructive?: true;
 };
 
-/** A Studio command's input and description, with Cloud's dashboard as its result */
+/** A Studio command with Cloud's dashboard as its result */
 function withCloudDashboard<Input extends z.ZodObject>(
-	{ description, input }: { description: string; input: Input },
+	{ title, description, input }: Pick<CommandDefinition<Input>, 'title' | 'description' | 'input'>,
 	action: string,
 ) {
-	return command({ description, input, output: describedDashboard, summary: dashboardSummary(action) });
+	return command({ title, description, input, output: describedDashboard, summary: dashboardSummary(action) });
 }
 
 export const dashboardCommands = {
 	dashboard_list: {
 		...command({
+			title: commands.dashboard_list.title,
 			description:
 				"List the team's Cloud dashboards, each with its ID, name, and whether it's locked. Every member sees and edits the same ones in Studio's Shared section.",
 			input: z.strictObject({}),
@@ -46,6 +47,7 @@ export const dashboardCommands = {
 	dashboard_get: {
 		...withCloudDashboard(
 			{
+				title: commands.dashboard_get.title,
 				description: `Get a Cloud dashboard: its name, whether it's locked, layout, and each pane's widget, options, and bindings, with the IDs other commands take. Sizes are each pane or split's share of its parent split. ${noLogs}`,
 				input: commands.dashboard_get.input,
 			},
@@ -55,6 +57,7 @@ export const dashboardCommands = {
 	},
 	dashboard_create: withCloudDashboard(
 		{
+			title: commands.dashboard_create.title,
 			description: `Create a Cloud dashboard for the whole team, optionally with a whole layout of panes, widgets, and bindings. An invalid layout creates nothing. At most 4 panes fit side by side, or stacked. ${returnsDashboard}`,
 			input: commands.dashboard_create.input,
 		},
@@ -62,6 +65,7 @@ export const dashboardCommands = {
 	),
 	dashboard_update: withCloudDashboard(
 		{
+			title: commands.dashboard_update.title,
 			description: `Rename a Cloud dashboard, or lock or unlock it, for the whole team. ${returnsDashboard}`,
 			input: commands.dashboard_update.input.omit({ shared: true }),
 		},
@@ -69,6 +73,7 @@ export const dashboardCommands = {
 	),
 	dashboard_delete: {
 		...command({
+			title: commands.dashboard_delete.title,
 			description:
 				'Close a Cloud dashboard for the whole team, like a member closing it. Use it only when the user asked to remove the dashboard.',
 			input: commands.dashboard_delete.input,
@@ -78,6 +83,7 @@ export const dashboardCommands = {
 	},
 	dashboard_duplicate: withCloudDashboard(
 		{
+			title: commands.dashboard_duplicate.title,
 			description: `Copy a Cloud dashboard for the team, with its notes and computed entries. ${returnsDashboard}`,
 			input: commands.dashboard_duplicate.input,
 		},
@@ -86,6 +92,7 @@ export const dashboardCommands = {
 	dashboard_combine: {
 		...withCloudDashboard(
 			{
+				title: commands.dashboard_combine.title,
 				description: `Put Cloud dashboards' panes side by side in the first of them, in order, and close the others for the team. Fails when more than 4 panes would be side by side. ${returnsDashboard}`,
 				input: commands.dashboard_combine.input,
 			},
@@ -94,6 +101,7 @@ export const dashboardCommands = {
 		destructive: true,
 	},
 	pane_create: command({
+		title: commands.pane_create.title,
 		description: commands.pane_create.description,
 		input: commands.pane_create.input,
 		output: z.object({ paneId: z.string(), dashboard: describedDashboard }),
@@ -103,6 +111,7 @@ export const dashboardCommands = {
 	pane_move: withCloudDashboard(commands.pane_move, 'Moved the pane in'),
 	pane_delete: withCloudDashboard(commands.pane_delete, 'Removed the pane from'),
 	binding_create: command({
+		title: commands.binding_create.title,
 		description: commands.binding_create.description,
 		input: commands.binding_create.input,
 		output: z.object({ bindingIds: z.array(z.string()), dashboard: describedDashboard }),

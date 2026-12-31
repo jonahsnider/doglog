@@ -32,7 +32,8 @@ fn tools() -> Vec<Tool> {
                     }),
                 );
             }
-            let mut tool = Tool::new(command.name.clone(), command.description.clone(), schema);
+            let mut tool = Tool::new(command.name.clone(), command.description.clone(), schema)
+                .with_title(command.title.clone());
             tool.output_schema = command.output_schema.clone().map(Arc::new);
             tool
         })
@@ -111,5 +112,16 @@ pub fn run(version: String) -> ExitCode {
             eprintln!("{error}");
             ExitCode::FAILURE
         }
+    }
+}
+
+#[test]
+fn every_tool_has_a_display_name() {
+    for tool in tools() {
+        assert!(
+            tool.title.is_some_and(|title| !title.trim().is_empty()),
+            "{}",
+            tool.name
+        );
     }
 }

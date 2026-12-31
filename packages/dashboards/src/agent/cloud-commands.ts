@@ -333,6 +333,7 @@ function storageSummary({ connection, encrypted }: z.output<typeof storageOutput
  */
 export const cloudCommands = {
 	account_get: cloudCommand({
+		title: 'Get account details',
 		description:
 			'Get who you act as: the signed-in account and its display name, or the team for a team connection, and the team with your role.',
 		input: z.strictObject({}),
@@ -342,6 +343,7 @@ export const cloudCommands = {
 		effect: 'read',
 	}),
 	account_update: cloudCommand({
+		title: 'Change display name',
 		description: "Change the account's display name, which other members see.",
 		input: z.strictObject({
 			displayName: z.string().trim().min(1).max(80).describe('The name other team members will see'),
@@ -353,6 +355,7 @@ export const cloudCommands = {
 	}),
 
 	team_get: cloudCommand({
+		title: 'Get team details',
 		description:
 			'Get the team: its name, default team number, whether it uses end-to-end encryption, and how many members it has.',
 		input: z.strictObject({}),
@@ -363,6 +366,7 @@ export const cloudCommands = {
 		effect: 'read',
 	}),
 	team_create: cloudCommand({
+		title: 'Create team',
 		description: 'Create a team with the signed-in account as its admin. An account can only be on one team.',
 		input: z.strictObject({ name: z.string().trim().min(1).describe("The team's name, ex. `Team 581`") }),
 		output: teamOutput,
@@ -371,6 +375,7 @@ export const cloudCommands = {
 		effect: 'edit',
 	}),
 	team_update: cloudCommand({
+		title: 'Change team number',
 		description: `Change the team's default team number. ${onlyWhenAsked}`,
 		input: z.strictObject({
 			defaultTeamNumber: z
@@ -392,6 +397,7 @@ export const cloudCommands = {
 	}),
 
 	member_list: cloudCommand({
+		title: 'List team members',
 		description: "List the team's members: each one's ID, display name, and role.",
 		input: z.strictObject({}),
 		output: membersOutput,
@@ -401,6 +407,7 @@ export const cloudCommands = {
 		effect: 'read',
 	}),
 	member_create: cloudCommand({
+		title: 'Join team',
 		description:
 			"Join a team with an invite link. Leave out the part after `#`, it's the team secret, which agents never send to Cloud. Tell the user to open the whole link in Studio so their device gets it too.",
 		input: z.strictObject({
@@ -416,6 +423,7 @@ export const cloudCommands = {
 		effect: 'edit',
 	}),
 	member_update: cloudCommand({
+		title: 'Change member role',
 		description: `Make a member an admin, or stop them being one. A team needs another admin before one steps down. ${onlyWhenAsked}`,
 		input: z.strictObject({ memberId, role: role.describe("The member's new team role") }),
 		output: membersOutput,
@@ -425,6 +433,7 @@ export const cloudCommands = {
 		effect: 'edit',
 	}),
 	member_delete: cloudCommand({
+		title: 'Remove team member',
 		description: `Remove a member from the team, or leave it when the member is you. Their own agents lose access to the team. An admin needs another admin before leaving, and the last member can't leave. ${onlyWhenAsked}`,
 		input: z.strictObject({
 			memberId,
@@ -437,6 +446,7 @@ export const cloudCommands = {
 	}),
 
 	invite_get: cloudCommand({
+		title: 'Get invite link',
 		description: 'Get your invite link to the team, if you made one. Each admin has their own.',
 		input: z.strictObject({}),
 		output: inviteOutput,
@@ -446,6 +456,7 @@ export const cloudCommands = {
 		needsReadable: true,
 	}),
 	invite_create: cloudCommand({
+		title: 'Create invite link',
 		description:
 			'Make your invite link to the team, or get the one you have. Anyone signed in to Cloud can join with it, so share it only with the user.',
 		input: z.strictObject({}),
@@ -456,6 +467,7 @@ export const cloudCommands = {
 		needsReadable: true,
 	}),
 	invite_delete: cloudCommand({
+		title: 'Revoke invite link',
 		description: `Revoke your invite link, so nobody can join with it. ${onlyWhenAsked}`,
 		input: z.strictObject({}),
 		summary: () => 'Revoked your invite link.',
@@ -464,6 +476,7 @@ export const cloudCommands = {
 	}),
 
 	storage_get: cloudCommand({
+		title: 'Get storage connection',
 		description:
 			"Get the team's storage connection, where its logs and videos are: an S3-compatible bucket or an SFTP server. Never returns its secret key, password, or private key.",
 		input: z.strictObject({}),
@@ -473,6 +486,7 @@ export const cloudCommands = {
 		effect: 'read',
 	}),
 	storage_update: cloudCommand({
+		title: 'Update storage connection',
 		description: `Connect the team's storage, or change its connection. Changes merge into the current connection, so changing the bucket or root folder doesn't need the secret again, but connecting another kind of storage needs all of its fields. Every member's Studio starts using it. ${onlyWhenAsked}`,
 		input: z.strictObject({
 			kind: z.enum(['s3', 'sftp']).optional().describe('Left out, the current kind'),
@@ -503,6 +517,7 @@ export const cloudCommands = {
 		effect: 'edit',
 	}),
 	storage_delete: cloudCommand({
+		title: 'Disconnect storage',
 		description: `Disconnect the team's storage. Nothing in the storage or the team's runs changes, but members' Studio stops reaching it. ${onlyWhenAsked}`,
 		input: z.strictObject({}),
 		summary: () => "Disconnected the team's storage.",
@@ -511,6 +526,7 @@ export const cloudCommands = {
 	}),
 
 	run_list: cloudCommand({
+		title: 'List runs',
 		description:
 			"List the team's runs, newest first: each run's ID, details (start, duration, event, match, team, whether it has auto and teleop), kind of match, and files. With `search`, the runs with a file whose path matches it, ex. `CAPH Q18`. Otherwise a page at a time, pass `nextCursor` as `cursor` for the next page. A page can hold fewer runs than `limit` once filtered.",
 		input: z.strictObject({
@@ -535,6 +551,7 @@ export const cloudCommands = {
 		effect: 'read',
 	}),
 	run_get: cloudCommand({
+		title: 'Get run details',
 		description: 'Get a run with its details and files.',
 		input: z.strictObject({ runId }),
 		output: runOutput,
@@ -543,6 +560,7 @@ export const cloudCommands = {
 		effect: 'read',
 	}),
 	run_update: cloudCommand({
+		title: 'Update run details',
 		description:
 			"Change a run's details, the same ones Studio works out from its logs. Returns the run like `run_get`.",
 		input: z.strictObject({
@@ -555,6 +573,7 @@ export const cloudCommands = {
 		effect: 'edit',
 	}),
 	run_delete: cloudCommand({
+		title: 'Remove run from Cloud',
 		description: `Remove a run and its files from Cloud. It doesn't delete anything from the team's storage. ${onlyWhenAsked}`,
 		input: z.strictObject({ runId }),
 		summary: () => 'Removed the run from Cloud.',
@@ -562,6 +581,7 @@ export const cloudCommands = {
 		effect: 'remove',
 	}),
 	file_list: cloudCommand({
+		title: 'List logs and videos',
 		description: "List the team's logs and videos in path order, a page at a time. Get a file's run with `run_get`.",
 		input: z.strictObject({ cursor, limit: z.int().min(1).max(500).default(100).describe('Maximum files per page') }),
 		output: z.object({ files: z.array(fileOutput), nextCursor }),
@@ -571,6 +591,7 @@ export const cloudCommands = {
 		effect: 'read',
 	}),
 	file_get: cloudCommand({
+		title: 'Get log or video',
 		description: `Get a log or video, with a link that downloads it from the team's storage for an hour (\`downloadUrl\`), or why there isn't one (\`downloadUnavailable\`). Read a downloaded log with wpilog-parser.`,
 		input: z.strictObject({ fileId }),
 		output: downloadableFile,
@@ -583,6 +604,7 @@ export const cloudCommands = {
 		openWorld: true,
 	}),
 	file_update: cloudCommand({
+		title: 'Update file details',
 		description: "Change a video's camera, sync offset, or YouTube link, or move a file to another run.",
 		input: z.strictObject({
 			fileId,
@@ -595,6 +617,7 @@ export const cloudCommands = {
 		effect: 'edit',
 	}),
 	file_delete: cloudCommand({
+		title: 'Remove file from Cloud',
 		description: `Remove a log or video from Cloud. It stays in the team's storage, where Studio may find it again. ${onlyWhenAsked}`,
 		input: z.strictObject({ fileId }),
 		summary: () => 'Removed the file from Cloud.',
@@ -603,6 +626,7 @@ export const cloudCommands = {
 	}),
 
 	robot_list: cloudCommand({
+		title: 'List robot projects',
 		description:
 			"List the team's Cloud robot projects: each one's ID, the names of its robots, its folder in the team's storage, and how many models it has.",
 		input: z.strictObject({}),
@@ -622,6 +646,7 @@ export const cloudCommands = {
 		needsReadable: true,
 	}),
 	robot_get: cloudCommand({
+		title: 'Get robot project',
 		description:
 			"Get a Cloud robot project: its config as written, comments included, and its models' paths in the project's folder.",
 		input: z.strictObject({ projectId }),
@@ -632,6 +657,7 @@ export const cloudCommands = {
 		needsReadable: true,
 	}),
 	robot_update: cloudCommand({
+		title: 'Update robot project',
 		description:
 			"Replace a Cloud robot project's config, which every member's Studio then draws its robots with. It must be a valid project, and its robots' names can't be used by another Cloud project. You can't add models, they can only reference ones the project already has.",
 		input: z.strictObject({ projectId, config: z.string().min(1).describe('The whole config, as JSON or JSONC') }),
@@ -642,6 +668,7 @@ export const cloudCommands = {
 		needsReadable: true,
 	}),
 	robot_delete: cloudCommand({
+		title: 'Remove robot project',
 		description: `Remove a Cloud robot project from Cloud, so members' Studios forget it. Its models stay in the team's storage. ${onlyWhenAsked}`,
 		input: z.strictObject({ projectId }),
 		summary: () => 'Removed the robot project from Cloud.',

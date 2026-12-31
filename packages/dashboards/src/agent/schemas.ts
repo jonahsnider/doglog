@@ -19,6 +19,7 @@ export type CommandDefinition<
 	Input extends z.ZodObject = z.ZodObject,
 	Result extends z.ZodObject | undefined = z.ZodObject | undefined,
 > = {
+	title: string;
 	description: string;
 	input: Input;
 	/** Input on the web, when some of `input` can't work there */

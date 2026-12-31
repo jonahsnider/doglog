@@ -96,6 +96,7 @@ async function connect(t: TestConvex<typeof schema>, principal: string) {
 	const listed = async () =>
 		(await request('tools/list')).body.result.tools as {
 			name: string;
+			title?: string;
 			inputSchema: { properties: Record<string, { description?: string }> };
 			outputSchema?: object;
 		}[];
@@ -125,6 +126,17 @@ async function createTeam(t: TestConvex<typeof schema>) {
 	await member.client.mutation(api.invites.accept, { token: await admin.client.mutation(api.invites.issue) });
 	return { teamId, admin, member };
 }
+
+test('every hosted MCP tool has a display name', async () => {
+	const t = setup();
+	const { admin } = await createTeam(t);
+	const account = await signIn(t);
+	for (const { userId } of [account, admin]) {
+		const agent = await connect(t, `user:${userId}`);
+		const tools = await agent.listed();
+		expect(tools.filter(({ title }) => !title?.trim()).map(({ name }) => name)).toEqual([]);
+	}
+});
 
 test('teams with end-to-end encryption only get run and file tools', async () => {
 	const t = setup();
