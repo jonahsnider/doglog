@@ -38,11 +38,16 @@ Open Studio in a browser with WebMCP. Studio offers its commands to the browser'
 You need a Cloud account, and your agent asks you to sign in when it connects. If you aren't on a team yet, the agent can create one or join one with an invite link.
 
 {% steps %}
-1. In Studio, open **Settings → AI agents** and choose **Remote MCP**.
+1. Add this MCP server URL to your agent's settings.
+
+   ```text
+   https://api.doglog.studio/mcp
+   ```
+
+   You can also open **Settings → AI agents** in Studio, choose **Remote MCP**, and select the **Add to** button for your agent.
 
    ![Remote MCP selected under AI agents, with buttons to add the server to an agent](../../../assets/studio/ai-agents.png)
 
-1. Add the MCP server URL to your agent, or use the button there for your agent.
 1. Your agent opens Studio to finish connecting. If you're a team admin, choose who will use it:
    - **Just me** if the agent should act as you.
    - **Everyone on** your team if the whole team shares the agent, such as a team chat bot.
