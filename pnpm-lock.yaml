@@ -790,8 +790,8 @@ importers:
         specifier: 2.0.0
         version: 2.0.0
       takumi-js:
-        specifier: 2.25.0
-        version: 2.25.0(csstype@3.2.4)(react@19.3.1)
+        specifier: 2.25.1
+        version: 2.25.1(csstype@3.2.4)(react@19.3.1)
       three:
         specifier: 0.188.0
         version: 0.188.0(patch_hash=bd7801fbe3b6bea445692166b2a7b8424f4bbe126fc40b44fd5b522839be9e4c)
@@ -6152,60 +6152,60 @@ packages:
     peerDependencies:
       '@svgr/core': '*'
 
-  '@takumi-rs/core-darwin-arm64@2.25.0':
-    resolution: {integrity: sha512-P5deNBNmCmXIb8GXxaXQjEbTex6xpJ7ChEJNQMm1DAXgtrbONowJ/myja63RYcllKlehos0f6Xcpy1SOAX9BQQ==}
+  '@takumi-rs/core-darwin-arm64@2.25.1':
+    resolution: {integrity: sha512-nCzOvW/9uJQQ8FCSN353s1taKVfGRp+YzZPEk7fPHJS+N1G5Oi9n9MFqrUxuNT3oAcFo8xbo3MhftiLXMpQvRA==}
     engines: {node: '>=18'}
     cpu: [arm64]
     os: [darwin]
 
-  '@takumi-rs/core-darwin-x64@2.25.0':
-    resolution: {integrity: sha512-jKJ+dOHm7yzkpmium5OTHqXBMR/qBzOr5RQfCWU/Lx37tydu6BLROa7/Sc5ly1MkgaI+80CjfwIif7imedHAhw==}
+  '@takumi-rs/core-darwin-x64@2.25.1':
+    resolution: {integrity: sha512-8bw6PmmSCDIGqkMWNUHZcc5mn5gfjTsZCkmEKhmG5PjkkuzQrlLtPCAzK0gW1lblxdXy7TNO2ZHmbYAuMn0iSg==}
     engines: {node: '>=18'}
     cpu: [x64]
     os: [darwin]
 
-  '@takumi-rs/core-linux-arm64-gnu@2.25.0':
-    resolution: {integrity: sha512-9ANxNCSYuphqIC/Bu9pATN3EWfYzCnnRqWcbCd1z5oSDD6oO7MM/zxeHdmujrGEzFWtByBs10mnFWwKTkQ0xNA==}
+  '@takumi-rs/core-linux-arm64-gnu@2.25.1':
+    resolution: {integrity: sha512-J5be5YZxdN37jlgchxsgl7taTNzdv6N30b25JX7mpenXre6GUZ+jm59tip44+XllaLFKUmoaPjROEBjOStw0sA==}
     engines: {node: '>=18'}
     cpu: [arm64]
     os: [linux]
     libc: [glibc]
 
-  '@takumi-rs/core-linux-arm64-musl@2.25.0':
-    resolution: {integrity: sha512-RPAzuxyrjeaTFZos+MpWcYq+WOKn1RY6qMYI4r0hpuCSvIYH7IIPVJE07wIhXhNnP50okeDs8IurUTeTFn8q0Q==}
+  '@takumi-rs/core-linux-arm64-musl@2.25.1':
+    resolution: {integrity: sha512-tUxIUtUNWPKCO1fHKxjxguA1GoyemlbeTiHBmzgHQJqok+ykMZx07BnHJIl/2o0cX22+JFDo4ml5KPqb2hz9HQ==}
     engines: {node: '>=18'}
     cpu: [arm64]
     os: [linux]
     libc: [musl]
 
-  '@takumi-rs/core-linux-x64-gnu@2.25.0':
-    resolution: {integrity: sha512-OVxakhTGxS0HK1ct8Yf8ZeOOUzY9bt6BTFJA2tTr3aRbeH8XsYRfbuGJAkRncwbOdUB58KvqKQ5X4L6MDxKlaw==}
+  '@takumi-rs/core-linux-x64-gnu@2.25.1':
+    resolution: {integrity: sha512-e2i6c7rJNcW0u4J3e4VY0fDa78SpYRJvqTEK0i8JmtbCaFC853ESmiKdcpvVCeYISxpxLjAlyZX9TD/3Ix7NsQ==}
     engines: {node: '>=18'}
     cpu: [x64]
     os: [linux]
     libc: [glibc]
 
-  '@takumi-rs/core-linux-x64-musl@2.25.0':
-    resolution: {integrity: sha512-I16A5QLqIhGF/z1OIUG9cLR7VuxzvicW4A/p7ez5dOOP6mK3PEEbzzHobeoWCMrNaTq2tqSYQYq/qiN313QGug==}
+  '@takumi-rs/core-linux-x64-musl@2.25.1':
+    resolution: {integrity: sha512-kE4s4azrgEbuhH0ob/j2aoo2rBBvg2dG2N31Akf2HvyIO4AOGo11yL3yBsnFvCHOfcm/xJSur8XR1GNKbtVd1g==}
     engines: {node: '>=18'}
     cpu: [x64]
     os: [linux]
     libc: [musl]
 
-  '@takumi-rs/core-win32-arm64-msvc@2.25.0':
-    resolution: {integrity: sha512-IDgdYZT6xWHAw9EdhfDZC9aQUygKyWjjHEMQaahIMHEg2Sp1N3bWQ5qsimHJn2DHKyFDRNMkRVCwDirMcmZWlQ==}
+  '@takumi-rs/core-win32-arm64-msvc@2.25.1':
+    resolution: {integrity: sha512-/D3hnClqEDwugbZ4XDq2hZhbD9ssLQgvastKIW+sBo1NIQ4f1bFUzBNDL1sa3hY6w9eCiRXxR73eed08zTyYzg==}
     engines: {node: '>=18'}
     cpu: [arm64]
     os: [win32]
 
-  '@takumi-rs/core-win32-x64-msvc@2.25.0':
-    resolution: {integrity: sha512-7nCU90vJifWzh+TW+UWUPeSUF1uPmf4F0uF+9Vm9TcWve5ikimhaHsv6qxYh58WrVfeoUKwEFZ0mLudxctSW8Q==}
+  '@takumi-rs/core-win32-x64-msvc@2.25.1':
+    resolution: {integrity: sha512-k/lwnvJ/8XKPGzgLZlLCwV8C+ELL0Z6vfms91sX2LMGFMSfWraNY1x654B1gclonj6exbs5pT/ineXS2zlhYIA==}
     engines: {node: '>=18'}
     cpu: [x64]
     os: [win32]
 
-  '@takumi-rs/core@2.25.0':
-    resolution: {integrity: sha512-35Fq5HUbEEuC7dwROsEOrwUHtL6vm33OhegT7VuPqQm4DXWm7SO5r7wJI4uA5O+d4aBFDSLQLl95D5JsV5P/cA==}
+  '@takumi-rs/core@2.25.1':
+    resolution: {integrity: sha512-559gm3I/73BvDh/1n30ujYM15gAEb4N9xylewWPbsplrm8+t3fZDCbvelCOHRpgOMnD5nk0XNg6bKL1Wfgq7QA==}
     engines: {node: '>=18'}
     peerDependencies:
       csstype: '*'
@@ -6213,8 +6213,8 @@ packages:
       csstype:
         optional: true
 
-  '@takumi-rs/helpers@2.25.0':
-    resolution: {integrity: sha512-wcGG5ZL5ZJbfJTbpPZDV66DFBc0aYYAddUVYS9iS/O05ySZNWhre37GplJ9ymsYuF37HB+mXI0QGK9MMKAMu2A==}
+  '@takumi-rs/helpers@2.25.1':
+    resolution: {integrity: sha512-RJUyu1ext0xd6h9/zsOfe5acJqYQTL9og+vf2GZqhWOTmiO1QHqNal+7Ahgushiib84eznq/9Y4gUbSB78vjBA==}
     engines: {node: '>=18'}
     peerDependencies:
       preact: ^10.0.0 || ^11.0.0
@@ -6225,8 +6225,8 @@ packages:
       react:
         optional: true
 
-  '@takumi-rs/wasm@2.25.0':
-    resolution: {integrity: sha512-2rvmMXqF43zSb9w4qgEYHqOuzkWL4clQ/C+2U3UQMjCOPQdaBwzHTwLwYg9FRzHeTpmJfBPgorH++VxWgNcCcw==}
+  '@takumi-rs/wasm@2.25.1':
+    resolution: {integrity: sha512-MMPr4SZ8l7XnIMTYRzTWCMkllQqkauRPNc66exCksVAI8z4vlmwboE/hiEhVmHk8vdkddr5QFbmONt50cKKN9g==}
     engines: {node: '>=20.19'}
     peerDependencies:
       csstype: '*'
@@ -10837,8 +10837,8 @@ packages:
     resolution: {integrity: sha512-yEFYrVhod+hdNyx7g5Bnkkb0G6si8HJurOoOEgC8B/O0uXLHlaey/65KRv6cuWBNhBgHKAROVpc7QyYqE5gFng==}
     engines: {node: '>=20'}
 
-  takumi-js@2.25.0:
-    resolution: {integrity: sha512-49E0VSobq3RZfFNceI+j5VOmrWFcVyJJ5U9unZREYkWbfOtkwEgLsB3JlfPLEr5Z8qBb4WeSdOGB5whfd5/a4Q==}
+  takumi-js@2.25.1:
+    resolution: {integrity: sha512-B+QtA9BteVjQmFuTTVmyfbQPiljIPzcK8aoEWkOn7SitZfW4kLTXxXLg/C7cPzN3SliFk3USjHOBzowV7VFTjA==}
     engines: {node: '>=20.19'}
 
   tar@8.2.3:
@@ -16243,54 +16243,54 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@takumi-rs/core-darwin-arm64@2.25.0':
+  '@takumi-rs/core-darwin-arm64@2.25.1':
     optional: true
 
-  '@takumi-rs/core-darwin-x64@2.25.0':
+  '@takumi-rs/core-darwin-x64@2.25.1':
     optional: true
 
-  '@takumi-rs/core-linux-arm64-gnu@2.25.0':
+  '@takumi-rs/core-linux-arm64-gnu@2.25.1':
     optional: true
 
-  '@takumi-rs/core-linux-arm64-musl@2.25.0':
+  '@takumi-rs/core-linux-arm64-musl@2.25.1':
     optional: true
 
-  '@takumi-rs/core-linux-x64-gnu@2.25.0':
+  '@takumi-rs/core-linux-x64-gnu@2.25.1':
     optional: true
 
-  '@takumi-rs/core-linux-x64-musl@2.25.0':
+  '@takumi-rs/core-linux-x64-musl@2.25.1':
     optional: true
 
-  '@takumi-rs/core-win32-arm64-msvc@2.25.0':
+  '@takumi-rs/core-win32-arm64-msvc@2.25.1':
     optional: true
 
-  '@takumi-rs/core-win32-x64-msvc@2.25.0':
+  '@takumi-rs/core-win32-x64-msvc@2.25.1':
     optional: true
 
-  '@takumi-rs/core@2.25.0(csstype@3.2.4)(react@19.3.1)':
+  '@takumi-rs/core@2.25.1(csstype@3.2.4)(react@19.3.1)':
     dependencies:
-      '@takumi-rs/helpers': 2.25.0(react@19.3.1)
+      '@takumi-rs/helpers': 2.25.1(react@19.3.1)
     optionalDependencies:
-      '@takumi-rs/core-darwin-arm64': 2.25.0
-      '@takumi-rs/core-darwin-x64': 2.25.0
-      '@takumi-rs/core-linux-arm64-gnu': 2.25.0
-      '@takumi-rs/core-linux-arm64-musl': 2.25.0
-      '@takumi-rs/core-linux-x64-gnu': 2.25.0
-      '@takumi-rs/core-linux-x64-musl': 2.25.0
-      '@takumi-rs/core-win32-arm64-msvc': 2.25.0
-      '@takumi-rs/core-win32-x64-msvc': 2.25.0
+      '@takumi-rs/core-darwin-arm64': 2.25.1
+      '@takumi-rs/core-darwin-x64': 2.25.1
+      '@takumi-rs/core-linux-arm64-gnu': 2.25.1
+      '@takumi-rs/core-linux-arm64-musl': 2.25.1
+      '@takumi-rs/core-linux-x64-gnu': 2.25.1
+      '@takumi-rs/core-linux-x64-musl': 2.25.1
+      '@takumi-rs/core-win32-arm64-msvc': 2.25.1
+      '@takumi-rs/core-win32-x64-msvc': 2.25.1
       csstype: 3.2.4
     transitivePeerDependencies:
       - preact
       - react
 
-  '@takumi-rs/helpers@2.25.0(react@19.3.1)':
+  '@takumi-rs/helpers@2.25.1(react@19.3.1)':
     optionalDependencies:
       react: 19.3.1
 
-  '@takumi-rs/wasm@2.25.0(csstype@3.2.4)(react@19.3.1)':
+  '@takumi-rs/wasm@2.25.1(csstype@3.2.4)(react@19.3.1)':
     dependencies:
-      '@takumi-rs/helpers': 2.25.0(react@19.3.1)
+      '@takumi-rs/helpers': 2.25.1(react@19.3.1)
     optionalDependencies:
       csstype: 3.2.4
     transitivePeerDependencies:
@@ -21136,11 +21136,11 @@ snapshots:
 
   tagged-tag@1.0.0: {}
 
-  takumi-js@2.25.0(csstype@3.2.4)(react@19.3.1):
+  takumi-js@2.25.1(csstype@3.2.4)(react@19.3.1):
     dependencies:
-      '@takumi-rs/core': 2.25.0(csstype@3.2.4)(react@19.3.1)
-      '@takumi-rs/helpers': 2.25.0(react@19.3.1)
-      '@takumi-rs/wasm': 2.25.0(csstype@3.2.4)(react@19.3.1)
+      '@takumi-rs/core': 2.25.1(csstype@3.2.4)(react@19.3.1)
+      '@takumi-rs/helpers': 2.25.1(react@19.3.1)
+      '@takumi-rs/wasm': 2.25.1(csstype@3.2.4)(react@19.3.1)
     transitivePeerDependencies:
       - csstype
       - preact
