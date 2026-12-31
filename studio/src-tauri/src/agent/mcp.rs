@@ -34,6 +34,7 @@ fn tools() -> Vec<Tool> {
             }
             let mut tool = Tool::new(command.name.clone(), command.description.clone(), schema)
                 .with_title(command.title.clone());
+            tool.annotations = Some(command.annotations.clone());
             tool.output_schema = command.output_schema.clone().map(Arc::new);
             tool
         })
@@ -123,5 +124,15 @@ fn every_tool_has_a_display_name() {
             "{}",
             tool.name
         );
+    }
+}
+
+#[test]
+fn every_tool_declares_all_four_hints() {
+    for tool in tools() {
+        let annotations = &json!(tool)["annotations"];
+        for hint in ["readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint"] {
+            assert!(annotations[hint].is_boolean(), "{} lacks {hint}", tool.name);
+        }
     }
 }

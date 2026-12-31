@@ -102,6 +102,12 @@
 				],
 				"additionalProperties": false
 			},
+			"annotations": {
+				"readOnlyHint": true,
+				"destructiveHint": false,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
 			"bridge": false,
 			"capture": false
 		},
@@ -210,6 +216,12 @@
 				],
 				"additionalProperties": false
 			},
+			"annotations": {
+				"readOnlyHint": true,
+				"destructiveHint": false,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
 			"bridge": false,
 			"capture": false
 		},
@@ -235,6 +247,12 @@
 					"path"
 				],
 				"additionalProperties": false
+			},
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": true,
+				"idempotentHint": false,
+				"openWorldHint": true
 			},
 			"bridge": false,
 			"capture": false
@@ -267,6 +285,12 @@
 				],
 				"additionalProperties": false
 			},
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": true,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
 			"bridge": false,
 			"capture": false
 		},
@@ -288,6 +312,12 @@
 					"key"
 				],
 				"additionalProperties": false
+			},
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": true,
+				"idempotentHint": false,
+				"openWorldHint": false
 			},
 			"bridge": false,
 			"capture": false
@@ -311,6 +341,12 @@
 				],
 				"additionalProperties": false
 			},
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": false,
+				"idempotentHint": false,
+				"openWorldHint": true
+			},
 			"bridge": false,
 			"capture": false
 		},
@@ -332,6 +368,12 @@
 					"key"
 				],
 				"additionalProperties": false
+			},
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": false,
+				"idempotentHint": true,
+				"openWorldHint": false
 			},
 			"bridge": false,
 			"capture": false
@@ -397,6 +439,12 @@
 					"diagnostics"
 				],
 				"additionalProperties": false
+			},
+			"annotations": {
+				"readOnlyHint": true,
+				"destructiveHint": false,
+				"idempotentHint": true,
+				"openWorldHint": false
 			},
 			"bridge": false,
 			"capture": false
@@ -481,6 +529,12 @@
 				],
 				"additionalProperties": false
 			},
+			"annotations": {
+				"readOnlyHint": true,
+				"destructiveHint": false,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
 			"bridge": true,
 			"capture": false
 		},
@@ -502,6 +556,12 @@
 					}
 				},
 				"additionalProperties": false
+			},
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": false,
+				"idempotentHint": true,
+				"openWorldHint": false
 			},
 			"bridge": false,
 			"capture": false
@@ -556,6 +616,12 @@
 					"dashboards"
 				],
 				"additionalProperties": false
+			},
+			"annotations": {
+				"readOnlyHint": true,
+				"destructiveHint": false,
+				"idempotentHint": true,
+				"openWorldHint": false
 			},
 			"bridge": false,
 			"capture": false
@@ -765,6 +831,12 @@
 					}
 				}
 			},
+			"annotations": {
+				"readOnlyHint": true,
+				"destructiveHint": false,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
 			"bridge": false,
 			"capture": false
 		},
@@ -807,6 +879,12 @@
 					"path"
 				],
 				"additionalProperties": false
+			},
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": true,
+				"idempotentHint": false,
+				"openWorldHint": true
 			},
 			"bridge": false,
 			"capture": true
@@ -856,6 +934,12 @@
 					"path"
 				],
 				"additionalProperties": false
+			},
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": true,
+				"idempotentHint": false,
+				"openWorldHint": true
 			},
 			"bridge": false,
 			"capture": true
@@ -2140,6 +2224,12 @@
 					}
 				}
 			},
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": false,
+				"idempotentHint": false,
+				"openWorldHint": false
+			},
 			"bridge": false,
 			"capture": false
 		},
@@ -2359,6 +2449,12 @@
 					}
 				}
 			},
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": true,
+				"idempotentHint": false,
+				"openWorldHint": false
+			},
 			"bridge": false,
 			"capture": false
 		},
@@ -2379,6 +2475,12 @@
 					"dashboardId"
 				],
 				"additionalProperties": false
+			},
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": true,
+				"idempotentHint": true,
+				"openWorldHint": false
 			},
 			"bridge": false,
 			"capture": false
@@ -2587,6 +2689,12 @@
 						]
 					}
 				}
+			},
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": false,
+				"idempotentHint": false,
+				"openWorldHint": false
 			},
 			"bridge": false,
 			"capture": false
@@ -2799,6 +2907,12 @@
 						]
 					}
 				}
+			},
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": true,
+				"idempotentHint": false,
+				"openWorldHint": false
 			},
 			"bridge": false,
 			"capture": false
@@ -4045,6 +4159,12 @@
 					}
 				}
 			},
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": false,
+				"idempotentHint": false,
+				"openWorldHint": false
+			},
 			"bridge": false,
 			"capture": false
 		},
@@ -4883,6 +5003,12 @@
 					}
 				}
 			},
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": true,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
 			"bridge": false,
 			"capture": false
 		},
@@ -5112,6 +5238,12 @@
 					}
 				}
 			},
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": false,
+				"idempotentHint": false,
+				"openWorldHint": false
+			},
 			"bridge": false,
 			"capture": false
 		},
@@ -5324,6 +5456,12 @@
 						]
 					}
 				}
+			},
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": true,
+				"idempotentHint": true,
+				"openWorldHint": false
 			},
 			"bridge": false,
 			"capture": false
@@ -5591,6 +5729,12 @@
 					}
 				}
 			},
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": false,
+				"idempotentHint": false,
+				"openWorldHint": false
+			},
 			"bridge": false,
 			"capture": false
 		},
@@ -5850,6 +5994,12 @@
 					}
 				}
 			},
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": false,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
 			"bridge": false,
 			"capture": false
 		},
@@ -6063,6 +6213,12 @@
 					}
 				}
 			},
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": true,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
 			"bridge": false,
 			"capture": false
 		},
@@ -6150,6 +6306,12 @@
 				],
 				"additionalProperties": false
 			},
+			"annotations": {
+				"readOnlyHint": true,
+				"destructiveHint": false,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
 			"bridge": false,
 			"capture": false
 		},
@@ -6206,6 +6368,12 @@
 					"entries"
 				],
 				"additionalProperties": false
+			},
+			"annotations": {
+				"readOnlyHint": true,
+				"destructiveHint": false,
+				"idempotentHint": true,
+				"openWorldHint": false
 			},
 			"bridge": false,
 			"capture": false
@@ -6415,6 +6583,12 @@
 					"sources"
 				],
 				"additionalProperties": false
+			},
+			"annotations": {
+				"readOnlyHint": true,
+				"destructiveHint": false,
+				"idempotentHint": true,
+				"openWorldHint": false
 			},
 			"bridge": false,
 			"capture": false
@@ -6633,6 +6807,12 @@
 				],
 				"additionalProperties": false
 			},
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": false,
+				"idempotentHint": false,
+				"openWorldHint": false
+			},
 			"bridge": false,
 			"capture": false
 		},
@@ -6659,6 +6839,12 @@
 					"name"
 				],
 				"additionalProperties": false
+			},
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": true,
+				"idempotentHint": true,
+				"openWorldHint": false
 			},
 			"bridge": false,
 			"capture": false
@@ -6710,6 +6896,12 @@
 					"robots"
 				],
 				"additionalProperties": false
+			},
+			"annotations": {
+				"readOnlyHint": true,
+				"destructiveHint": false,
+				"idempotentHint": true,
+				"openWorldHint": false
 			},
 			"bridge": false,
 			"capture": false
@@ -6783,6 +6975,12 @@
 					"sources"
 				],
 				"additionalProperties": false
+			},
+			"annotations": {
+				"readOnlyHint": true,
+				"destructiveHint": false,
+				"idempotentHint": true,
+				"openWorldHint": false
 			},
 			"bridge": false,
 			"capture": false
@@ -6878,6 +7076,12 @@
 				],
 				"additionalProperties": false
 			},
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": false,
+				"idempotentHint": false,
+				"openWorldHint": true
+			},
 			"bridge": false,
 			"capture": false
 		},
@@ -6896,6 +7100,12 @@
 					}
 				},
 				"additionalProperties": false
+			},
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": true,
+				"idempotentHint": true,
+				"openWorldHint": false
 			},
 			"bridge": false,
 			"capture": false
@@ -6928,6 +7138,12 @@
 					"path"
 				],
 				"additionalProperties": false
+			},
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": true,
+				"idempotentHint": false,
+				"openWorldHint": true
 			},
 			"bridge": false,
 			"capture": false
@@ -6976,6 +7192,12 @@
 					"live"
 				],
 				"additionalProperties": false
+			},
+			"annotations": {
+				"readOnlyHint": true,
+				"destructiveHint": false,
+				"idempotentHint": true,
+				"openWorldHint": false
 			},
 			"bridge": false,
 			"capture": false
@@ -7032,6 +7254,12 @@
 					"live"
 				],
 				"additionalProperties": false
+			},
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": false,
+				"idempotentHint": true,
+				"openWorldHint": false
 			},
 			"bridge": false,
 			"capture": false
@@ -7118,6 +7346,12 @@
 					"naturalScrolling"
 				],
 				"additionalProperties": false
+			},
+			"annotations": {
+				"readOnlyHint": true,
+				"destructiveHint": false,
+				"idempotentHint": true,
+				"openWorldHint": false
 			},
 			"bridge": false,
 			"capture": false
@@ -7260,6 +7494,12 @@
 				],
 				"additionalProperties": false
 			},
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": false,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
 			"bridge": false,
 			"capture": false
 		},
@@ -7331,6 +7571,12 @@
 					"team"
 				],
 				"additionalProperties": false
+			},
+			"annotations": {
+				"readOnlyHint": true,
+				"destructiveHint": false,
+				"idempotentHint": true,
+				"openWorldHint": false
 			},
 			"bridge": false,
 			"capture": false
@@ -7413,6 +7659,12 @@
 				],
 				"additionalProperties": false
 			},
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": false,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
 			"bridge": false,
 			"capture": false
 		},
@@ -7467,6 +7719,12 @@
 					"memberCount"
 				],
 				"additionalProperties": false
+			},
+			"annotations": {
+				"readOnlyHint": true,
+				"destructiveHint": false,
+				"idempotentHint": true,
+				"openWorldHint": false
 			},
 			"bridge": false,
 			"capture": false
@@ -7531,6 +7789,12 @@
 					"memberCount"
 				],
 				"additionalProperties": false
+			},
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": false,
+				"idempotentHint": false,
+				"openWorldHint": false
 			},
 			"bridge": false,
 			"capture": false
@@ -7604,6 +7868,12 @@
 				],
 				"additionalProperties": false
 			},
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": false,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
 			"bridge": false,
 			"capture": false
 		},
@@ -7661,6 +7931,12 @@
 					"members"
 				],
 				"additionalProperties": false
+			},
+			"annotations": {
+				"readOnlyHint": true,
+				"destructiveHint": false,
+				"idempotentHint": true,
+				"openWorldHint": false
 			},
 			"bridge": false,
 			"capture": false
@@ -7725,6 +8001,12 @@
 					"memberCount"
 				],
 				"additionalProperties": false
+			},
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": false,
+				"idempotentHint": false,
+				"openWorldHint": false
 			},
 			"bridge": false,
 			"capture": false
@@ -7800,6 +8082,12 @@
 				],
 				"additionalProperties": false
 			},
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": true,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
 			"bridge": false,
 			"capture": false
 		},
@@ -7839,6 +8127,12 @@
 				],
 				"additionalProperties": false
 			},
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": true,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
 			"bridge": false,
 			"capture": false
 		},
@@ -7870,6 +8164,12 @@
 					}
 				},
 				"additionalProperties": false
+			},
+			"annotations": {
+				"readOnlyHint": true,
+				"destructiveHint": false,
+				"idempotentHint": true,
+				"openWorldHint": false
 			},
 			"bridge": false,
 			"capture": false
@@ -7903,6 +8203,12 @@
 				},
 				"additionalProperties": false
 			},
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": false,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
 			"bridge": false,
 			"capture": false
 		},
@@ -7915,6 +8221,12 @@
 				"type": "object",
 				"properties": {},
 				"additionalProperties": false
+			},
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": true,
+				"idempotentHint": true,
+				"openWorldHint": false
 			},
 			"bridge": false,
 			"capture": false
@@ -8044,6 +8356,12 @@
 					"connection"
 				],
 				"additionalProperties": false
+			},
+			"annotations": {
+				"readOnlyHint": true,
+				"destructiveHint": false,
+				"idempotentHint": true,
+				"openWorldHint": false
 			},
 			"bridge": false,
 			"capture": false
@@ -8238,6 +8556,12 @@
 				],
 				"additionalProperties": false
 			},
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": false,
+				"idempotentHint": false,
+				"openWorldHint": true
+			},
 			"bridge": false,
 			"capture": false
 		},
@@ -8250,6 +8574,12 @@
 				"type": "object",
 				"properties": {},
 				"additionalProperties": false
+			},
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": true,
+				"idempotentHint": true,
+				"openWorldHint": false
 			},
 			"bridge": false,
 			"capture": false
@@ -8433,6 +8763,12 @@
 				],
 				"additionalProperties": false
 			},
+			"annotations": {
+				"readOnlyHint": true,
+				"destructiveHint": false,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
 			"bridge": false,
 			"capture": false
 		},
@@ -8561,6 +8897,12 @@
 					"files"
 				],
 				"additionalProperties": false
+			},
+			"annotations": {
+				"readOnlyHint": true,
+				"destructiveHint": false,
+				"idempotentHint": true,
+				"openWorldHint": false
 			},
 			"bridge": false,
 			"capture": false
@@ -8725,6 +9067,12 @@
 				],
 				"additionalProperties": false
 			},
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": false,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
 			"bridge": false,
 			"capture": false
 		},
@@ -8745,6 +9093,12 @@
 					"runId"
 				],
 				"additionalProperties": false
+			},
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": true,
+				"idempotentHint": true,
+				"openWorldHint": false
 			},
 			"bridge": false,
 			"capture": false
@@ -8840,6 +9194,12 @@
 				],
 				"additionalProperties": false
 			},
+			"annotations": {
+				"readOnlyHint": true,
+				"destructiveHint": false,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
 			"bridge": false,
 			"capture": false
 		},
@@ -8931,6 +9291,12 @@
 				],
 				"additionalProperties": false
 			},
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": true,
+				"idempotentHint": false,
+				"openWorldHint": true
+			},
 			"bridge": false,
 			"capture": false
 		},
@@ -9018,6 +9384,12 @@
 				],
 				"additionalProperties": false
 			},
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": false,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
 			"bridge": false,
 			"capture": false
 		},
@@ -9038,6 +9410,12 @@
 					"fileId"
 				],
 				"additionalProperties": false
+			},
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": true,
+				"idempotentHint": true,
+				"openWorldHint": false
 			},
 			"bridge": false,
 			"capture": false
@@ -9094,6 +9472,12 @@
 					"projects"
 				],
 				"additionalProperties": false
+			},
+			"annotations": {
+				"readOnlyHint": true,
+				"destructiveHint": false,
+				"idempotentHint": true,
+				"openWorldHint": false
 			},
 			"bridge": false,
 			"capture": false
@@ -9184,6 +9568,12 @@
 					"models"
 				],
 				"additionalProperties": false
+			},
+			"annotations": {
+				"readOnlyHint": true,
+				"destructiveHint": false,
+				"idempotentHint": true,
+				"openWorldHint": true
 			},
 			"bridge": false,
 			"capture": false
@@ -9285,6 +9675,12 @@
 				],
 				"additionalProperties": false
 			},
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": false,
+				"idempotentHint": false,
+				"openWorldHint": true
+			},
 			"bridge": false,
 			"capture": false
 		},
@@ -9305,6 +9701,12 @@
 					"projectId"
 				],
 				"additionalProperties": false
+			},
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": true,
+				"idempotentHint": true,
+				"openWorldHint": false
 			},
 			"bridge": false,
 			"capture": false
@@ -9396,6 +9798,12 @@
 					"models"
 				],
 				"additionalProperties": false
+			},
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": false,
+				"idempotentHint": false,
+				"openWorldHint": true
 			},
 			"bridge": false,
 			"capture": false
@@ -9498,6 +9906,12 @@
 					"tunables"
 				],
 				"additionalProperties": false
+			},
+			"annotations": {
+				"readOnlyHint": true,
+				"destructiveHint": false,
+				"idempotentHint": true,
+				"openWorldHint": false
 			},
 			"bridge": false,
 			"capture": false
@@ -9623,6 +10037,12 @@
 					"changed"
 				],
 				"additionalProperties": false
+			},
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": false,
+				"idempotentHint": false,
+				"openWorldHint": true
 			},
 			"bridge": false,
 			"capture": false

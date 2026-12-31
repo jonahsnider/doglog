@@ -15,11 +15,32 @@ export type AgentPlatform = 'web' | 'desktop';
 
 type Output<Schema extends z.ZodObject | undefined> = Schema extends z.ZodObject ? z.output<Schema> : undefined;
 
+export type ToolHints = {
+	readOnlyHint: boolean;
+	destructiveHint: boolean;
+	idempotentHint: boolean;
+	openWorldHint: boolean;
+};
+
+export function toolHints(
+	effect: 'read' | 'edit' | 'destructive',
+	{ idempotent, openWorld }: { idempotent: boolean; openWorld: boolean },
+): ToolHints {
+	return {
+		readOnlyHint: effect === 'read',
+		destructiveHint: effect === 'destructive',
+		idempotentHint: idempotent,
+		openWorldHint: openWorld,
+	};
+}
+
 export type CommandDefinition<
 	Input extends z.ZodObject = z.ZodObject,
 	Result extends z.ZodObject | undefined = z.ZodObject | undefined,
 > = {
 	title: string;
+	annotations: ToolHints;
+	webAnnotations?: ToolHints;
 	description: string;
 	input: Input;
 	/** Input on the web, when some of `input` can't work there */

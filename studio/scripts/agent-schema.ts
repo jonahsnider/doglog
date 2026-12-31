@@ -10,15 +10,18 @@ const api = {
 	apiVersion: agentApiVersion,
 	instructions: agentInstructions,
 	// oxlint-disable-next-line oxc/no-map-spread -- Only commands that return something have an output schema
-	commands: platformCommands('desktop').map(({ name, title, description, input, output, bridge, capture }) => ({
-		name,
-		title,
-		description,
-		inputSchema: z.toJSONSchema(input, { io: 'input' }),
-		...(output && { outputSchema: z.toJSONSchema(output, { io: 'output' }) }),
-		bridge,
-		capture,
-	})),
+	commands: platformCommands('desktop').map(
+		({ name, title, description, input, output, annotations, bridge, capture }) => ({
+			name,
+			title,
+			description,
+			inputSchema: z.toJSONSchema(input, { io: 'input' }),
+			...(output && { outputSchema: z.toJSONSchema(output, { io: 'output' }) }),
+			annotations,
+			bridge,
+			capture,
+		}),
+	),
 };
 const json = `${JSON.stringify(api, undefined, '\t')}\n`;
 

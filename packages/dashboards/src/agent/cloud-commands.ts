@@ -4,7 +4,7 @@
 // (`./commands.ts`), which run them in Cloud as the signed-in member, see the cloud-mcp spec. Only Zod and relative
 // imports, since Convex bundles this too.
 import * as z from 'zod';
-import { type CommandDefinition, count } from './schemas.ts';
+import { type CommandDefinition, count, toolHints } from './schemas.ts';
 
 /** Who can run a command, see the cloud-mcp spec's connections */
 export type CloudAccess =
@@ -23,10 +23,6 @@ export type CloudAccess =
 
 export type CloudCommand = CommandDefinition & {
 	access: CloudAccess;
-	/** For MCP's tool annotations */
-	effect: 'read' | 'edit' | 'remove';
-	/** Reaches outside Cloud, ex. with a download link */
-	openWorld?: true;
 	/** Needs what end-to-end encryption hides from Cloud, so the hosted server doesn't offer it then */
 	needsReadable?: true;
 };
@@ -340,7 +336,7 @@ export const cloudCommands = {
 		output: accountOutput,
 		summary: accountSummary,
 		access: 'any',
-		effect: 'read',
+		annotations: toolHints('read', { idempotent: true, openWorld: false }),
 	}),
 	account_update: cloudCommand({
 		title: 'Change display name',
@@ -349,7 +345,7 @@ export const cloudCommands = {
 		output: accountOutput,
 		summary: ({ displayName }) => `Changed your display name to "${displayName ?? ''}".`,
 		access: 'account',
-		effect: 'edit',
+		annotations: toolHints('edit', { idempotent: true, openWorld: false }),
 	}),
 
 	team_get: cloudCommand({
@@ -361,7 +357,7 @@ export const cloudCommands = {
 		summary: ({ name, memberCount, encrypted }) =>
 			`${name} has ${count(memberCount, 'member')}${encrypted ? ' and uses end-to-end encryption' : ''}.`,
 		access: 'team',
-		effect: 'read',
+		annotations: toolHints('read', { idempotent: true, openWorld: false }),
 	}),
 	team_create: cloudCommand({
 		title: 'Create team',
@@ -370,7 +366,7 @@ export const cloudCommands = {
 		output: teamOutput,
 		summary: ({ name }) => `Created ${name}, with you as its admin.`,
 		access: 'noTeam',
-		effect: 'edit',
+		annotations: toolHints('edit', { idempotent: false, openWorld: false }),
 	}),
 	team_update: cloudCommand({
 		title: 'Change team number',
@@ -391,7 +387,7 @@ export const cloudCommands = {
 				? 'Cleared the default team number.'
 				: `Set the default team number to ${defaultTeamNumber}.`,
 		access: 'admin',
-		effect: 'edit',
+		annotations: toolHints('edit', { idempotent: true, openWorld: false }),
 	}),
 
 	member_list: cloudCommand({
@@ -402,7 +398,7 @@ export const cloudCommands = {
 		summary: ({ members }) =>
 			`The team has ${count(members.length, 'member')}, ${count(members.filter((member) => member.role === 'admin').length, 'admin')}.`,
 		access: 'team',
-		effect: 'read',
+		annotations: toolHints('read', { idempotent: true, openWorld: false }),
 	}),
 	member_create: cloudCommand({
 		title: 'Join team',
@@ -418,7 +414,7 @@ export const cloudCommands = {
 		output: teamOutput,
 		summary: ({ name }) => `Joined ${name}.`,
 		access: 'noTeam',
-		effect: 'edit',
+		annotations: toolHints('edit', { idempotent: false, openWorld: false }),
 	}),
 	member_update: cloudCommand({
 		title: 'Change member role',
@@ -428,7 +424,7 @@ export const cloudCommands = {
 		summary: ({ members }, input) =>
 			`${memberName(members.find((member) => member.id === input.memberId))} is now ${input.role === 'admin' ? 'an admin' : 'a member without admin rights'}.`,
 		access: 'admin',
-		effect: 'edit',
+		annotations: toolHints('destructive', { idempotent: true, openWorld: false }),
 	}),
 	member_delete: cloudCommand({
 		title: 'Remove team member',
@@ -440,7 +436,7 @@ export const cloudCommands = {
 		output: z.object({ left: z.boolean().describe('Whether you left the team') }),
 		summary: ({ left }) => (left ? 'Left the team.' : 'Removed the member from the team.'),
 		access: 'member',
-		effect: 'remove',
+		annotations: toolHints('destructive', { idempotent: true, openWorld: false }),
 	}),
 
 	invite_get: cloudCommand({
@@ -450,7 +446,7 @@ export const cloudCommands = {
 		output: inviteOutput,
 		summary: ({ link }) => (link === null ? "You haven't made an invite link." : 'Got your invite link.'),
 		access: 'admin',
-		effect: 'read',
+		annotations: toolHints('read', { idempotent: true, openWorld: false }),
 		needsReadable: true,
 	}),
 	invite_create: cloudCommand({
@@ -461,7 +457,7 @@ export const cloudCommands = {
 		output: inviteOutput.extend({ link: z.string() }),
 		summary: () => 'Made your invite link.',
 		access: 'admin',
-		effect: 'edit',
+		annotations: toolHints('edit', { idempotent: true, openWorld: false }),
 		needsReadable: true,
 	}),
 	invite_delete: cloudCommand({
@@ -470,7 +466,7 @@ export const cloudCommands = {
 		input: z.strictObject({}),
 		summary: () => 'Revoked your invite link.',
 		access: 'admin',
-		effect: 'remove',
+		annotations: toolHints('destructive', { idempotent: true, openWorld: false }),
 	}),
 
 	storage_get: cloudCommand({
@@ -481,7 +477,7 @@ export const cloudCommands = {
 		output: storageOutput,
 		summary: storageSummary,
 		access: 'team',
-		effect: 'read',
+		annotations: toolHints('read', { idempotent: true, openWorld: false }),
 	}),
 	storage_update: cloudCommand({
 		title: 'Update storage connection',
@@ -512,7 +508,7 @@ export const cloudCommands = {
 			return warning === undefined ? connected : `${connected} ${warning}`;
 		},
 		access: 'admin',
-		effect: 'edit',
+		annotations: toolHints('edit', { idempotent: true, openWorld: false }),
 	}),
 	storage_delete: cloudCommand({
 		title: 'Disconnect storage',
@@ -520,7 +516,7 @@ export const cloudCommands = {
 		input: z.strictObject({}),
 		summary: () => "Disconnected the team's storage.",
 		access: 'admin',
-		effect: 'remove',
+		annotations: toolHints('destructive', { idempotent: true, openWorld: false }),
 	}),
 
 	run_list: cloudCommand({
@@ -541,7 +537,7 @@ export const cloudCommands = {
 		summary: ({ runs, nextCursor: next }) =>
 			`Found ${count(runs.length, 'run')}${next === null ? '' : ', with more on the next page'}.`,
 		access: 'team',
-		effect: 'read',
+		annotations: toolHints('read', { idempotent: true, openWorld: false }),
 	}),
 	run_get: cloudCommand({
 		title: 'Get run details',
@@ -550,7 +546,7 @@ export const cloudCommands = {
 		output: runOutput,
 		summary: (run) => `${runName(run)} has ${count(run.files.length, 'file')}.`,
 		access: 'team',
-		effect: 'read',
+		annotations: toolHints('read', { idempotent: true, openWorld: false }),
 	}),
 	run_update: cloudCommand({
 		title: 'Update run details',
@@ -560,7 +556,7 @@ export const cloudCommands = {
 		output: runOutput,
 		summary: (run) => `Updated ${runName(run)}.`,
 		access: 'team',
-		effect: 'edit',
+		annotations: toolHints('edit', { idempotent: true, openWorld: false }),
 	}),
 	run_delete: cloudCommand({
 		title: 'Remove run from Cloud',
@@ -568,7 +564,7 @@ export const cloudCommands = {
 		input: z.strictObject({ runId }),
 		summary: () => 'Removed the run from Cloud.',
 		access: 'team',
-		effect: 'remove',
+		annotations: toolHints('destructive', { idempotent: true, openWorld: false }),
 	}),
 	file_list: cloudCommand({
 		title: 'List logs and videos',
@@ -578,7 +574,7 @@ export const cloudCommands = {
 		summary: ({ files, nextCursor: next }) =>
 			`Found ${count(files.length, 'file')}${next === null ? '' : ', with more on the next page'}.`,
 		access: 'team',
-		effect: 'read',
+		annotations: toolHints('read', { idempotent: true, openWorld: false }),
 	}),
 	file_get: cloudCommand({
 		title: 'Get log or video',
@@ -590,8 +586,7 @@ export const cloudCommands = {
 				? `Got ${fileName(file)}, without a download link: ${file.downloadUnavailable ?? ''}`
 				: `Got ${fileName(file)}, with a download link that works for an hour.`,
 		access: 'team',
-		effect: 'read',
-		openWorld: true,
+		annotations: toolHints('read', { idempotent: true, openWorld: true }),
 	}),
 	file_update: cloudCommand({
 		title: 'Update file details',
@@ -604,7 +599,7 @@ export const cloudCommands = {
 		output: fileOutput,
 		summary: (file) => `Updated ${fileName(file)}.`,
 		access: 'team',
-		effect: 'edit',
+		annotations: toolHints('edit', { idempotent: true, openWorld: false }),
 	}),
 	file_delete: cloudCommand({
 		title: 'Remove file from Cloud',
@@ -612,7 +607,7 @@ export const cloudCommands = {
 		input: z.strictObject({ fileId }),
 		summary: () => 'Removed the file from Cloud.',
 		access: 'team',
-		effect: 'remove',
+		annotations: toolHints('destructive', { idempotent: true, openWorld: false }),
 	}),
 
 	robot_list: cloudCommand({
@@ -632,7 +627,7 @@ export const cloudCommands = {
 		}),
 		summary: ({ projects }) => `Found ${count(projects.length, 'Cloud robot project')}.`,
 		access: 'team',
-		effect: 'read',
+		annotations: toolHints('read', { idempotent: true, openWorld: false }),
 		needsReadable: true,
 	}),
 	robot_get: cloudCommand({
@@ -643,7 +638,7 @@ export const cloudCommands = {
 		output: robotOutput,
 		summary: ({ folder, models }) => `Read the project in ${folder}, with ${count(models.length, 'model')}.`,
 		access: 'team',
-		effect: 'read',
+		annotations: toolHints('read', { idempotent: true, openWorld: false }),
 		needsReadable: true,
 	}),
 	robot_update: cloudCommand({
@@ -654,7 +649,7 @@ export const cloudCommands = {
 		output: robotOutput,
 		summary: ({ folder }) => `Saved the config of the project in ${folder}.`,
 		access: 'team',
-		effect: 'edit',
+		annotations: toolHints('edit', { idempotent: false, openWorld: false }),
 		needsReadable: true,
 	}),
 	robot_delete: cloudCommand({
@@ -663,7 +658,7 @@ export const cloudCommands = {
 		input: z.strictObject({ projectId }),
 		summary: () => 'Removed the robot project from Cloud.',
 		access: 'team',
-		effect: 'remove',
+		annotations: toolHints('destructive', { idempotent: true, openWorld: false }),
 		needsReadable: true,
 	}),
 };

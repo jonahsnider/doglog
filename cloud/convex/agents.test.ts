@@ -1,4 +1,5 @@
 import { registerCore, sessionIdentity } from '@convex-dev/auth/test';
+import type { ToolAnnotations } from '@convex-dev/mcp';
 import { convexTest, type TestConvex } from 'convex-test';
 import { afterEach, expect, test, vi } from 'vite-plus/test';
 import mcpSchema from '../node_modules/@convex-dev/mcp/src/component/schema.ts';
@@ -94,7 +95,12 @@ async function connect(t: TestConvex<typeof schema>, principal: string) {
 		return { status: response.status, body: response.ok ? await response.json() : null };
 	};
 	const listed = async () =>
-		(await request('tools/list')).body.result.tools as { name: string; title?: string; outputSchema?: object }[];
+		(await request('tools/list')).body.result.tools as {
+			name: string;
+			title?: string;
+			outputSchema?: object;
+			annotations?: ToolAnnotations;
+		}[];
 	return {
 		id,
 		listed,
@@ -122,15 +128,31 @@ async function createTeam(t: TestConvex<typeof schema>) {
 	return { teamId, admin, member };
 }
 
-test('every hosted MCP tool has a display name', async () => {
+test('every listed MCP tool has a display name and all four hints', async () => {
 	const t = setup();
 	const { admin } = await createTeam(t);
+	const agent = await connect(t, `user:${admin.userId}`);
 	const account = await signIn(t);
-	for (const { userId } of [account, admin]) {
-		const agent = await connect(t, `user:${userId}`);
-		const tools = await agent.listed();
-		expect(tools.filter(({ title }) => !title?.trim()).map(({ name }) => name)).toEqual([]);
+	const withoutTeam = await connect(t, `user:${account.userId}`);
+	const tools = [...(await agent.listed()), ...(await withoutTeam.listed())];
+	for (const tool of tools) {
+		expect(tool.title?.trim(), tool.name).toBeTruthy();
+		expect(tool.annotations, tool.name).toMatchObject({
+			readOnlyHint: expect.any(Boolean),
+			destructiveHint: expect.any(Boolean),
+			idempotentHint: expect.any(Boolean),
+			openWorldHint: expect.any(Boolean),
+		});
 	}
+	const hints = new Map(tools.map(({ name, annotations }) => [name, annotations]));
+	expect(hints.get('storage_update')).toMatchObject({ openWorldHint: false, idempotentHint: true });
+	expect(hints.get('member_update')?.destructiveHint).toBe(true);
+	expect(hints.get('invite_create')?.idempotentHint).toBe(true);
+	expect(hints.get('account_get')?.destructiveHint).toBe(false);
+	expect(hints.get('dashboard_update')?.destructiveHint).toBe(false);
+	expect(hints.get('dashboard_delete')?.destructiveHint).toBe(true);
+	expect(hints.get('pane_update')?.destructiveHint).toBe(true);
+	expect(hints.get('binding_delete')?.destructiveHint).toBe(true);
 });
 
 test('teams with end-to-end encryption only get run and file tools', async () => {

@@ -3,7 +3,7 @@
 // connection on each call. Studio runs the same commands as its signed-in member with `run`. Cloud dashboard commands
 // run in the dashboard sync Worker, see `cloud/worker/agent`. Only imports what doesn't import `agents.ts`, which
 // builds on this.
-import { callToolResult, McpServer, type ToolAnnotations, type ToolCtx, tool } from '@convex-dev/mcp';
+import { callToolResult, McpServer, type ToolCtx, tool } from '@convex-dev/mcp';
 import { AwsClient } from 'aws4fetch';
 // The generic action, so its context is the `ToolCtx` tools get
 import { actionGeneric } from 'convex/server';
@@ -173,12 +173,6 @@ function available(name: string, actor: Actor): boolean {
 
 const secretMessage =
 	"The input has a team secret, the part of an invite or Add a device link after `#`. Cloud never accepts it, so send the link without that part, and have the user open the whole link in Studio so their device gets the secret. The call didn't do anything.";
-
-const annotations: Record<CloudCommand['effect'], ToolAnnotations> = {
-	read: { readOnlyHint: true, openWorldHint: false },
-	edit: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
-	remove: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
-};
 
 /** A command's result: what it did, then what its output lists as compact JSON and as structured content */
 function toolResult(summary: string, result: Record<string, unknown> | undefined) {
@@ -483,7 +477,7 @@ function cloudTool(name: CloudCommandName): ReturnType<typeof tool> {
 	return tool({
 		title: command.title,
 		description: command.description,
-		annotations: { ...annotations[command.effect], ...(command.openWorld && { openWorldHint: true }) },
+		annotations: command.annotations,
 		...schemas(command.input, command.output),
 		handler: (ctx, args, user) =>
 			recordCall(ctx, name, user.userId, { id: user.connectionId, clientId: user.clientId }, async (actor) => {
@@ -505,7 +499,7 @@ function dashboardTool(name: DashboardCommandName): ReturnType<typeof tool> {
 	return tool({
 		title: command.title,
 		description: command.description,
-		annotations: annotations[command.readOnly ? 'read' : command.destructive ? 'remove' : 'edit'],
+		annotations: command.annotations,
 		...schemas(command.input, command.output),
 		handler: (ctx, args, user): Promise<unknown> =>
 			recordCall(ctx, name, user.userId, { id: user.connectionId, clientId: user.clientId }, async (actor) => {
