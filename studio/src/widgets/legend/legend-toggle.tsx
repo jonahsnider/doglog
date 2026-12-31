@@ -17,11 +17,10 @@ const styles = stylex.create({
 		whiteSpace: 'nowrap',
 		paddingInlineEnd: spacingVars['--spacing-1'],
 		transitionProperty: 'opacity',
-		transitionDelay: `calc(${durationVars['--duration-fast-min']} * var(--motion-scale) / 2)`,
-		transitionDuration: `calc(${durationVars['--duration-fast']} * var(--motion-scale))`,
+		transitionDuration: `calc(${durationVars['--duration-fast-max']} * var(--motion-scale))`,
 		transitionTimingFunction: easeVars['--ease-standard'],
 	},
-	hidden: { position: 'absolute', insetInlineStart: 20, opacity: 0, transitionDelay: '0ms', pointerEvents: 'none' },
+	hidden: { position: 'absolute', insetInlineStart: 20, opacity: 0, pointerEvents: 'none' },
 	chevron: {
 		// Keep the chevron on its own layer so WebKit doesn't blank the button during its press animation.
 		willChange: 'transform',
