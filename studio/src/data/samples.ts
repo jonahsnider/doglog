@@ -53,7 +53,7 @@ export function embeddedLogFormat(type: string): string | undefined {
 }
 
 /** Formats of embedded logs that Studio reads, their entries are listed under the embedded log's entry */
-export const readableEmbeddedLogFormats: ReadonlySet<string> = new Set(['wpilog', 'wpilogxz', 'revlog']);
+export const readableEmbeddedLogFormats: ReadonlySet<string> = new Set(['wpilog', 'wpilogxz', 'wpilog.zst', 'revlog']);
 
 export const structSchemaPrefix = '/.schema/struct:';
 export const protobufSchemaType = 'proto:FileDescriptorProto';

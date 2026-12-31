@@ -26,13 +26,14 @@ export interface LogName {
 // Match numbers can be 0, ex. practice matches on a practice field.
 // Logs over 1.8 GB continue in numbered files, ex. `WPILIB_20270315_143000_CAPH_Q12.2.wpilog`.
 const wpilibPattern =
-	/^(?:FRC|WPILIB)_(\d{4})(\d{2})(\d{2})_(\d{2})(\d{2})(\d{2})(_.*_[PQE]\d+)?(?:\.(\d+))?\.wpilog(?:xz)?$/u;
+	/^(?:FRC|WPILIB)_(\d{4})(\d{2})(\d{2})_(\d{2})(\d{2})(\d{2})(_.*_[PQE]\d+)?(?:\.(\d+))?\.wpilog(?:xz|(?: \(\d+\))?\.zst)?$/u;
 // AdvantageKit's WPILOGWriter, ex. `akit_26-03-15_14-30-00_caph_q12.wpilog`, or `.wpilogxz` when compressed
-const advantageKitPattern = /^akit_(\d{2})-(\d{2})-(\d{2})_(\d{2})-(\d{2})-(\d{2})(_.+)?\.wpilog(?:xz)?$/u;
+const advantageKitPattern =
+	/^akit_(\d{2})-(\d{2})-(\d{2})_(\d{2})-(\d{2})-(\d{2})(_.+)?\.wpilog(?:xz|(?: \(\d+\))?\.zst)?$/u;
 const advantageKitMatchPattern = /_[pqe]\d+$/u;
 // REVLib StatusLogger, ex. REV_20270313_231204_CAPH_Q18.revlog
 const revPattern = /^REV_(\d{4})(\d{2})(\d{2})_(\d{2})(\d{2})(\d{2})(_.*_[PQE]\d+)?\.revlog$/u;
-export const isRobotLog = (name: string) => /\.wpilog(?:xz)?$/iu.test(name);
+export const isRobotLog = (name: string) => /\.wpilog(?:xz|(?: \(\d+\))?\.zst)?$/iu.test(name);
 export const isVendorLog = (name: string) => /\.(?:hoot|revlog)$/iu.test(name);
 
 // Phoenix 6's signal logger, the CANivore's serial number or `rio` followed by when it started, ex. `rio_2026-11-06_18-39-11.hoot`

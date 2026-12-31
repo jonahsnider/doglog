@@ -79,6 +79,8 @@ extension LogFile {
       ext = "wpilog"
     } else if header.starts(with: [0xfd, 0x37, 0x7a, 0x58, 0x5a, 0]) {
       ext = "wpilogxz"
+    } else if header.starts(with: [0x28, 0xb5, 0x2f, 0xfd]) {
+      ext = "wpilog.zst"
     } else if isRevlog(header) {
       ext = "revlog"
     } else if header.count > 80 && (header[70...71].elementsEqual([19, 1]) || header[70...71].elementsEqual([21, 2])) {
@@ -86,13 +88,19 @@ extension LogFile {
     } else {
       throw URLError(.cannotDecodeContentData)
     }
-    let name = ((http.suggestedFilename ?? "log") as NSString).lastPathComponent as NSString
-    let stem = name.deletingPathExtension
+    let name = downloadName(http.suggestedFilename ?? "log", ext: ext)
     let folder = temporaryFolder()
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-    let file = folder.appending(component: (stem.hasPrefix(".") || stem.isEmpty ? "log" : stem) + "." + ext)
+    let file = folder.appending(component: name)
     try FileManager.default.moveItem(at: temporary, to: file)
     return file
+  }
+
+  static func downloadName(_ suggested: String, ext: String) -> String {
+    let name = (suggested as NSString).lastPathComponent
+    if ext == "wpilog.zst", !name.hasPrefix("."), compressedSuffix(name) != nil { return name }
+    let stem = (name as NSString).deletingPathExtension
+    return (stem.hasPrefix(".") || stem.isEmpty ? "log" : stem) + "." + ext
   }
 }
 

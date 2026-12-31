@@ -44,10 +44,19 @@ class StudioTest {
     }
 
     @Test
+    fun compressedDownloadNames() {
+        val name = "WPILIB_20261118_003735.wpilog (1).zst"
+        assertEquals(name, downloadName(name, "wpilog.zst"))
+        assertEquals("match.WPILOG.zst", downloadName("match.WPILOG.zst", "wpilog.zst"))
+        assertEquals("match.wpilog.zst", downloadName("match.zst", "wpilog.zst"))
+    }
+
+    @Test
     fun namesStayInTheImportDirectory() {
         assertEquals("Q1.wpilog", logName("../../Q1.wpilog"))
         assertEquals("Q2.WPILOGXZ", logName("folder\\Q2.WPILOGXZ"))
-        for (value in listOf("..", ".hidden.hoot", "a.wpilog.html", "a\u0000.revlog")) {
+        assertEquals("Q3.wpilog (1).zst", logName("Q3.wpilog (1).zst"))
+        for (value in listOf("..", "Q3.zst", ".hidden.hoot", "a.wpilog.html", "a\u0000.revlog")) {
             assertThrows(IllegalArgumentException::class.java) { logName(value) }
         }
     }

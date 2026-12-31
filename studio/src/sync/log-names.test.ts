@@ -168,3 +168,9 @@ test('a log named by its path in storage is read like its file name', () => {
 	expect(parseLogName(`2026/MTTD/Q51/${name}`)).toEqual(parseLogName(name));
 	expect(parseLogName(`/${name}`)?.match?.label).toBe('MTTD Q51');
 });
+
+test('repeated compressed downloads keep the original session timestamp', () => {
+	const original = parseLogName('WPILIB_20261118_003735.wpilog');
+	expect(parseLogName('WPILIB_20261118_003735.wpilog.zst')).toEqual(original);
+	expect(parseLogName('WPILIB_20261118_003735.wpilog (1).zst')).toEqual(original);
+});

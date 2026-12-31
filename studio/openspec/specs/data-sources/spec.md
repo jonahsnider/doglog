@@ -379,7 +379,7 @@ A log's menu SHALL have a field for how far it's shifted from where it would be 
 
 ### Requirement: Open a log file
 
-Users SHALL open WPILOG files with the picker or by dropping them anywhere in the window. Picking or dropping several MUST add each, in the order given. Studio MUST also open XZ-compressed WPILOG files (`.wpilogxz`), and MUST show what it could decompress from one that was cut off, ex. by the robot losing power. Studio MUST open custom formats through matching extensions (see the log-parsers spec) and REV status logs (`.revlog`) in versions 1 and 2 using the same picker and drop paths.
+Users SHALL open WPILOG files by picker or drop anywhere in the window. Studio MUST add multiple files in order. It MUST also open Zstd (`.wpilog.zst`) and XZ (`.wpilogxz`) logs and show the readable portion of truncated logs. The same picker and drop paths MUST support custom formats through matching extensions (see the log-parsers spec) and REV status logs (`.revlog`) in versions 1 and 2.
 
 #### Scenario: Open with the file picker
 

@@ -3,8 +3,7 @@ import type { LogVideo } from '@/data/log-video';
 // Parses log files off the main thread so the UI stays responsive while large logs load
 import type { RecordingDetails } from '../../../packages/extension-sdk/src/parser';
 import type { StructDeclaration } from 'wpilib-struct';
-import { XzReadableStream } from 'xz-decompress';
-import { decompress } from '@/data/decompress';
+import { decompress, decompressStream } from '@/data/decompress';
 import { addEmbeddedLogs } from '@/data/embedded-logs';
 import { fetchLog, hootHeaderSize } from '@/data/fetch-log';
 import { builtinParsers } from '@/data/builtin-parsers';
@@ -16,7 +15,7 @@ import { withoutNtPrefix } from '@doglog/dashboards/data/entry-names';
 import { maxLiveSamples, embeddedLogFormat, type SamplesTransfer, transferables } from '@/data/samples';
 import { StreamingLogParser } from '@/data/stream-log';
 import { readParser, type ParserRequest } from './parser-port';
-import { isXz } from '@/data/xz';
+import { isCompressedLog } from '@/data/compressed-log';
 
 /** A live session read back from its recording, with what's needed to continue writing it */
 export type RestoredLog = RestoredRecording & {
@@ -354,17 +353,17 @@ const unknownLengthCapacity = 16 * 1024 * 1024;
 class StreamSession {
 	/** The raw log's bytes so far, allocated up front when the download's length is known */
 	private raw: Uint8Array<ArrayBuffer> | undefined;
-	private xzParser: StreamingLogParser | undefined;
+	private streamParser: StreamingLogParser | undefined;
 	private readonly totalBytes: number | undefined;
 	private readonly priority: LogPriority;
 	private readonly indexer: ReturnType<typeof logIndexer>;
-	private mode: 'detect' | 'raw' | 'xz' | 'revlog' = 'detect';
+	private mode: 'detect' | 'raw' | 'compressed' | 'revlog' = 'detect';
 	private probe: Uint8Array = new Uint8Array(0);
 	private decompressedBytes = 0;
 	private percent = -1;
-	private xzController: ReadableStreamDefaultController<Uint8Array> | undefined;
-	private xzDone: Promise<void> | undefined;
-	private xzError: string | undefined;
+	private inputController: ReadableStreamDefaultController<Uint8Array> | undefined;
+	private decodeDone: Promise<void> | undefined;
+	private decodeError: string | undefined;
 	private ended = false;
 
 	constructor(totalBytes: number | undefined, priority: LogPriority) {
@@ -407,9 +406,9 @@ class StreamSession {
 			}
 			const initial = this.probe;
 			this.probe = new Uint8Array(0);
-			if (isXz(initial)) {
-				this.mode = 'xz';
-				this.startXz(initial);
+			if (isCompressedLog(initial)) {
+				this.mode = 'compressed';
+				this.startDecompression(initial);
 			} else {
 				this.mode = builtinParsers.revlog.detect(initial) ? 'revlog' : 'raw';
 				this.raw = new Uint8Array(
@@ -420,8 +419,8 @@ class StreamSession {
 			return;
 		}
 
-		if (this.mode === 'xz') {
-			this.xzController?.enqueue(chunk);
+		if (this.mode === 'compressed') {
+			this.inputController?.enqueue(chunk);
 		} else {
 			this.appendRaw(chunk);
 		}
@@ -459,16 +458,16 @@ class StreamSession {
 		return downloaded;
 	}
 
-	private startXz(initial: Uint8Array): void {
+	private startDecompression(initial: Uint8Array): void {
 		const parser = new StreamingLogParser();
-		this.xzParser = parser;
+		this.streamParser = parser;
 		const input = new ReadableStream<Uint8Array>({
 			start: (controller) => {
-				this.xzController = controller;
+				this.inputController = controller;
 				controller.enqueue(initial);
 			},
 		});
-		this.xzDone = new XzReadableStream(input)
+		this.decodeDone = decompressStream(input, initial)
 			.pipeTo(
 				new WritableStream({
 					write: (value) => {
@@ -481,7 +480,7 @@ class StreamSession {
 			)
 			.catch((error: unknown) => {
 				// Keep what was decompressed before an error, like a log cut off when the robot lost power
-				this.xzError = error instanceof Error ? error.message : 'Decompression failed.';
+				this.decodeError = error instanceof Error ? error.message : 'Decompression failed.';
 			});
 	}
 
@@ -491,13 +490,13 @@ class StreamSession {
 		}
 		this.ended = true;
 		try {
-			if (this.mode === 'xz') {
-				this.xzController?.close();
-				await this.xzDone;
-				if (this.decompressedBytes === 0 && this.xzError !== undefined) {
-					throw new Error(`Couldn't decompress it: ${this.xzError}`);
+			if (this.mode === 'compressed') {
+				this.inputController?.close();
+				await this.decodeDone;
+				if (this.decompressedBytes === 0 && this.decodeError !== undefined) {
+					throw new Error(`Couldn't decompress it: ${this.decodeError}`);
 				}
-				await postLog(readLog(this.xzParser!.finish()), this.decompressedBytes, false, this.priority);
+				await postLog(readLog(this.streamParser!.finish()), this.decompressedBytes, false, this.priority);
 			} else if (this.mode === 'revlog') {
 				const log = new builtinParsers.revlog.Reader(this.raw!.subarray(0, this.decompressedBytes), (progress) => {
 					postMessage({ type: 'progress', progress } satisfies LogWorkerMessage);
@@ -520,7 +519,7 @@ class StreamSession {
 		}
 		this.ended = true;
 		try {
-			this.xzController?.error(new Error(message));
+			this.inputController?.error(new Error(message));
 		} catch {
 			// Ignore if already closed
 		}
@@ -611,7 +610,7 @@ async function handleRequest(request: LogWorkerRequest): Promise<void> {
 				const input = new Uint8Array(
 					request.contents instanceof File ? await request.contents.arrayBuffer() : request.contents,
 				);
-				const bytes = request.format === 'wpilog' && isXz(input) ? await decompress(input) : input;
+				const bytes = request.format === 'wpilog' && isCompressedLog(input) ? await decompress(input) : input;
 				const onProgress = (progress: number) => {
 					postMessage({ type: 'progress', progress } satisfies LogWorkerMessage);
 				};

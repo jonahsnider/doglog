@@ -33,7 +33,7 @@ import {
 
 const extensionPackage = /\.doglogx$/iu;
 function logExtensions(): string[] {
-	return [...new Set(['.wpilog', '.wpilogxz', '.hoot', '.revlog', ...parserExtensions()])];
+	return [...new Set(['.wpilog', '.wpilogxz', '.zst', '.hoot', '.revlog', ...parserExtensions()])];
 }
 
 async function chooseLogWithDialog(): Promise<void> {

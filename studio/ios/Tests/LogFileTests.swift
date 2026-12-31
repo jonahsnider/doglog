@@ -8,6 +8,13 @@ final class LogFileTests {
     component: UUID().uuidString, directoryHint: .isDirectory)
   private var library: URL { folder.appending(component: "library", directoryHint: .isDirectory) }
 
+  @Test func compressedDownloadNames() {
+    let name = "WPILIB_20261118_003735.wpilog (1).zst"
+    #expect(LogFile.downloadName(name, ext: "wpilog.zst") == name)
+    #expect(LogFile.downloadName("match.WPILOG.zst", ext: "wpilog.zst") == "match.WPILOG.zst")
+    #expect(LogFile.downloadName("match.zst", ext: "wpilog.zst") == "match.wpilog.zst")
+  }
+
   init() throws {
     try FileManager.default.createDirectory(at: library, withIntermediateDirectories: true)
   }
@@ -91,6 +98,8 @@ final class LogFileTests {
     #expect(LogFile.supports(folder.appending(component: "match.REVLOG")))
     #expect(LogFile.supports(folder.appending(component: "match.WPILOGXZ")))
     #expect(!LogFile.supports(folder.appending(component: "match.wpilog", directoryHint: .isDirectory)))
+    #expect(LogFile.supports(folder.appending(component: "match.wpilog (1).zst")))
+    #expect(!LogFile.supports(folder.appending(component: "match.zst")))
     #expect(!LogFile.supports(folder.appending(component: "match.csv")))
     #expect(!LogFile.supports(URL(string: "https://example.org/match.wpilog")!))
   }

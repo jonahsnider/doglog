@@ -307,7 +307,7 @@ private struct StudioWindow: View {
         case .dashboard: self.error = "Dashboard unavailable. Check your team account in Cloud."
         case .remote:
           self.error =
-            "Couldn’t download the log. Check the link points directly to a WPILOG, WPILOGXZ, HOOT, or REVLOG file."
+            "Couldn’t download the log. Check the link points directly to a WPILOG, WPILOG.ZST, WPILOGXZ, HOOT, or REVLOG file."
         case .unsupported: self.error = "This link is invalid or unsupported."
         }
       }
@@ -748,7 +748,7 @@ private struct StudioWindow: View {
       return
     }
     guard LogFile.supports(source) else {
-      error = "Choose a WPILOG, WPILOGXZ, HOOT, or REVLOG file."
+      error = "Choose a WPILOG, WPILOG.ZST, WPILOGXZ, HOOT, or REVLOG file."
       return
     }
     openLocal([source])
@@ -828,10 +828,18 @@ private struct StudioWindow: View {
 
 enum LogFile {
   static let extensions = ["wpilog", "wpilogxz", "hoot", "revlog"]
-  static let types = extensions.compactMap { UTType(filenameExtension: $0) }
+  static let types = (extensions + ["zst"]).compactMap { UTType(filenameExtension: $0) }
+
+  static func compressedSuffix(_ name: String) -> String? {
+    name.lowercased().firstMatch(of: /\.wpilog(?: \([0-9]+\))?\.zst$/).map {
+      String($0.output.dropFirst())
+    }
+  }
 
   static func supports(_ url: URL) -> Bool {
-    url.isFileURL && !url.hasDirectoryPath && extensions.contains(url.pathExtension.lowercased())
+    url.isFileURL && !url.hasDirectoryPath
+      && (extensions.contains(url.pathExtension.lowercased())
+        || compressedSuffix(url.lastPathComponent) != nil)
   }
 
   static func importCopy(of source: URL, into directory: URL = .documentsDirectory) throws -> URL {
@@ -846,14 +854,15 @@ enum LogFile {
         }
         var destination = directory.appending(component: source.lastPathComponent)
         if file.resolvingSymlinksInPath() == destination.resolvingSymlinksInPath() { return destination }
-        let stem = source.deletingPathExtension().lastPathComponent
+        let ext = compressedSuffix(source.lastPathComponent) ?? source.pathExtension
+        let stem = source.lastPathComponent.dropLast(ext.count + 1)
         var suffix = 2
         while true {
           do {
             try FileManager.default.copyItem(at: file, to: destination)
             return destination
           } catch CocoaError.fileWriteFileExists {
-            destination = directory.appending(component: "\(stem) \(suffix).\(source.pathExtension)")
+            destination = directory.appending(component: "\(stem) \(suffix).\(ext)")
             suffix += 1
           }
         }
@@ -899,7 +908,7 @@ private struct OpenLogURLSheet: View {
             .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
             .focused($focused)
         } footer: {
-          Text("Enter the URL of a `.wpilog`, `.wpilogxz`, `.hoot`, or `.revlog` file.")
+          Text("Enter the URL of a `.wpilog`, `.wpilog.zst`, `.wpilogxz`, `.hoot`, or `.revlog` file.")
         }
       }
       .navigationTitle("Open log from URL")

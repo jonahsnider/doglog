@@ -45,7 +45,7 @@ class Transfers(private val logs: Logs) {
         val file = File(logs.synced, path).canonicalFile
         require(
             file.path.startsWith(logs.synced.canonicalPath + "/") &&
-                file.extension.lowercase() in extensions
+                isLogName(file.name)
         )
         return file
     }

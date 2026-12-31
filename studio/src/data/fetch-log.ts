@@ -9,14 +9,14 @@ import {
 	isHtmlContentType,
 } from '@/data/log-url';
 import type { OpenLogUrlError } from '@/data/open-log-url';
-import { isXz } from '@/data/xz';
+import { isCompressedLog } from '@/data/compressed-log';
 
-/** Whether the first 6 bytes start a WPILOG or XZ-compressed WPILOG file */
+/** Whether the first 6 bytes start a plain or compressed WPILOG file */
 export function hasWpilogMagic(header: Uint8Array): boolean {
 	if (header.byteLength < 6) {
 		return false;
 	}
-	return new TextDecoder().decode(header.subarray(0, 6)) === 'WPILOG' || isXz(header);
+	return new TextDecoder().decode(header.subarray(0, 6)) === 'WPILOG' || isCompressedLog(header);
 }
 
 // HOOT has no leading signature. C19 and C21 store their version and layout after the bus name and build.

@@ -5,7 +5,7 @@ import { parseLog } from '@/data/log-reader';
 import type { ParsedLog } from '@/data/parse-log';
 import { readModePeriods } from '@/data/robot-modes';
 import { findEntry } from '@/data/samples';
-import { isXz } from '@/data/xz';
+import { isCompressedLog } from '@/data/compressed-log';
 
 export interface LogSummary {
 	/** Seconds from the log's first record to its last */
@@ -36,7 +36,7 @@ function summarize(parsed: ParsedLog): LogSummary {
 self.addEventListener('message', ({ data }: MessageEvent<ArrayBuffer>) => {
 	const read = async () => {
 		const bytes = new Uint8Array(data);
-		return summarize(parseLog(isXz(bytes) ? await decompress(bytes) : bytes, () => {}));
+		return summarize(parseLog(isCompressedLog(bytes) ? await decompress(bytes) : bytes, () => {}));
 	};
 	read().then(
 		(summary) => postMessage(summary),

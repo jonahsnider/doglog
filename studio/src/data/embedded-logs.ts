@@ -4,7 +4,7 @@ import { builtinParsers } from './builtin-parsers';
 import { readParser } from './parser-port';
 import type { EmbeddedLog, ParsedLog } from '@/data/parse-log';
 import { findEntry, readableEmbeddedLogFormats, type Value } from '@/data/samples';
-import { isXz } from '@/data/xz';
+import { isCompressedLog } from '@/data/compressed-log';
 
 // Times are in µs
 
@@ -34,7 +34,7 @@ async function readBuiltin(embedded: EmbeddedLog, format: string) {
 		return undefined;
 	}
 	const bound = new CaptureBound(embedded.captures);
-	const bytes = isXz(embedded.bytes) ? await decompress(embedded.bytes) : embedded.bytes;
+	const bytes = isCompressedLog(embedded.bytes) ? await decompress(embedded.bytes) : embedded.bytes;
 	const reader = builtinParsers[format === 'revlog' ? 'revlog' : 'wpilog'];
 	const child = new reader.Reader(bytes, () => {}, bytes === embedded.bytes ? bound.add : undefined).finish();
 	return { embedded, child, bound };

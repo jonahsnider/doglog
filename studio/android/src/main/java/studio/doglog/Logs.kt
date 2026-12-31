@@ -23,16 +23,24 @@ import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
 
-val extensions = setOf("wpilog", "wpilogxz", "hoot", "revlog")
+private val compressedSuffix = Regex("""\.wpilog(?: \([0-9]+\))?\.zst\z""", RegexOption.IGNORE_CASE)
+
+internal fun downloadName(name: String, ext: String) =
+    if (ext == "wpilog.zst" && compressedSuffix.containsMatchIn(name)) name
+    else name.substringBeforeLast('.') + "." + ext
+
+internal fun isLogName(name: String) =
+    compressedSuffix.containsMatchIn(name) ||
+        name.substringAfterLast('.', "").lowercase() in setOf("wpilog", "wpilogxz", "hoot", "revlog")
 
 internal fun logName(raw: String): String {
     val name = raw.substringAfterLast('/').substringAfterLast('\\').trim()
     require(
         !name.startsWith('.') &&
             '\u0000' !in name &&
-            name.substringAfterLast('.', "").lowercase() in extensions
+            isLogName(name)
     ) {
-        "Choose a WPILOG, WPILOGXZ, HOOT, or REVLOG file."
+        "Choose a WPILOG, WPILOG.ZST, WPILOGXZ, HOOT, or REVLOG file."
     }
     return name
 }
@@ -102,7 +110,7 @@ class Logs(val context: Context) {
                 .flatMap { folder ->
                     File(context.filesDir, folder)
                         .walk()
-                        .filter { it.isFile && it.extension.lowercase() in extensions }
+                        .filter { it.isFile && isLogName(it.name) }
                         .toList()
                 }
                 .sortedByDescending { it.lastModified() }
@@ -316,11 +324,13 @@ class Logs(val context: Context) {
                     folder.mkdirs()
                     val original = File(folder, displayName)
                     var target = original
+                    val ext = compressedSuffix.find(original.name)?.value?.drop(1) ?: original.extension
+                    val stem = original.name.dropLast(ext.length + 1)
                     var index = 2
                     while (!target.createNewFile()) target =
                         File(
                             folder,
-                            "${original.nameWithoutExtension} ${index++}.${original.extension}",
+                            "$stem ${index++}.$ext",
                         )
                     try {
                         file.inputStream().use { input -> target.outputStream().use(input::copyTo) }
@@ -380,12 +390,13 @@ class Logs(val context: Context) {
                             n >= 6 && String(header, 0, 6) == "WPILOG" -> "wpilog"
                             n >= 6 && header.take(6) == listOf<Byte>(-3, 55, 122, 88, 90, 0) ->
                                 "wpilogxz"
+                            n >= 4 && header.take(4) == listOf<Byte>(40, -75, 47, -3) -> "wpilog.zst"
                             n >= 81 && (header[70].toInt() == 19 || header[70].toInt() == 21) ->
                                 "hoot"
                             n >= 3 && header[0].toInt() in 0..15 -> "revlog"
                             else -> error("This URL didn't return a supported log.")
                         }
-                    save(name.substringBeforeLast('.') + "." + ext) { file ->
+                    save(downloadName(name, ext)) { file ->
                         file.outputStream().use(stream::copyTo)
                     }
                 }

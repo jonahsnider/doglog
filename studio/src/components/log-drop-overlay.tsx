@@ -97,6 +97,7 @@ export function LogDropOverlay() {
 			(type === '' ||
 				type === 'application/x-wpilog' ||
 				type === 'application/x-wpilogxz' ||
+				type === 'application/zstd' ||
 				type === 'application/x-revlog' ||
 				type === 'application/x-hoot');
 		if (!event.defaultPrevented) {

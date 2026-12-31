@@ -720,6 +720,9 @@ importers:
       fuzzysort:
         specifier: 4.1.0
         version: 4.1.0
+      fzstd:
+        specifier: 0.1.1
+        version: 0.1.1
       idb-keyval:
         specifier: 6.3.0
         version: 6.3.0
@@ -8664,6 +8667,9 @@ packages:
 
   fuzzysort@4.1.0:
     resolution: {integrity: sha512-PY29HdjM+bKeYODCZ2xCY+VMaPQ4Gk0XUyhdQk6hYrdszNdXyHr34IqE3v2ltm7NEOxXgP26u5xeL52/N1qrHg==}
+
+  fzstd@0.1.1:
+    resolution: {integrity: sha512-dkuVSOKKwh3eas5VkJy1AW1vFpet8TA/fGmVA5krThl8YcOVE/8ZIoEA1+U1vEn5ckxxhLirSdY837azmbaNHA==}
 
   generate-function@2.3.1:
     resolution: {integrity: sha512-eeB5GfMNeevm/GRYq20ShmsaGcmI81kIX2K9XQx5miC8KdHaC6Jm0qQ8ZNeGOi7wYB8OsdxKs+Y2oVuTFuVwKQ==}
@@ -18537,6 +18543,8 @@ snapshots:
   functions-have-names@1.2.3: {}
 
   fuzzysort@4.1.0: {}
+
+  fzstd@0.1.1: {}
 
   generate-function@2.3.1:
     dependencies:

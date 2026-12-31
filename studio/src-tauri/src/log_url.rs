@@ -212,7 +212,7 @@ pub async fn start_log_url(
     }
 
     let is_xz = initial.starts_with(&crate::XZ_MAGIC);
-    let format = if is_xz || initial.starts_with(WPILOG_MAGIC) {
+    let format = if is_xz || initial.starts_with(WPILOG_MAGIC) || initial.starts_with(&[0x28, 0xb5, 0x2f, 0xfd]) {
         "wpilog"
     } else if is_revlog(&initial) {
         "revlog"

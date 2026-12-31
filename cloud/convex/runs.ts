@@ -347,7 +347,7 @@ export async function applyChanges(
 				if (
 					by.source === 'studio' &&
 					!item.fullListing &&
-					!/\.(?:wpilog|wpilogxz|hoot|revlog)$/u.test(item.path) &&
+					!/\.(?:wpilog(?:xz|(?: \(\d+\))?\.zst)?|hoot|revlog)$/u.test(item.path) &&
 					!/\.(?:mp4|mov|m4v|webm|mkv)$/iu.test(item.path)
 				) {
 					break;
