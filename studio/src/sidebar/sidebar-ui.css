@@ -332,8 +332,7 @@
 	}
 	/* Transfer the bottom gap to the heading as the last child shrinks. */
 	&[data-box~='end']:has(+ [data-folding]) > :first-child {
-		transition: margin-block-end calc(var(--duration-fast-min) * var(--motion-scale)) steps(4)
-			calc(var(--duration-fast-min) * var(--motion-scale));
+		transition: margin-block-end calc(var(--duration-fast-max) * var(--motion-scale)) var(--ease-exit);
 	}
 }
 /* The open dashboard in a colored folder, or a collapsed one holding it, is selected in the folder's color */
