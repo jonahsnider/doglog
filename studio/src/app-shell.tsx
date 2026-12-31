@@ -80,11 +80,11 @@ function applySavedLayout(shell: HTMLElement, desktop: boolean, mobileQuery: str
 		void internals.invoke('set_window_backdrop', backdrop);
 	}
 	void internals.invoke('plugin:window|show', { label: internals.metadata.currentWindow.label });
-	// Animation frames only run once it's shown, the second one is after the shell painted
+	// Let the webview paint the shell, then reveal it before app startup can delay the next animation frame.
 	requestAnimationFrame(() => {
-		requestAnimationFrame(() => {
+		setTimeout(() => {
 			void internals.invoke('reveal_window');
-		});
+		}, 0);
 	});
 }
 

@@ -180,9 +180,13 @@ function appShellPlugin(): Plugin {
 					},
 				);
 				const shell = module.renderAppShell();
+				// Vite puts the entry before the stylesheets. Let desktop webviews load the shell's styles
+				// and run its reveal script before they start processing the app bundle.
+				const entry = isDesktop ? html.match(/<script type="module"[^>]* src="[^"]+"><\/script>/u)?.[0] : undefined;
+				const page = entry === undefined ? html : html.replace(entry, '').replace('</body>', `${entry}</body>`);
 				return {
 					// Beside the app's root rather than in it, since React empties the root before the first route has loaded
-					html: html.replace('<div id="root"></div>', `<div id="root"></div>${shell.html}`),
+					html: page.replace('<div id="root"></div>', `<div id="root"></div>${shell.html}`),
 					tags: [{ tag: 'style', children: shell.css, injectTo: 'head' }],
 				};
 			},
