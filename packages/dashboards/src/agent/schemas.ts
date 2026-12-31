@@ -208,7 +208,7 @@ export const layoutSchema: z.ZodType<LayoutInput> = z
 	.describe('A pane, or a split of panes and splits. No IDs, Studio assigns them.');
 
 export const settingsSchema = z.strictObject({
-	theme: z.enum(themes).optional(),
+	theme: z.enum(themes).optional().describe('Use light mode, dark mode, or the system setting'),
 	themePreset: z
 		.enum(themePresets)
 		.optional()
