@@ -377,9 +377,7 @@ export function DashboardItem({
 									{name}
 								</span>
 								{dashboard.shared && (
-									<div data-dashboard-presence="" aria-hidden="true">
-										<DashboardPresence dashboardId={dashboard.id} />
-									</div>
+									<DashboardPresence dashboardId={dashboard.id} locked={dashboard.locked === true} />
 								)}
 							</SidebarMenuButton>
 							{preview.renderHoverCard(

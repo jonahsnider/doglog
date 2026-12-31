@@ -257,6 +257,30 @@
 	[data-sidebar='menu-item']:has([data-sidebar='menu-lock']):is(:hover, :focus-within) {
 		--menu-action-space: calc(var(--spacing-8) + var(--size-element-sm));
 	}
+
+	/* Viewers sit beside the open dashboard's lock, and slide over with it once the menu button shows. */
+	[data-sidebar='menu-item']:has([data-dashboard-presence]:not(:empty)):has(
+			[data-sidebar='menu-lock'][data-active]
+		):not(:hover, :focus-within, :has([data-sidebar='menu-action'] [aria-expanded='true'])) {
+		--menu-action-space: var(--spacing-8);
+	}
+	[data-sidebar='sidebar']:not([data-collapsible='icon'])
+		[data-sidebar='menu-button']:has(> [data-dashboard-presence]:not(:empty)) {
+		transition: padding-inline-end calc(var(--duration-fast) * var(--motion-scale)) var(--ease-standard);
+	}
+	/* The controls fade as the viewers slide over for them, and a lock that appears slides with them. */
+	[data-sidebar='menu-item']:has([data-dashboard-presence]:not(:empty)) {
+		& [data-sidebar='menu-action'] {
+			transition: opacity calc(var(--duration-fast) * var(--motion-scale)) var(--ease-standard);
+		}
+		& [data-sidebar='menu-lock']:not([data-active]) {
+			transition: calc(var(--duration-fast) * var(--motion-scale)) var(--ease-standard);
+			transition-property: opacity, visibility, transform;
+		}
+		&:not(:hover, :focus-within) [data-sidebar='menu-lock']:not([data-active]) {
+			opacity: 0;
+		}
+	}
 }
 
 [data-collapsible='icon'] :is([data-sidebar='menu-badge'], [data-sidebar='menu-action'], [data-sidebar='menu-lock']) {
@@ -399,22 +423,21 @@
 	}
 }
 
-/* Keep avatars in the row's flow so the label leaves room for them and the always-visible touch controls. */
+/* The name gives up its width before the avatars do. They collapse to leave it enough, see `DashboardPresence`. */
+[data-sidebar='menu-button'] > .overflow-fade:has(+ [data-dashboard-presence]) {
+	flex-shrink: 1000;
+}
+
 [data-dashboard-presence] {
-	flex-shrink: 0;
-	margin-inline-start: auto;
-	pointer-events: none;
+	display: flex;
+	flex: 1 1 auto;
+	justify-content: flex-end;
+	min-inline-size: 0;
 
 	&:empty,
 	[data-collapsible='icon'] &,
 	[data-sidebar='menu-item']:has([data-sidebar='menu-action'][data-hidden]) & {
 		display: none;
-	}
-
-	@media (hover: hover) {
-		[data-sidebar='menu-item']:is(:hover, :focus-within, :has([data-sidebar='menu-action'] [aria-expanded='true'])) & {
-			display: none;
-		}
 	}
 }
 
@@ -561,9 +584,15 @@
 	}
 }
 
-/* A clipped dashboard name appears over the preceding row. Let the pointer reach that row. */
-[data-sidebar='sidebar']:not([data-collapsible='icon']) [role='tooltip']:has([data-dashboard-tooltip]) {
+/* Clipped dashboard names and viewers' names appear over the preceding row. Let the pointer reach that row. */
+[data-sidebar='sidebar']:not([data-collapsible='icon'])
+	[role='tooltip']:has([data-dashboard-tooltip], [data-presence-tooltip]) {
 	pointer-events: none;
+}
+
+/* A viewer's name takes the place of the dashboard's. */
+[data-sidebar='sidebar']:has([data-dashboard-presence]:hover) [role='tooltip']:has([data-dashboard-tooltip]) {
+	visibility: hidden;
 }
 
 .dashboard-preview {

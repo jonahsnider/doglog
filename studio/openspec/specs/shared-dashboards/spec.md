@@ -728,6 +728,27 @@ Studio SHALL show who else has a shared dashboard open, the same way whether it'
 - **WHEN** they click in one window
 - **THEN** others see that window's pane avatar as active and the other window's grayed out
 
+### Requirement: Sidebar avatars fit beside the dashboard's name
+
+When a row doesn't have room for its avatars and enough of the dashboard's name to identify it, avatars SHALL collapse into a count of the remaining users, down to just the count. Hovering an avatar MUST show the user's name, and hovering the count MUST show the names of the users it stands for.
+
+#### Scenario: Not enough room for every avatar
+
+- **GIVEN** several teammates are viewing a shared dashboard with a long name, nested in folders
+- **WHEN** the row can't fit every avatar beside the name
+- **THEN** some avatars collapse into a count, and the start of the name stays readable
+- **AND** hovering the count shows who it stands for
+
+### Requirement: Sidebar avatars make room for the row's controls
+
+Sidebar avatars SHALL sit at the end of the row, beside the lock if it's showing, and slide over when the row's controls appear. They MUST stay visible while the row is hovered, and hovering it MUST NOT change how many are shown.
+
+#### Scenario: Hover a locked dashboard with viewers
+
+- **GIVEN** teammates are viewing the open dashboard, which is locked
+- **WHEN** the user hovers its row
+- **THEN** the avatars and the lock slide over together to make room for the menu button
+
 ### Requirement: Presence connections
 
 Each window SHALL share its presence on every connection it has to the dashboard, Cloud or the robot, and the bridge MUST NOT relay it. A signed-in member MUST count as one user on every device and connection, and a window seen through both connections MUST show once. Cloud MUST check current team membership on presence reads and writes. With end-to-end encryption on, Studio MUST encrypt Cloud presence like dashboard edits.
