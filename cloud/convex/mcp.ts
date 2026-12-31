@@ -3,7 +3,7 @@
 // connection on each call. Studio runs the same commands as its signed-in member with `run`. Cloud dashboard commands
 // run in the dashboard sync Worker, see `cloud/worker/agent`. Only imports what doesn't import `agents.ts`, which
 // builds on this.
-import { callToolResult, McpServer, type ToolCtx, tool } from '@convex-dev/mcp';
+import { callToolResult, McpServer, PROTOCOL_VERSIONS, type ToolCtx, tool } from '@convex-dev/mcp';
 import { AwsClient } from 'aws4fetch';
 // The generic action, so its context is the `ToolCtx` tools get
 import { actionGeneric } from 'convex/server';
@@ -560,11 +560,27 @@ export const run = actionGeneric({
 	},
 });
 
-export const mcp: McpServer = new McpServer(components.mcp, {
+const serverInfo = {
 	name: 'doglog',
 	title: 'DogLog Cloud',
 	icons: [{ src: 'https://doglog.studio/logo.svg', mimeType: 'image/svg+xml', sizes: ['any'] }],
 	version: '1.0.0',
+};
+
+export function serverCard() {
+	return {
+		$schema: 'https://static.modelcontextprotocol.io/schemas/v1/server-card.schema.json',
+		...serverInfo,
+		// Cards require a reverse-DNS namespace. The server also uses its short name in CLI setup instructions.
+		name: `studio.doglog/${serverInfo.name}`,
+		description: "Manage your team's robot runs, files, dashboards and projects in DogLog Cloud.",
+		websiteUrl: 'https://doglog.dev/guides/connecting-an-ai-agent#connect-to-cloud',
+		remotes: [{ type: 'streamable-http', url: mcp.resource, supportedProtocolVersions: PROTOCOL_VERSIONS }],
+	};
+}
+
+export const mcp: McpServer = new McpServer(components.mcp, {
+	...serverInfo,
 	instructions,
 	consentUrl: `${env.STUDIO_ORIGIN}/connect-agent`,
 	// Agents sign in with OAuth's redirect, like every MCP client. Device sign-in is only for agents that were pasted a

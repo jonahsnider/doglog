@@ -10,6 +10,12 @@ Let AI agents help with whatever a person does in DogLog Cloud, through an MCP s
 
 Cloud SHALL host one MCP server at a fixed URL that any MCP client supporting remote servers can add. It MUST use the agent-control spec's command names and dashboard layout format for every command both offer, so an agent that knows one knows the other, and MUST describe each command and its inputs well enough for an agent to use it without other documentation.
 
+#### Scenario: Discover Cloud before signing in
+
+- **WHEN** a client fetches `/.well-known/ai-catalog.json` from `doglog.dev`, `doglog.studio` or `api.doglog.studio`
+- **THEN** the catalog links to the public MCP server card at `https://api.doglog.studio/mcp/server-card`
+- **AND** the card identifies the Cloud endpoint, transport and supported protocol versions without listing tools
+
 #### Scenario: Agent knows the desktop commands
 
 - **GIVEN** an agent has built dashboards with the desktop MCP server

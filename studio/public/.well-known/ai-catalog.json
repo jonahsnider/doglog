@@ -1,0 +1,10 @@
+{
+	"specVersion": "0.9",
+	"entries": [
+		{
+			"identifier": "urn:air:doglog.studio:doglog:mcp",
+			"type": "application/mcp-server-card+json",
+			"url": "https://api.doglog.studio/mcp/server-card"
+		}
+	]
+}

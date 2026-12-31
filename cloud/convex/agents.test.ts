@@ -2,6 +2,8 @@ import { registerCore, sessionIdentity } from '@convex-dev/auth/test';
 import type { ToolAnnotations } from '@convex-dev/mcp';
 import { convexTest, type TestConvex } from 'convex-test';
 import { afterEach, expect, test, vi } from 'vite-plus/test';
+import docsCatalog from '../../docs/public/.well-known/ai-catalog.json';
+import studioCatalog from '../../studio/public/.well-known/ai-catalog.json';
 import mcpSchema from '../node_modules/@convex-dev/mcp/src/component/schema.ts';
 import { api, components } from './_generated/api';
 import type { Id } from './_generated/dataModel';
@@ -22,6 +24,35 @@ function setup() {
 	t.registerComponent('mcp', mcpSchema, import.meta.glob('../node_modules/@convex-dev/mcp/src/component/**/*.ts'));
 	return t;
 }
+
+test('all three public catalogs lead to the hosted MCP server without signing in', async () => {
+	const t = setup();
+	vi.stubEnv('CONVEX_SITE_URL', 'https://api.doglog.studio');
+	const response = await t.fetch('/.well-known/ai-catalog.json');
+	expect(response.headers.get('Content-Type')).toBe('application/ai-catalog+json');
+	const catalog = await response.json();
+	expect(catalog).toEqual(docsCatalog);
+	expect(catalog).toEqual(studioCatalog);
+
+	const [entry] = catalog.entries;
+	const path = new URL(entry.url).pathname;
+	const preflight = await t.fetch(path, { method: 'OPTIONS' });
+	expect(preflight.headers.get('Access-Control-Allow-Headers')).toContain('If-None-Match');
+	const card = await t.fetch(path, { headers: { Accept: entry.type } });
+	expect(card.headers.get('Content-Type')).toBe('application/mcp-server-card+json');
+	expect(card.headers.get('Access-Control-Allow-Origin')).toBe('*');
+	const metadata = await card.json();
+	expect(metadata.remotes).toMatchObject([{ type: 'streamable-http', url: 'https://api.doglog.studio/mcp' }]);
+	const cached = await t.fetch(path, { headers: { 'If-None-Match': card.headers.get('ETag')! } });
+	expect(cached.status).toBe(304);
+	expect(cached.headers.get('Access-Control-Allow-Origin')).toBe('*');
+
+	const account = await signIn(t);
+	const agent = await connect(t, `user:${account.userId}`);
+	const { serverInfo, protocolVersion } = await agent.initialize();
+	expect(metadata).toMatchObject({ ...serverInfo, name: `studio.doglog/${serverInfo.name}` });
+	expect(metadata.remotes[0].supportedProtocolVersions).toContain(protocolVersion);
+});
 
 async function signIn(t: TestConvex<typeof schema>) {
 	const userId = await t.run((ctx) => ctx.db.insert('users', {}));
@@ -105,6 +136,7 @@ async function connect(t: TestConvex<typeof schema>, principal: string) {
 	return {
 		id,
 		listed,
+		initialize: async () => (await request('initialize', { protocolVersion: '2025-06-18' })).body.result,
 		tools: async () => (await listed()).map(({ name }) => name),
 		call: async (name: string, args: object = {}) => {
 			const { status, body } = await request('tools/call', { name, arguments: args });

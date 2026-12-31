@@ -3,13 +3,15 @@
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
 import { HttpRouterWithHono } from 'convex-helpers/server/hono';
 import { ConvexError } from 'convex/values';
+import { cors } from 'hono/cors';
+import { etag, RETAINED_304_HEADERS } from 'hono/etag';
 import { createMiddleware } from 'hono/factory';
 import { HTTPException } from 'hono/http-exception';
 import { internal } from './_generated/api';
 import type { Id } from './_generated/dataModel';
 import { httpAction, type ActionCtx } from './_generated/server';
 import { ssoCallback } from './sso';
-import { mcp } from './mcp';
+import { mcp, serverCard } from './mcp';
 import { type Change, maxListed } from './runs';
 
 type AppEnv = { Bindings: { [K in keyof ActionCtx]: ActionCtx[K] }; Variables: Record<never, never> };
@@ -279,6 +281,31 @@ app.doc31('/v1/openapi.json', {
 	servers: [{ url: 'https://api.doglog.studio' }],
 	security: [{ apiKey: [] }],
 });
+
+const cardType = 'application/mcp-server-card+json';
+const discovery = cors({
+	allowMethods: ['GET'],
+	allowHeaders: ['Content-Type', 'If-None-Match'],
+	exposeHeaders: ['ETag'],
+});
+function discoveryDocument(path: string, type: string, document: () => object) {
+	app.options(path, discovery);
+	const validate = etag({
+		retainedHeaders: [...RETAINED_304_HEADERS, 'Access-Control-Allow-Origin', 'Access-Control-Expose-Headers'],
+	});
+	app.get(path, discovery, validate, (c) =>
+		c.body(JSON.stringify(document()), 200, {
+			'Content-Type': type,
+			'Cache-Control': 'public, max-age=3600',
+		}),
+	);
+}
+
+discoveryDocument(`${mcp.path}/server-card`, cardType, serverCard);
+discoveryDocument('/.well-known/ai-catalog.json', 'application/ai-catalog+json', () => ({
+	specVersion: '0.9',
+	entries: [{ identifier: 'urn:air:doglog.studio:doglog:mcp', type: cardType, url: `${mcp.resource}/server-card` }],
+}));
 
 const router = new HttpRouterWithHono<ActionCtx>(app);
 // The hosted MCP server and its OAuth endpoints, see `mcp.ts`. Convex routes take precedence over the API's.

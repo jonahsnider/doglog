@@ -4,3 +4,8 @@
 # Studio fetches the demo log from doglog.studio and its apps
 /demo/*
   Access-Control-Allow-Origin: *
+
+/.well-known/ai-catalog.json
+  Content-Type: application/ai-catalog+json
+  Access-Control-Allow-Origin: *
+  Cache-Control: public, max-age=3600

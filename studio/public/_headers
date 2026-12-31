@@ -11,3 +11,8 @@
 # macOS and iOS read it to let the apps use the website's passkeys, and iOS to open links in the app
 /.well-known/apple-app-site-association
   Content-Type: application/json
+
+/.well-known/ai-catalog.json
+  Content-Type: application/ai-catalog+json
+  Access-Control-Allow-Origin: *
+  Cache-Control: public, max-age=3600
