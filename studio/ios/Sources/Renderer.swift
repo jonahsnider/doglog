@@ -278,7 +278,7 @@ final class Renderer: NSObject, WKNavigationDelegate {
   func updateOptions(_ options: [String: Any]) {
     guard !NSDictionary(dictionary: self.options).isEqual(to: options) else { return }
     self.options = options
-    guard startup == .ready, tree != nil else { return }
+    guard startup == .ready else { return }
     Task {
       do {
         _ = try await view.callAsyncJavaScript(
