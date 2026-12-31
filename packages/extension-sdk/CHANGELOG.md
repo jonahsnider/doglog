@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.1.0](https://github.com/jonahsnider/doglog/compare/doglog-studio-extension-v1.0.0...doglog-studio-extension-v1.1.0) (2026-12-31)
+
+
+### Features
+
+* **studio:** extend the SDK with data processing, visualizations, commands and pages ([c81b531](https://github.com/jonahsnider/doglog/commit/c81b5312fc918453b8615bb9b7aa01a13a9e6379))
+* **studio:** share widget rendering, robot models, commands and resources with extensions ([eed559e](https://github.com/jonahsnider/doglog/commit/eed559e4291495604753202a51dc80b5a4246744))
+
+
+### Bug Fixes
+
+* **studio:** load Cloud fetching on demand and wait for SDK notifications in tests ([dcd1e6e](https://github.com/jonahsnider/doglog/commit/dcd1e6e4a1cb0f5e5f085ff21ae5d83de13f7f65))
+
 ## 1.0.0 (2026-12-23)
 
 
