@@ -173,6 +173,7 @@ export function useGraphDrawing(
 		};
 
 		const lineFades = fades.current;
+		let wasFading = false;
 		const fadeLines = (now: number): boolean => {
 			updateFades(lineFades, series, highlighted.current, now);
 			let fading = false;
@@ -183,10 +184,6 @@ export function useGraphDrawing(
 			}
 			return fading;
 		};
-
-		/** Hidden lines stay fitted while they fade out, so they don't move as their axis fits the others */
-		const fitted = (now: number) => series.map((line) => !line.hidden || isFading(lineFades.get(line.id)!, now));
-		let wasFading = false;
 
 		const animate = perFrame(() => {
 			if (plot) {
@@ -227,7 +224,10 @@ export function useGraphDrawing(
 					if (size) {
 						plot.setSize(size);
 					}
-					current.targets = drawPlot(plot, series, view, range.end, gaps, dots, fitted(now));
+					const { y, y2 } = drawPlot(plot, series, view, range.end, gaps, dots);
+					// An axis left without lines keeps its range until they fade out, so they don't jump
+					const kept = fading ? current.targets : {};
+					current.targets = { y: y ?? kept.y, y2: y2 ?? kept.y2 };
 					if (setYRanges(plot, current.targets, current.manual, animations.current, now) || fading) {
 						animate.schedule();
 					}

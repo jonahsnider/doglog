@@ -186,7 +186,7 @@ export function createPlot(
 export type YTargets = Partial<Record<'y' | 'y2', Range>>;
 
 /**
- * Set the plotted data and sample dots across `view`. Returns the range each y-axis should show to fit the `fitted`
+ * Set the plotted data and sample dots across `view`. Returns the range each y-axis should show to fit the shown
  * lines. Call inside the same uPlot batch as `setYRanges()` to draw the new data and scales together.
  */
 export function drawPlot(
@@ -197,8 +197,6 @@ export function drawPlot(
 	/** When the live session was disconnected, lines break there */
 	gaps: readonly TimeRange[],
 	dots: { current: number[][] },
-	/** Whether the axes fit each line, ex. not hidden ones once they've faded out */
-	fitted: readonly boolean[],
 ): YTargets {
 	const lines = series.map((line) =>
 		stepLine(line.entry.samples, view, plot.bbox.width / devicePixelRatio, holdUntil, line.convert, gaps, line.turn),
@@ -210,7 +208,7 @@ export function drawPlot(
 	const visible: Partial<Record<'y' | 'y2', Range>> = {};
 	const whole: Partial<Record<'y' | 'y2', Range>> = {};
 	for (const [index, line] of series.entries()) {
-		if (fitted[index] !== true) {
+		if (line.hidden) {
 			continue;
 		}
 		let min = Infinity;

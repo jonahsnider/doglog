@@ -139,12 +139,19 @@ The graph's **No entries** message SHALL show a short guide to seeking, measurin
 
 ### Requirement: Fade hidden lines
 
-Hiding or showing a plotted entry SHALL fade its line out or in, instantly when the system is set to reduce motion. A hidden line MUST stay in place while it fades out, and its axis MUST only ease to fit the other lines once it has.
+Hiding or showing a plotted entry SHALL fade its line out or in, instantly when the system is set to reduce motion. A hidden line's axis MUST ease to fit its other lines while the line fades out. When no other line on the axis has data in view, the hidden line MUST stay in place until it has faded out.
 
 #### Scenario: Hide a line
 
 - **WHEN** the user hides `/Drive/Velocity` from its swatch
 - **THEN** its line fades out instead of disappearing at once
+- **AND** its axis eases to fit the lines still shown at the same time
+
+#### Scenario: Hide the only line on an axis
+
+- **GIVEN** `/Drive/Velocity` is the only line shown on its axis
+- **WHEN** the user hides it
+- **THEN** its line fades out without moving
 
 ### Requirement: Highlight a line from the legend
 
