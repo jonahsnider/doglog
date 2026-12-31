@@ -203,7 +203,7 @@ packageExtensionsChecksum: sha256-UW8uTar1lnDZyTR8q+xnLYpW9Lu2eRD79aadfybPrCw=
 patchedDependencies:
   '@astryxdesign/core@0.7.36': 83349e4e8fe5a311323cbe4a84d0ff3939e8b368ab3db8613481b64abce3ed41
   '@convex-dev/auth@2.1.0': df8ebdd7112e66d3d21fdd9fdb0742e3fce502dd098904fa441ff2548c67239a
-  '@convex-dev/mcp@0.1.0': 56eb070896b1b005715df9148615ba9293f8cfa912ffbeb579991749fad7eb37
+  '@convex-dev/mcp@0.1.0': 3e366129c8a3f5da0bbe22f0de11dffbfd8780386f923063a80bf74522f66456
   '@ntcore-ts/client@2.0.1': 9d39f5a7963f15a37dc853efa4beb87d00cc1ed1ee9b3498bbbdda39cd453c8b
   '@tanstack/react-router@1.172.1': 3b752ac33e3151723b33288c2202cf836a5d486706f45dd15fd0199c664a88bc
   '@tanstack/store': 64cb2afef9922ab9d26a86b6f2d286c58682094f87d219b442a01fe7f92dc1b7
@@ -251,7 +251,7 @@ importers:
         version: 2.1.0(patch_hash=df8ebdd7112e66d3d21fdd9fdb0742e3fce502dd098904fa441ff2548c67239a)(@standard-schema/spec@1.1.0)(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@26.6.12)(@vitejs/devtools@0.9.3)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.16)(typescript@7.1.2)(yaml@2.9.1))(convex-test@0.0.76(convex@1.52.0(react@19.3.1)))(convex@1.52.0(react@19.3.1))(hono@5.0.6)(prettier@3.10.3)(react@19.3.1)(typescript@7.1.2)(zod@4.6.7)
       '@convex-dev/mcp':
         specifier: 0.1.0
-        version: 0.1.0(patch_hash=56eb070896b1b005715df9148615ba9293f8cfa912ffbeb579991749fad7eb37)(@standard-schema/spec@1.1.0)(convex@1.52.0(react@19.3.1))(hono@5.0.6)(prettier@3.10.3)(react@19.3.1)(typescript@7.1.2)(zod@4.6.7)
+        version: 0.1.0(patch_hash=3e366129c8a3f5da0bbe22f0de11dffbfd8780386f923063a80bf74522f66456)(@standard-schema/spec@1.1.0)(convex@1.52.0(react@19.3.1))(hono@5.0.6)(prettier@3.10.3)(react@19.3.1)(typescript@7.1.2)(zod@4.6.7)
       '@doglog/dashboards':
         specifier: workspace:*
         version: link:../packages/dashboards
@@ -13443,7 +13443,7 @@ snapshots:
       - typescript
       - zod
 
-  '@convex-dev/mcp@0.1.0(patch_hash=56eb070896b1b005715df9148615ba9293f8cfa912ffbeb579991749fad7eb37)(@standard-schema/spec@1.1.0)(convex@1.52.0(react@19.3.1))(hono@5.0.6)(prettier@3.10.3)(react@19.3.1)(typescript@7.1.2)(zod@4.6.7)':
+  '@convex-dev/mcp@0.1.0(patch_hash=3e366129c8a3f5da0bbe22f0de11dffbfd8780386f923063a80bf74522f66456)(@standard-schema/spec@1.1.0)(convex@1.52.0(react@19.3.1))(hono@5.0.6)(prettier@3.10.3)(react@19.3.1)(typescript@7.1.2)(zod@4.6.7)':
     dependencies:
       '@convex-dev/rate-limiter': 0.4.3(@standard-schema/spec@1.1.0)(convex@1.52.0(react@19.3.1))(hono@5.0.6)(prettier@3.10.3)(react@19.3.1)(typescript@7.1.2)(zod@4.6.7)
       convex: 1.52.0(react@19.3.1)

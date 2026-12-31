@@ -563,6 +563,7 @@ export const run = actionGeneric({
 export const mcp: McpServer = new McpServer(components.mcp, {
 	name: 'doglog',
 	title: 'DogLog Cloud',
+	icons: [{ src: 'https://doglog.studio/logo.svg', mimeType: 'image/svg+xml', sizes: ['any'] }],
 	version: '1.0.0',
 	instructions,
 	consentUrl: `${env.STUDIO_ORIGIN}/connect-agent`,

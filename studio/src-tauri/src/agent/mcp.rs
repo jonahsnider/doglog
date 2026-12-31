@@ -2,7 +2,7 @@
 
 use super::{API, Reply, block_on, bridge};
 use rmcp::model::{
-    CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, Implementation, ListToolsResult,
+    CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, Icon, Implementation, ListToolsResult,
     PaginatedRequestParams, ServerCapabilities, ServerConfig, Tool,
 };
 use rmcp::service::RequestContext;
@@ -55,8 +55,11 @@ fn tool_result(reply: Reply) -> CallToolResult {
 
 impl ServerHandler for Server {
     fn get_info(&self) -> ServerConfig {
+        let icon = Icon::new("https://doglog.studio/logo.svg")
+            .with_mime_type("image/svg+xml")
+            .with_sizes(vec!["any".to_owned()]);
         ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
-            .with_server_info(Implementation::new("doglog", &self.version))
+            .with_server_info(Implementation::new("doglog", &self.version).with_icons(vec![icon]))
             .with_instructions(&API.instructions)
     }
 

@@ -1,7 +1,8 @@
 diff --git a/dist/client/index.d.ts b/dist/client/index.d.ts
+index c5777906561736bdbbf31e43158df7da71aa6da9..c09dc6d166333a74edfe77b81e4f5bc0c6fa5649 100644
 --- a/dist/client/index.d.ts
 +++ b/dist/client/index.d.ts
-@@ -97,8 +97,18 @@
+@@ -97,8 +97,18 @@ export type ToolDefinition<Args extends PropertyValidators = PropertyValidators,
      description: string;
      /** Convex validators for the arguments; exposed as `inputSchema`. */
      args?: Args;
@@ -20,7 +21,15 @@ diff --git a/dist/client/index.d.ts b/dist/client/index.d.ts
      annotations?: ToolAnnotations;
      /**
       * App metadata advertised with this tool in `tools/list`. Opaque to the
-@@ -178,6 +188,11 @@
+@@ -132,6 +142,7 @@ export type McpServerOptions<UserId extends string = string> = {
+     /** Server name reported to clients in `serverInfo`. */
+     name: string;
+     version: string;
++    icons?: { src: string; mimeType?: string; sizes?: string[]; theme?: "light" | "dark" }[];
+     title?: string;
+     /** Guidance for the model on how to use this server's tools. */
+     instructions?: string;
+@@ -178,6 +189,11 @@ export type McpServerOptions<UserId extends string = string> = {
       * works after sign-in.
       */
      describeTools?: boolean;
@@ -32,7 +41,7 @@ diff --git a/dist/client/index.d.ts b/dist/client/index.d.ts
      accessTokenTtlMs?: number;
      refreshTokenTtlMs?: number;
      /**
-@@ -262,6 +277,8 @@
+@@ -262,6 +278,8 @@ export declare class McpServer<UserId extends string = string> {
      private get capabilities();
      /** Tools visible to this connection, in definition order (deterministic). */
      private listTools;
@@ -42,9 +51,10 @@ diff --git a/dist/client/index.d.ts b/dist/client/index.d.ts
      private allowed;
      private insufficientScope;
 diff --git a/dist/client/index.js b/dist/client/index.js
+index 8354afe3327ce9a969e67dacc2de3e4854b981f8..5072c8fea56a2d900d99d3d4d3e4258befde6645 100644
 --- a/dist/client/index.js
 +++ b/dist/client/index.js
-@@ -103,8 +103,12 @@
+@@ -103,8 +103,12 @@ export class McpServer {
                      name,
                      ...(definition.title ? { title: definition.title } : {}),
                      description: definition.description,
@@ -59,7 +69,7 @@ diff --git a/dist/client/index.js b/dist/client/index.js
                      ...(definition.annotations
                          ? { annotations: definition.annotations }
                          : {}),
-@@ -392,13 +396,13 @@
+@@ -392,13 +396,13 @@ export class McpServer {
                  });
              case "tools/list":
                  return result({
@@ -75,7 +85,7 @@ diff --git a/dist/client/index.js b/dist/client/index.js
                  if (!t) {
                      return json(rpcError(id, -32602, `Unknown tool: ${String(params.name)}`), 200);
                  }
-@@ -468,9 +472,9 @@
+@@ -468,9 +472,9 @@ export class McpServer {
              case "ping":
                  return rpcResult(id, {});
              case "tools/list":
@@ -87,7 +97,15 @@ diff --git a/dist/client/index.js b/dist/client/index.js
                  if (!t)
                      return rpcError(id, -32602, `Unknown tool: ${String(p.name)}`);
                  if (!this.allowed(t, user)) {
-@@ -493,10 +497,19 @@
+@@ -486,6 +490,7 @@ export class McpServer {
+         return {
+             name: this.options.name,
+             version: this.options.version,
++            ...(this.options.icons ? { icons: this.options.icons } : {}),
+             ...(this.options.title ? { title: this.options.title } : {}),
+         };
+     }
+@@ -493,11 +498,20 @@ export class McpServer {
          return { tools: { listChanged: false } };
      }
      /** Tools visible to this connection, in definition order (deterministic). */
@@ -98,7 +116,7 @@ diff --git a/dist/client/index.js b/dist/client/index.js
 -            .filter((t) => this.allowed(t, user))
 +            .filter((t) => this.allowed(t, user) && available(t.name))
              .map((t) => t.listing);
-+    }
+     }
 +    /** `options.toolFilter`, which hides tools from a connection for this request */
 +    async toolFilter(ctx, user) {
 +        return this.options.toolFilter ? await this.options.toolFilter(ctx, user) : () => true;
@@ -106,10 +124,11 @@ diff --git a/dist/client/index.js b/dist/client/index.js
 +    async availableTool(ctx, user, name) {
 +        const t = this.toolFor(name);
 +        return t && (await this.toolFilter(ctx, user))(t.name) ? t : undefined;
-     }
++    }
      toolFor(name) {
          return typeof name === "string" ? this.tools.get(name) : undefined;
-@@ -511,7 +524,8 @@
+     }
+@@ -511,7 +525,8 @@ export class McpServer {
      }
      async callTool(ctx, t, rawArgs, user) {
          // Validation failures are tool errors so the model can fix its call.
@@ -119,3 +138,23 @@ diff --git a/dist/client/index.js b/dist/client/index.js
          if (!checked.ok) {
              return errorResult(`Invalid arguments: ${checked.error}`);
          }
+diff --git a/src/client/index.ts b/src/client/index.ts
+index f559b718f8e466f8dba8d6ad2cf5c14950f0b05c..b7aff476db2b41873c96b05006b16f14657d371b 100644
+--- a/src/client/index.ts
++++ b/src/client/index.ts
+@@ -188,6 +188,7 @@ export type McpServerOptions<UserId extends string = string> = {
+   /** Server name reported to clients in `serverInfo`. */
+   name: string;
+   version: string;
++  icons?: { src: string; mimeType?: string; sizes?: string[]; theme?: "light" | "dark" }[];
+   title?: string;
+   /** Guidance for the model on how to use this server's tools. */
+   instructions?: string;
+@@ -766,6 +767,7 @@ export class McpServer<UserId extends string = string> {
+     return {
+       name: this.options.name,
+       version: this.options.version,
++      ...(this.options.icons ? { icons: this.options.icons } : {}),
+       ...(this.options.title ? { title: this.options.title } : {}),
+     };
+   }
