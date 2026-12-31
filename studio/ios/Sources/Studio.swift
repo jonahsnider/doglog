@@ -445,7 +445,7 @@ private struct StudioWindow: View {
             connect(robot.host)
           }
         }
-      } else if renderer.live?.status != "connecting" {
+      } else if renderer.live?.status != "connecting" && !renderer.savingRecording {
         add(.file, "Save compressed WPILOG", "square.and.arrow.down", .init("s"), keywords: ["export"]) {
           saveRecording(compressed: true)
         }

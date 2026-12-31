@@ -8,11 +8,13 @@ struct SourceList<Actions: View>: View {
   let connect: () -> Void
   @ViewBuilder let sourceActions: (_ primary: Bool) -> Actions
   @State private var confirmingClose = false
-  @State private var saving = false
+  @State private var downloading = false
   @State private var saved: URL?
   @State private var offset: SourceOffset?
   @Environment(\.editMode) private var editMode
   @Environment(\.colorScheme) private var colorScheme
+
+  private var saving: Bool { downloading || renderer.savingRecording }
 
   var body: some View {
     let sources = renderer.sources
@@ -207,9 +209,9 @@ struct SourceList<Actions: View>: View {
     if let file = source.file {
       if LogFile.isTemporary(file) {
         Button("Download to Files", systemImage: "arrow.down.circle") {
-          saving = true
+          downloading = true
           Task {
-            defer { saving = false }
+            defer { downloading = false }
             do { saved = try await Task.detached { try LogFile.importCopy(of: file) }.value } catch {
               renderer.error = error.localizedDescription
             }
@@ -238,9 +240,7 @@ struct SourceList<Actions: View>: View {
           Button(
             compressed ? "Save compressed WPILOG" : "Save uncompressed WPILOG", systemImage: "square.and.arrow.down"
           ) {
-            saving = true
             Task {
-              defer { saving = false }
               do { saved = try await renderer.saveRecording(compressed: compressed) } catch {
                 renderer.error = error.localizedDescription
               }

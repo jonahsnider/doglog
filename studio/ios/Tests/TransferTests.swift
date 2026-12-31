@@ -7,6 +7,44 @@ import WebKit
 
 @MainActor
 struct TransferTests {
+  @Test(.timeLimit(.minutes(1))) func recordingExportsCannotInterruptEachOther() async throws {
+    let renderer = Renderer()
+    let view = renderer.view
+    _ = try await view.evaluateJavaScript(
+      """
+      window.reading = Promise.withResolvers();
+      window.resume = Promise.withResolvers();
+      window.ends = 0;
+      window.studio = {
+        exportRecording(compressed) {
+          if (compressed) throw new Error('Export failed');
+          return {name: 'WPILIB_20261231_123456.wpilog', size: 3};
+        },
+        async recordingChunk() {
+          reading.resolve();
+          await resume.promise;
+          return 'AQID';
+        },
+        endExport() { ends++; }
+      };
+      true
+      """)
+    let first = Task { try await renderer.saveRecording(compressed: false) }
+    _ = try await view.callAsyncJavaScript(
+      "await reading.promise", arguments: [:], in: nil, contentWorld: .page)
+    let duplicate = try await renderer.saveRecording(compressed: true)
+    _ = try await view.evaluateJavaScript("resume.resolve()")
+    let saved = try await first.value
+    let url = try #require(saved)
+    defer { try? FileManager.default.removeItem(at: url) }
+    #expect(duplicate == nil)
+    #expect(try Data(contentsOf: url) == Data([1, 2, 3]))
+    let ends = try await view.evaluateJavaScript("ends")
+    #expect(ends as? Int == 1)
+    await #expect(throws: (any Error).self) { try await renderer.saveRecording(compressed: true) }
+    #expect(!renderer.savingRecording)
+  }
+
   @Test(.timeLimit(.minutes(1)), arguments: [0, 512 * 1024 + 1])
   func storageServesBinaryResponsesOnce(size: Int) async throws {
     let parameters = NWParameters.tcp
