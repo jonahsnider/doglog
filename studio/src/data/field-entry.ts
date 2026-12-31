@@ -2,7 +2,7 @@ import type { ProtobufValue } from 'wpilog-parser';
 import type { StructDeclaration, StructPayload } from 'wpilib-struct';
 import type { Entry } from '@/data/data-store';
 import { type EntryKind, getEntryKind, protobufMessageField } from '@doglog/dashboards/data/entry-kind';
-import { createSamples, NumberArraySamples, type Samples, type Value } from '@/data/samples';
+import { createSamples, NumberArraySamples, StructSamples, type Samples, type Value } from '@/data/samples';
 
 /** Index of an array element or name of a struct field */
 export type FieldKey = number | string;
@@ -146,13 +146,22 @@ export class FieldEntry implements Entry {
 			this.read = 0;
 			copy.clear();
 		}
-		// An element of an array of numbers is read without making the array
+		if (this.read === source.length) {
+			return;
+		}
+		// Read a single element without making the whole array.
 		const [key] = this.path;
 		const item = this.path.length === 1 && typeof key === 'number' ? key : undefined;
 		const array = source instanceof NumberArraySamples ? source : undefined;
+		const structs = source instanceof StructSamples && typeof key === 'number' ? source : undefined;
+		const remaining = structs ? this.path.slice(1) : [];
 		for (let index = this.read; index < source.length; index++) {
 			const value =
-				array && item !== undefined ? array.itemAt(index, item) : fieldValue(source.value(index), this.path);
+				structs && index < structs.packed && typeof key === 'number'
+					? fieldValue(structs.itemAt(index, key), remaining)
+					: array && item !== undefined
+						? array.itemAt(index, item)
+						: fieldValue(source.value(index), this.path);
 			if (value !== undefined) {
 				copy.push(source.timestamps[index]!, value);
 			}

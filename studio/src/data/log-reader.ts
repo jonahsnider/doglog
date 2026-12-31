@@ -235,7 +235,9 @@ export class LogReader {
 			if (entry.length !== entry.recordCount) {
 				this.index.complete({ decodeNumbers: true, compact: true });
 			}
-			const packed = packStructs && !repeated && target.kind === 'samples' ? this.packStruct(entry) : undefined;
+			// A graph bound to one element can read it directly from a packed array.
+			const pack = packStructs || (entry.type.startsWith('struct:') && entry.type.endsWith('[]'));
+			const packed = pack && !repeated && target.kind === 'samples' ? this.packStruct(entry) : undefined;
 			const numbers = !packed && target.kind === 'samples' ? this.decoder.decodeNumbers(entry) : undefined;
 			if (target.kind === 'samples' && packed) {
 				target.entry.samples = packed;
@@ -270,7 +272,6 @@ export class LogReader {
 
 	/** Read every entry that wasn't read yet */
 	finish(): ParsedLog {
-		// The entries a dashboard uses were decoded in the worker by `read()`. Everything else can stay packed.
 		this.readWhere(() => true, true);
 		// Entries whose last start wasn't finished
 		const last = new Map<number, IndexedEntry>();

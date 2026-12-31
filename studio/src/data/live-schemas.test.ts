@@ -155,3 +155,67 @@ test('records distinct descriptors on one Systemcore topic separately from robot
 	expect(log.entries.get('/State')?.samples.values()).toEqual([7]);
 	expect(log.entries.get('/Systemcore/Pose')?.samples.value(0)).toMatchObject({ translation: { y: -2 } });
 });
+
+test('live struct arrays retain individual fields across late packets, trims and window transfers', async () => {
+	const data = new DataSet(() => {});
+	const { nt, subscriptions } = fakeNt();
+	const disconnect = connectLive(nt, data, undefined, undefined);
+	await Promise.resolve();
+	const { listener } = subscriptions.get('/')!;
+	const send = (time: number, ...items: number[]) => {
+		const bytes = new Uint8Array(new Float64Array(items).buffer);
+		listener.value?.('/Fuel', 'struct:Point[]', bytes, time);
+	};
+	send(2);
+	const prefix = '/.schema/struct:';
+	const schema = subscriptions.get(prefix)!.listener;
+	schema.value?.(`${prefix}Point`, 'structschema', 'double x; double y', 3);
+	send(4, 1, 2, 3, 4);
+	send(5, 9);
+	send(8, 5, 6);
+	const { samples } = data.entries.get('/Fuel')!;
+	expect(samples.value(2)).toEqual([{ x: 5, y: 6 }]);
+	send(6, 7, 8, 9, 10);
+	expect(samples.value(2)).toEqual([
+		{ x: 7, y: 8 },
+		{ x: 9, y: 10 },
+	]);
+	expect(samples.value(2)).toBe(samples.value(2));
+	data.publish();
+	expect(data.entries.get('/Fuel/1/y')?.samples.values()).toEqual([4, 10]);
+	expect(samples.value(0)).toEqual([]);
+	expect(samples.lengthAt(1)).toBe(2);
+	expect(samples.toTransfer()).toHaveProperty('structs');
+	samples.trimBefore(samples.timestamps[1]!);
+	const moved = new DataSet(() => {});
+	moved.addTransfer(structuredClone(data.toTransfer()));
+	moved.publish();
+	expect(moved.entries.get('/Fuel/0/x')?.samples.values()).toEqual([1, 7, 5]);
+	expect(moved.entries.get('/Fuel/1/y')?.samples.values()).toEqual([4, 10]);
+	schema.value?.(`${prefix}Point`, 'structschema', 'double z', 10);
+	send(11, 11);
+	expect(samples.value(0)).toEqual([
+		{ x: 1, y: 2 },
+		{ x: 3, y: 4 },
+	]);
+	expect(samples.value(3)).toEqual([{ z: 11 }]);
+	disconnect();
+});
+
+test('a struct announced before a window transfer still packs its first live sample', async () => {
+	const original = new DataSet(() => {});
+	original.addEntry('/Fuel', 'struct:Point[]');
+	const moved = new DataSet(() => {});
+	moved.addTransfer(structuredClone(original.toTransfer()));
+	const { nt, subscriptions } = fakeNt();
+	const disconnect = connectLive(nt, moved, undefined, undefined);
+	await Promise.resolve();
+	subscriptions.get('/.schema/struct:')!.listener.value?.('/.schema/struct:Point', 'structschema', 'double x', 2);
+	subscriptions
+		.get('/')!
+		.listener.value?.('/Fuel', 'struct:Point[]', new Uint8Array(new Float64Array([3, 4]).buffer), 3);
+	const { samples } = moved.entries.get('/Fuel')!;
+	expect(samples.toTransfer()).toHaveProperty('structs');
+	expect(samples.value(0)).toEqual([{ x: 3 }, { x: 4 }]);
+	disconnect();
+});

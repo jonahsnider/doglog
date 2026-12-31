@@ -1,5 +1,14 @@
 import { describe, expect, test } from 'vite-plus/test';
-import { createSamples, findEntry, fromTransfer, type Samples, trimOldest } from '@/data/samples';
+import {
+	StructSamples,
+	type StructSchema,
+	transferables,
+	createSamples,
+	findEntry,
+	fromTransfer,
+	type Samples,
+	trimOldest,
+} from '@/data/samples';
 
 function samplesOf(...items: [number, number][]): Samples {
 	const samples = createSamples('number');
@@ -157,3 +166,25 @@ test.each(['/AdvantageKit', '/PyKit'])(
 		expect(findEntry(log, `${table}Other${recorded}`)).toBeUndefined();
 	},
 );
+
+test('packed live history owns its bytes and releases old chunks without changing replay', () => {
+	const samples = new StructSamples();
+	const schema: StructSchema = { name: 'Point', stride: 8, array: true, schemas: [['Point', 'double x']] };
+	const payload = new Float64Array(500);
+	for (let i = 0; i < 100; i++) {
+		payload[42] = i;
+		samples.pushBytes(i, new Uint8Array(payload.buffer), schema);
+	}
+	const replay = samples.copy();
+	expect(samples.trimBefore(85)).toBe(85);
+	expect(samples.itemAt(0, 42)).toEqual({ x: 85 });
+	expect(samples.itemAt(14, 42)).toEqual({ x: 99 });
+	expect(samples.itemAt(0, 500)).toBeUndefined();
+	const transfer = samples.copy().toTransfer();
+	const moved = fromTransfer(structuredClone(transfer, { transfer: transferables(transfer) }));
+	expect(moved.value(0)).toEqual(replay.value(85));
+	expect(moved.value(14)).toEqual(replay.value(99));
+	samples.clear();
+	samples.pushBytes(100, new Uint8Array(payload.buffer), schema);
+	expect(samples.itemAt(0, 42)).toEqual({ x: 99 });
+});

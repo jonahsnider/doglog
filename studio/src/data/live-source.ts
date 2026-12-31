@@ -19,6 +19,7 @@ import {
 	normalizeEntryName,
 	systemcorePrefix,
 	type Value,
+	type StructSchema,
 } from '@/data/samples';
 import type { NtClient, ReadonlyNtClient, NtValue } from '@/nt/client';
 
@@ -73,6 +74,8 @@ export function connectLive(
 		return metadata;
 	}
 	const structs = new StructRegistry();
+	const definitions = new Map<string, string>();
+	const layouts = new Map<string, StructSchema>();
 	const protobufs = new ProtobufRegistry();
 	// Struct and protobuf values that arrived before their schemas
 	let pending: { entry: Entry; timestamp: number; bytes: Uint8Array }[] = [];
@@ -102,24 +105,56 @@ export function connectLive(
 		return timestamp;
 	};
 
-	/** Decode a struct or protobuf value, or get the name of the type whose schema is missing */
-	const decode = (entry: Entry, bytes: Uint8Array): Value | string => {
+	/** Store packed structs directly. Return other decoded values or the name of a missing schema. */
+	const decode = (entry: Entry, bytes: Uint8Array, timestamp: number): Value | string | undefined => {
 		const message = protobufMessage(entry.type);
 		if (message !== undefined) {
 			return protobufs.decode(message, bytes);
 		}
-		const structName = entry.type.slice('struct:'.length);
-		return entry.kind === 'struct[]'
-			? structs.decodeArray(structName.slice(0, -'[]'.length), bytes)
-			: structs.decode(structName, bytes);
+		const array = entry.kind === 'struct[]';
+		const name = entry.type.slice('struct:'.length, array ? -2 : undefined);
+		let layout = layouts.get(entry.type);
+		if (!layout) {
+			const stride = structs.getByteLength(name);
+			if (typeof stride === 'string') {
+				return stride;
+			}
+			if (stride === 0) {
+				return array ? structs.decodeArray(name, bytes) : structs.decode(name, bytes);
+			}
+			// Validate the decoder before accepting samples for this schema.
+			if (bytes.length >= stride) {
+				structs.decode(name, bytes);
+			} else if (array && bytes.length === 0) {
+				structs.decodeArray(name, bytes);
+			} else {
+				return undefined;
+			}
+			const schemas: [string, string][] = [];
+			for (const dependency of structs.getDependencies(name)) {
+				const schema = definitions.get(dependency);
+				if (schema !== undefined) {
+					schemas.push([dependency, schema]);
+				}
+			}
+			layout = { name, array, stride, schemas };
+			layouts.set(entry.type, layout);
+		}
+		if (array ? bytes.length % layout.stride !== 0 : bytes.length < layout.stride) {
+			return undefined;
+		}
+		if (data.addStruct(entry, timestamp, bytes, layout)) {
+			return undefined;
+		}
+		return array ? structs.decodeArray(name, bytes) : structs.decode(name, bytes);
 	};
 
 	/** Add the pending values that can be decoded now that another schema arrived */
 	const decodePending = (): void => {
 		pending = pending.filter(({ entry, timestamp, bytes }) => {
-			let decoded: Value | string;
+			let decoded: Value | string | undefined;
 			try {
-				decoded = decode(entry, bytes);
+				decoded = decode(entry, bytes, timestamp);
 			} catch {
 				// Doesn't match its schema
 				return false;
@@ -127,7 +162,9 @@ export function connectLive(
 			if (typeof decoded === 'string') {
 				return true;
 			}
-			data.addSample(entry, timestamp, decoded);
+			if (decoded !== undefined) {
+				data.addSample(entry, timestamp, decoded);
+			}
 			return false;
 		});
 	};
@@ -144,9 +181,9 @@ export function connectLive(
 				if (!(value instanceof Uint8Array)) {
 					return undefined;
 				}
-				let decoded: Value | string;
+				let decoded: Value | string | undefined;
 				try {
-					decoded = decode(entry, value);
+					decoded = decode(entry, value, timestamp);
 				} catch {
 					// Doesn't match its schema
 					return undefined;
@@ -174,6 +211,8 @@ export function connectLive(
 			// Invalid schema, values using it stay pending
 			return;
 		}
+		definitions.set(structName, schema);
+		layouts.clear();
 		data.addStructSchema(structName, structs.getDefinition(structName));
 		decodePending();
 	};

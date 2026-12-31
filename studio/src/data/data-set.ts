@@ -14,6 +14,8 @@ import {
 	fromTransfer,
 	type Samples,
 	type SamplesTransfer,
+	StructSamples,
+	type StructSchema,
 	trimOldest,
 	type Value,
 } from '@/data/samples';
@@ -87,12 +89,7 @@ export class DataSet {
 	}
 
 	/** Add an entry, or replace it with an empty entry if its type changed. Updates the entry's metadata when `metadata` is given. */
-	addEntry(
-		name: string,
-		loggedType: string,
-		samples = createSamples(getEntryKind(loggedType)),
-		metadata?: Record<string, unknown>,
-	): Entry {
+	addEntry(name: string, loggedType: string, initialSamples?: Samples, metadata?: Record<string, unknown>): Entry {
 		let existing = this.entries.get(name);
 		// A logged entry replaces one the dashboard defines
 		if (existing instanceof ComputedEntry && existing.defined) {
@@ -117,6 +114,7 @@ export class DataSet {
 			this.removeFields(existing);
 		}
 
+		const samples = initialSamples ?? createSamples(getEntryKind(loggedType));
 		// The logged formulas of a computed entry are its own samples
 		const entry: Entry =
 			type === formulaType
@@ -209,8 +207,19 @@ export class DataSet {
 	/** Add a sample to an entry's history, dropping the oldest history once it gets too large */
 	addSample(entry: Entry, timestamp: number, value: Value): void {
 		(entry instanceof ComputedEntry ? entry.formulas : entry.samples).push(timestamp, value);
-		this.extendTimeRange(timestamp, timestamp);
+		this.sampleAdded(timestamp);
+	}
 
+	addStruct(entry: Entry, timestamp: number, bytes: Uint8Array, schema: StructSchema): boolean {
+		if (!(entry.samples instanceof StructSamples) || !entry.samples.pushBytes(timestamp, bytes, schema)) {
+			return false;
+		}
+		this.sampleAdded(timestamp);
+		return true;
+	}
+
+	private sampleAdded(timestamp: number): void {
+		this.extendTimeRange(timestamp, timestamp);
 		this.sampleCount++;
 		if (this.sampleCount > maxLiveSamples) {
 			this.trimHistory();
@@ -354,7 +363,9 @@ export class DataSet {
 			this.structSchemas.set(name, fields);
 		}
 		for (const { name, type, samples, metadata, video, embeddedLog } of transfer.entries) {
-			const entry = this.addEntry(name, type, fromTransfer(samples), { ...metadata });
+			// Before the first packet an announced struct has no schema in its sample transfer.
+			const history = samples.length === 0 && type.startsWith('struct:') ? undefined : fromTransfer(samples);
+			const entry = this.addEntry(name, type, history, { ...metadata });
 			if (video) {
 				entry.video = video;
 			}

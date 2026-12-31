@@ -1,4 +1,5 @@
 // oxlint-disable max-lines, max-classes-per-file -- Each kind of samples is a small class that only makes sense next to the base it extends
+import { chunkAt, copyChunk, insertStruct, type StructChunk } from './struct-chunks';
 import { studioTopicPrefix } from '@/sharing/topics';
 import { StructRegistry } from 'wpilib-struct';
 import type { ProtobufPayload, ProtobufValue, StructPayload } from 'wpilog-parser';
@@ -105,9 +106,9 @@ export function normalizeEntryName(name: string): string {
 	return name.startsWith('/') ? name : `/${name}`;
 }
 
-type PackedStructs = {
-	bytes: Uint8Array<ArrayBuffer>;
-	offsets: Uint32Array<ArrayBuffer>;
+type PackedStructs = Omit<StructChunk, 'start'> & StructSchema & { chunks?: StructChunk[] };
+
+export type StructSchema = {
 	name: string;
 	schemas: [string, string][];
 	stride: number;
@@ -201,23 +202,26 @@ export abstract class Samples {
 
 	/** Add a sample, keeping samples sorted by time */
 	push(timestamp: number, value: Value): void {
+		const index = this.insertTimestamp(timestamp);
+		this.insertValue(index, value);
+		this.length++;
+	}
+
+	protected insertTimestamp(timestamp: number): number {
 		const { length } = this;
 		this.timestamps = grow(this.timestamps, length + 1);
 
 		if (length === 0 || timestamp >= this.timestamps[length - 1]!) {
 			this.timestamps[length] = timestamp;
-			this.insertValue(length, value);
-			this.length++;
-			return;
+			return length;
 		}
 
 		// Rare: a sample arrived out of order, insert it after any samples with the same timestamp
 		const index = this.indexAtOrBefore(timestamp) + 1;
 		this.timestamps.copyWithin(index + 1, index, length);
 		this.timestamps[index] = timestamp;
-		this.insertValue(index, value);
-		this.length++;
 		this.rewrites++;
+		return index;
 	}
 
 	/** Index of the latest sample at or before `time`, or -1 if there is none */
@@ -329,44 +333,77 @@ class ValueSamples extends Samples {
 	}
 }
 
-/** Packed WPILOG structs. Data the user never looks at stays in its original binary form. */
-class StructSamples extends ValueSamples {
-	private structs: PackedStructs | undefined;
+/** Structs stay in wire format until a widget asks for them. */
+export class StructSamples extends ValueSamples {
+	private schema: StructSchema | undefined;
 	private registry: StructRegistry | undefined;
-	/** The last two values decoded, ex. the samples around the cursor while playback interpolates between them */
+	private chunks: StructChunk[] = [];
+	/** The two samples around the cursor during interpolation. */
 	private cached: { index: number; value: StructPayload | StructPayload[] }[] = [];
 
-	constructor(timestamps: Float64Array<ArrayBuffer>, length: number, structs: PackedStructs, appended?: Value[]) {
+	constructor(timestamps = new Float64Array(16), length = 0, structs?: PackedStructs, appended?: Value[]) {
 		super(timestamps, appended);
 		this.length = length;
-		this.structs = structs;
+		if (structs) {
+			const { bytes, offsets, chunks = [], ...schema } = structs;
+			this.schema = schema;
+			this.chunks = [{ start: 0, bytes, offsets }, ...chunks];
+		}
+	}
+
+	get packed(): number {
+		return this.length - this.stored.length;
+	}
+
+	/** A schema change must never reinterpret earlier samples. */
+	pushBytes(timestamp: number, bytes: Uint8Array, schema: StructSchema): boolean {
+		if (
+			this.stored.length > 0 ||
+			(this.schema &&
+				this.schema !== schema &&
+				(this.schema.name !== schema.name ||
+					this.schema.array !== schema.array ||
+					JSON.stringify(this.schema.schemas) !== JSON.stringify(schema.schemas)))
+		) {
+			return false;
+		}
+		this.schema = schema;
+		const index = this.insertTimestamp(timestamp);
+		if (index < this.length) {
+			this.cached = [];
+		}
+		insertStruct(this.chunks, index, this.length, bytes);
+		this.length++;
+		return true;
+	}
+
+	private decoder(): StructRegistry {
+		if (!this.registry) {
+			this.registry = new StructRegistry();
+			for (const [type, schema] of this.schema!.schemas) {
+				this.registry.register(type, schema);
+			}
+		}
+		return this.registry;
 	}
 
 	override value(index: number): Value | undefined {
-		if (!this.structs) {
-			return super.value(index);
-		}
 		if (!this.has(index)) {
 			return undefined;
 		}
-		const packed = this.structs.offsets.length - 1;
-		if (index >= packed) {
-			return this.stored[index - packed];
+		if (index >= this.packed) {
+			return this.stored[index - this.packed];
 		}
 		const cached = this.cached.find((item) => item.index === index);
 		if (cached) {
 			return cached.value;
 		}
-		const { bytes, offsets, name, schemas, array } = this.structs;
-		if (!this.registry) {
-			this.registry = new StructRegistry();
-			for (const [type, schema] of schemas) {
-				this.registry.register(type, schema);
-			}
-		}
+		const { name, array } = this.schema!;
+		const { bytes, offsets, start } = chunkAt(this.chunks, index);
+		const local = index - start;
 		const value = array
-			? this.registry.decodeArray(name, bytes.subarray(offsets[index], offsets[index + 1]))
-			: this.registry.decode(name, bytes, offsets[index]);
+			? this.decoder().decodeArray(name, bytes.subarray(offsets[local], offsets[local + 1]))
+			: this.decoder().decode(name, bytes, offsets[local]);
 		if (typeof value === 'string') {
 			return undefined;
 		}
@@ -374,76 +411,90 @@ class StructSamples extends ValueSamples {
 		return value;
 	}
 
+	/** Graphing one element shouldn't decode every other element at every timestamp. */
+	itemAt(index: number, item: number): Value | undefined {
+		const { bytes, offsets, start } = chunkAt(this.chunks, index);
+		const local = index - start;
+		const { stride, name } = this.schema!;
+		const offset = offsets[local]! + item * stride;
+		if (offset >= offsets[local + 1]!) {
+			return undefined;
+		}
+		const value = this.decoder().decode(name, bytes, offset);
+		return typeof value === 'string' ? undefined : value;
+	}
+
 	override values(): Value[] {
-		return this.structs ? Array.from({ length: this.length }, (_, index) => this.value(index)!) : super.values();
+		return this.schema ? Array.from({ length: this.length }, (_, index) => this.value(index)!) : super.values();
 	}
 
 	override lengthAt(index: number): number {
-		const { structs } = this;
-		if (!structs || index >= structs.offsets.length - 1) {
+		if (index >= this.packed) {
 			return super.lengthAt(index);
 		}
-		return structs.array && this.has(index)
-			? (structs.offsets[index + 1]! - structs.offsets[index]!) / structs.stride
-			: 0;
+		if (this.schema?.array !== true || index < 0) {
+			return 0;
+		}
+		const { offsets, start } = chunkAt(this.chunks, index);
+		return (offsets[index - start + 1]! - offsets[index - start]!) / this.schema.stride;
 	}
 
-	// Keep restored history packed when the live connection starts appending values.
 	protected override insertValue(index: number, value: Value): void {
-		const packed = this.structs ? this.structs.offsets.length - 1 : 0;
-		if (index >= packed) {
-			super.insertValue(index - packed, value);
+		if (index >= this.packed) {
+			super.insertValue(index - this.packed, value);
 			return;
 		}
-		// An out-of-order update inside the packed history needs a writable array.
 		this.stored = this.values();
-		this.structs = undefined;
-		this.registry = undefined;
-		this.cached = [];
+		this.resetPacked();
 		super.insertValue(index, value);
 	}
 
+	private resetPacked(): void {
+		this.chunks = [];
+		this.schema = undefined;
+		this.registry = undefined;
+		this.cached = [];
+	}
+
 	protected override removeValues(count: number): void {
-		const { structs } = this;
-		if (!structs) {
-			super.removeValues(count);
+		if (count >= this.packed) {
+			this.resetPacked();
+			super.removeValues(count - this.packed);
 			return;
 		}
 		this.cached = [];
-		const packed = structs.offsets.length - 1;
-		if (count >= packed) {
-			this.structs = undefined;
-			this.registry = undefined;
-			super.removeValues(count - packed);
-			return;
+		const first = chunkAt(this.chunks, count);
+		this.chunks.splice(0, this.chunks.indexOf(first));
+		first.offsets = first.offsets.subarray(count - first.start);
+		first.start = count;
+		for (const chunk of this.chunks) {
+			chunk.start -= count;
 		}
-		const start = structs.offsets[count]!;
-		structs.bytes = structs.bytes.slice(start);
-		structs.offsets = structs.offsets.slice(count);
-		for (let i = 0; i < structs.offsets.length; i++) {
-			structs.offsets[i] = structs.offsets[i]! - start;
+		// Restored logs can start with a single large buffer. Release it once most of it is unused.
+		if (first.offsets[0]! > first.bytes.length / 2) {
+			this.chunks[0] = copyChunk(first, this.chunks[1]?.start ?? this.packed - count);
 		}
 	}
 
 	override copy(): Samples {
-		const { structs, timestamps, length } = this;
-		return structs
-			? new StructSamples(
-					timestamps.slice(0, length),
-					length,
-					{
-						...structs,
-						bytes: structs.bytes.slice(),
-						offsets: structs.offsets.slice(),
-					},
-					this.stored.slice(),
-				)
-			: super.copy();
+		const copy = new StructSamples(this.timestamps.slice(0, this.length), this.length, undefined, this.stored.slice());
+		copy.schema = this.schema;
+		copy.chunks = this.chunks.map((chunk, i) => copyChunk(chunk, this.chunks[i + 1]?.start ?? this.packed));
+		return copy;
 	}
 
 	override toTransfer(): SamplesTransfer {
-		const { timestamps, length, structs } = this;
-		return structs ? { timestamps, length, structs, appended: this.stored } : super.toTransfer();
+		if (!this.schema) {
+			return super.toTransfer();
+		}
+		const { bytes, offsets } = this.chunks[0]!;
+		const chunks = this.chunks.slice(1);
+		return {
+			timestamps: this.timestamps,
+			length: this.length,
+			structs: { ...this.schema, bytes, offsets, chunks },
+			appended: this.stored,
+		};
 	}
 }
 
@@ -623,6 +674,9 @@ export class NumberArraySamples extends Samples {
 /** Empty samples for an entry of `kind`, see `Samples` */
 export function createSamples(kind: EntryKind): Samples {
 	switch (kind) {
+		case 'struct':
+		case 'struct[]':
+			return new StructSamples();
 		case 'number':
 			return new NumberSamples();
 		case 'number[]':
@@ -666,7 +720,15 @@ export function transferables(transfer: SamplesTransfer): ArrayBuffer[] {
 		return [transfer.timestamps.buffer, transfer.items.buffer, transfer.offsets.buffer];
 	}
 	if ('structs' in transfer) {
-		return [transfer.timestamps.buffer, transfer.structs.bytes.buffer, transfer.structs.offsets.buffer];
+		const { bytes, offsets, chunks = [] } = transfer.structs;
+		return [
+			...new Set([
+				transfer.timestamps.buffer,
+				bytes.buffer,
+				offsets.buffer,
+				...chunks.flatMap((chunk) => [chunk.bytes.buffer, chunk.offsets.buffer]),
+			]),
+		];
 	}
 	return [transfer.timestamps.buffer];
 }

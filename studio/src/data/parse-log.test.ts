@@ -136,19 +136,19 @@ test('nested structs and variable-length arrays keep their fields after worker a
 		record(0, 0n, startPayload(202, '/.schema/struct:Point', 'structschema')),
 		record(202, 0n, new TextEncoder().encode('double x')),
 	];
-	const { entries, structSchemas } = parse(withTail(new Uint8Array(tail.flatMap((bytes) => Array.from(bytes)))));
-	const data = new DataSet(() => {}, structSchemas);
-	const { type, samples } = entries.get('/Poses')!;
+	const reader = new LogReader(withTail(new Uint8Array(tail.flatMap((bytes) => Array.from(bytes)))));
+	reader.read((name) => name === '/Poses');
+	const data = new DataSet(() => {}, new Map(reader.structSchemas));
+	const { type, samples } = reader.entries.get('/Poses')!;
 	const transfer = samples.toTransfer();
+	expect(transfer).toHaveProperty('structs');
 	const received = fromTransfer(structuredClone(transfer, { transfer: transferables(transfer) }));
 	data.addEntry('/Poses', type, received);
-
 	const otherWindow = new DataSet(() => {});
 	otherWindow.addTransfer(structuredClone(data.toTransfer()));
 	otherWindow.publish();
-	const field = otherWindow.entries.get('/Poses/1/translation/x')?.samples;
-	expect(field?.length).toBe(1);
-	expect(field?.valueAt(2_000)).toBe(-3);
+	expect(otherWindow.entries.get('/Poses/1/translation/x')?.samples.values()).toEqual([-3]);
+	expect(otherWindow.entries.get('/Poses/1/translation/x')?.samples.valueAt(2_000)).toBe(-3);
 	expect(otherWindow.entries.get('/Poses')?.samples.valueAt(1_000)).toEqual([]);
 	expect(otherWindow.entries.get('/Poses')?.samples.valueAt(3_000)).toEqual([{ translation: { x: 4 }, angle: -1 }]);
 	expect(received.valueAt(2_000)).toEqual([
