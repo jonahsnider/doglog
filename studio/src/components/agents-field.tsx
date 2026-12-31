@@ -50,11 +50,16 @@ export function AgentsField({ cliInstalled }: { cliInstalled?: boolean }) {
 				<SegmentedControlItem value="local" label="Local MCP" />
 				<SegmentedControlItem value="remote" label="Remote MCP" />
 			</SegmentedControl>
-			{connection === 'cli' && (STUDIO_DESKTOP ? <CommandSetup cliInstalled={cliInstalled} /> : <NeedsDesktop />)}
-			{/* Remounts to read the MCP config again once the `doglog` command is installed */}
-			{connection === 'local' &&
-				(STUDIO_DESKTOP ? <StudioMcpSetup key={String(cliInstalled)} cliInstalled={cliInstalled} /> : <NeedsDesktop />)}
-			{connection === 'remote' && <CloudMcpSetup />}
+			{/* Keep MCP data loaded while another connection is selected. */}
+			{STUDIO_DESKTOP ? (
+				<>
+					{connection === 'cli' && <CommandSetup cliInstalled={cliInstalled} />}
+					<StudioMcpSetup active={connection === 'local'} cliInstalled={cliInstalled} />
+				</>
+			) : (
+				connection !== 'remote' && <NeedsDesktop />
+			)}
+			<CloudMcpSetup active={connection === 'remote'} />
 		</VStack>
 	);
 }
@@ -94,17 +99,20 @@ function CommandSetup({ cliInstalled }: { cliInstalled?: boolean }) {
 }
 
 /** Adds Studio's MCP server to coding agents, which needs the `doglog` command */
-function StudioMcpSetup({ cliInstalled }: { cliInstalled?: boolean }) {
+function StudioMcpSetup({ active, cliInstalled }: { active: boolean; cliInstalled?: boolean }) {
 	const [agents, setAgents] = useState<Agent[]>();
 	// Null when the `doglog` command isn't installed
 	const [config, setConfig] = useState<string | null>();
 
 	useEffect(() => {
+		if (cliInstalled === false) {
+			return;
+		}
 		void invoke<Agent[]>('mcp_agents').then(setAgents);
 		void invoke<string | null>('mcp_config').then(setConfig);
-	}, []);
+	}, [cliInstalled]);
 
-	if (agents === undefined || config === undefined) {
+	if (!active) {
 		return null;
 	}
 
@@ -115,6 +123,10 @@ function StudioMcpSetup({ cliInstalled }: { cliInstalled?: boolean }) {
 				{description} {installFirst}
 			</Text>
 		);
+	}
+
+	if (agents === undefined || config === undefined) {
+		return null;
 	}
 
 	return (

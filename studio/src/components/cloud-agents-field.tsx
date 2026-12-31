@@ -11,9 +11,9 @@ import './agents-field.css';
 const serverName = 'doglog';
 
 /** Adds Cloud's hosted MCP server to agents, see the cloud-mcp spec. Agents ask to sign in when they connect. */
-export function CloudMcpSetup() {
+export function CloudMcpSetup({ active }: { active: boolean }) {
 	const url = useQuery(api.agents.serverUrl);
-	if (url === undefined) {
+	if (!active || url === undefined) {
 		return null;
 	}
 
