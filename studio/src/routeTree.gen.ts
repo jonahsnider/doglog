@@ -14,6 +14,7 @@ import { Route as CloudRouteImport } from './routes/cloud'
 import { Route as ConnectAgentRouteImport } from './routes/connect-agent'
 import { Route as DesktopSignInRouteImport } from './routes/desktop-sign-in'
 import { Route as OpenRouteImport } from './routes/open'
+import { Route as ResourceRouteImport } from './routes/resource'
 import { Route as RobotEditorRouteImport } from './routes/robot-editor'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as DashboardsDashboardIdRouteImport } from './routes/dashboards.$dashboardId'
@@ -23,6 +24,7 @@ import { Route as LogsSplatRouteImport } from './routes/logs.$'
 import { Route as RunsSplatRouteImport } from './routes/runs.$'
 import { Route as SettingsExtensionsRouteImport } from './routes/settings_.extensions'
 import { Route as SharedDashboardIdRouteImport } from './routes/shared.$dashboardId'
+import { Route as ExtensionsExtensionIdPageIdSplatRouteImport } from './routes/extensions.$extensionId.$pageId.$'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -47,6 +49,11 @@ const DesktopSignInRoute = DesktopSignInRouteImport.update({
 const OpenRoute = OpenRouteImport.update({
   id: '/open',
   path: '/open',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ResourceRoute = ResourceRouteImport.update({
+  id: '/resource',
+  path: '/resource',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RobotEditorRoute = RobotEditorRouteImport.update({
@@ -94,6 +101,12 @@ const SharedDashboardIdRoute = SharedDashboardIdRouteImport.update({
   path: '/shared/$dashboardId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ExtensionsExtensionIdPageIdSplatRoute =
+  ExtensionsExtensionIdPageIdSplatRouteImport.update({
+    id: '/extensions/$extensionId/$pageId/$',
+    path: '/extensions/$extensionId/$pageId/$',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -101,6 +114,7 @@ export interface FileRoutesByFullPath {
   '/connect-agent': typeof ConnectAgentRoute
   '/desktop-sign-in': typeof DesktopSignInRoute
   '/open': typeof OpenRoute
+  '/resource': typeof ResourceRoute
   '/robot-editor': typeof RobotEditorRoute
   '/settings': typeof SettingsRoute
   '/dashboards/$dashboardId': typeof DashboardsDashboardIdRoute
@@ -110,6 +124,7 @@ export interface FileRoutesByFullPath {
   '/settings/extensions': typeof SettingsExtensionsRoute
   '/shared/$dashboardId': typeof SharedDashboardIdRoute
   '/logs/': typeof LogsIndexRoute
+  '/extensions/$extensionId/$pageId/$': typeof ExtensionsExtensionIdPageIdSplatRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -117,6 +132,7 @@ export interface FileRoutesByTo {
   '/connect-agent': typeof ConnectAgentRoute
   '/desktop-sign-in': typeof DesktopSignInRoute
   '/open': typeof OpenRoute
+  '/resource': typeof ResourceRoute
   '/robot-editor': typeof RobotEditorRoute
   '/settings': typeof SettingsRoute
   '/dashboards/$dashboardId': typeof DashboardsDashboardIdRoute
@@ -126,6 +142,7 @@ export interface FileRoutesByTo {
   '/settings/extensions': typeof SettingsExtensionsRoute
   '/shared/$dashboardId': typeof SharedDashboardIdRoute
   '/logs': typeof LogsIndexRoute
+  '/extensions/$extensionId/$pageId/$': typeof ExtensionsExtensionIdPageIdSplatRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -134,6 +151,7 @@ export interface FileRoutesById {
   '/connect-agent': typeof ConnectAgentRoute
   '/desktop-sign-in': typeof DesktopSignInRoute
   '/open': typeof OpenRoute
+  '/resource': typeof ResourceRoute
   '/robot-editor': typeof RobotEditorRoute
   '/settings': typeof SettingsRoute
   '/dashboards/$dashboardId': typeof DashboardsDashboardIdRoute
@@ -143,6 +161,7 @@ export interface FileRoutesById {
   '/settings_/extensions': typeof SettingsExtensionsRoute
   '/shared/$dashboardId': typeof SharedDashboardIdRoute
   '/logs/': typeof LogsIndexRoute
+  '/extensions/$extensionId/$pageId/$': typeof ExtensionsExtensionIdPageIdSplatRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -152,6 +171,7 @@ export interface FileRouteTypes {
     | '/connect-agent'
     | '/desktop-sign-in'
     | '/open'
+    | '/resource'
     | '/robot-editor'
     | '/settings'
     | '/dashboards/$dashboardId'
@@ -161,6 +181,7 @@ export interface FileRouteTypes {
     | '/settings/extensions'
     | '/shared/$dashboardId'
     | '/logs/'
+    | '/extensions/$extensionId/$pageId/$'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -168,6 +189,7 @@ export interface FileRouteTypes {
     | '/connect-agent'
     | '/desktop-sign-in'
     | '/open'
+    | '/resource'
     | '/robot-editor'
     | '/settings'
     | '/dashboards/$dashboardId'
@@ -177,6 +199,7 @@ export interface FileRouteTypes {
     | '/settings/extensions'
     | '/shared/$dashboardId'
     | '/logs'
+    | '/extensions/$extensionId/$pageId/$'
   id:
     | '__root__'
     | '/'
@@ -184,6 +207,7 @@ export interface FileRouteTypes {
     | '/connect-agent'
     | '/desktop-sign-in'
     | '/open'
+    | '/resource'
     | '/robot-editor'
     | '/settings'
     | '/dashboards/$dashboardId'
@@ -193,6 +217,7 @@ export interface FileRouteTypes {
     | '/settings_/extensions'
     | '/shared/$dashboardId'
     | '/logs/'
+    | '/extensions/$extensionId/$pageId/$'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -201,6 +226,7 @@ export interface RootRouteChildren {
   ConnectAgentRoute: typeof ConnectAgentRoute
   DesktopSignInRoute: typeof DesktopSignInRoute
   OpenRoute: typeof OpenRoute
+  ResourceRoute: typeof ResourceRoute
   RobotEditorRoute: typeof RobotEditorRoute
   SettingsRoute: typeof SettingsRoute
   DashboardsDashboardIdRoute: typeof DashboardsDashboardIdRoute
@@ -210,6 +236,7 @@ export interface RootRouteChildren {
   SettingsExtensionsRoute: typeof SettingsExtensionsRoute
   SharedDashboardIdRoute: typeof SharedDashboardIdRoute
   LogsIndexRoute: typeof LogsIndexRoute
+  ExtensionsExtensionIdPageIdSplatRoute: typeof ExtensionsExtensionIdPageIdSplatRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -247,6 +274,13 @@ declare module '@tanstack/react-router' {
       path: '/open'
       fullPath: '/open'
       preLoaderRoute: typeof OpenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/resource': {
+      id: '/resource'
+      path: '/resource'
+      fullPath: '/resource'
+      preLoaderRoute: typeof ResourceRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/robot-editor': {
@@ -312,6 +346,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SharedDashboardIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/extensions/$extensionId/$pageId/$': {
+      id: '/extensions/$extensionId/$pageId/$'
+      path: '/extensions/$extensionId/$pageId/$'
+      fullPath: '/extensions/$extensionId/$pageId/$'
+      preLoaderRoute: typeof ExtensionsExtensionIdPageIdSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -321,6 +362,7 @@ const rootRouteChildren: RootRouteChildren = {
   ConnectAgentRoute: ConnectAgentRoute,
   DesktopSignInRoute: DesktopSignInRoute,
   OpenRoute: OpenRoute,
+  ResourceRoute: ResourceRoute,
   RobotEditorRoute: RobotEditorRoute,
   SettingsRoute: SettingsRoute,
   DashboardsDashboardIdRoute: DashboardsDashboardIdRoute,
@@ -330,6 +372,7 @@ const rootRouteChildren: RootRouteChildren = {
   SettingsExtensionsRoute: SettingsExtensionsRoute,
   SharedDashboardIdRoute: SharedDashboardIdRoute,
   LogsIndexRoute: LogsIndexRoute,
+  ExtensionsExtensionIdPageIdSplatRoute: ExtensionsExtensionIdPageIdSplatRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

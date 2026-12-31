@@ -123,23 +123,31 @@ function registerWidget(extension: Extension, widget: ExtensionWidget): WidgetTy
 }
 
 // Keep component identities stable across dashboard edits so a state change doesn't reload the iframe.
-const registrations = new WeakMap<Extension, readonly WidgetType[]>();
+const registrations = new WeakMap<Extension, ReadonlyMap<ExtensionWidget, WidgetType>>();
+
+function registeredWidgets(extension: Extension) {
+	let types = registrations.get(extension);
+	if (!types) {
+		types = new Map(extension.manifest.widgets.map((widget) => [widget, registerWidget(extension, widget)]));
+		registrations.set(extension, types);
+	}
+	return types;
+}
+
+/** The type behind a page, including page-only widgets that dashboards can't use */
+export function pageWidgetType(extension: Extension, widget: ExtensionWidget): WidgetType {
+	return registeredWidgets(extension).get(widget)!;
+}
 
 export function extensionWidgets(extensions: readonly Extension[]): readonly WidgetType[] {
 	if (!supportsExtensions) {
 		return [];
 	}
-	return extensions.flatMap((extension) => {
-		if (!extension.active) {
-			return [];
-		}
-		let types = registrations.get(extension);
-		if (!types) {
-			types = extension.manifest.widgets.map((widget) => registerWidget(extension, widget));
-			registrations.set(extension, types);
-		}
-		return types;
-	});
+	return extensions.flatMap((extension) =>
+		extension.active
+			? [...registeredWidgets(extension)].flatMap(([widget, type]) => (widget.pageOnly === true ? [] : [type]))
+			: [],
+	);
 }
 
 export function getExtensionWidgets(): readonly WidgetType[] {

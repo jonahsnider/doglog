@@ -10,6 +10,7 @@ const reopenedRoutes = new Set([
 	'/settings',
 	'/settings/extensions',
 	'/cloud',
+	'/extensions/$extensionId/$pageId/$',
 ]);
 
 const lastPageStore = createPersistedAtom('last-page', z.string().startsWith('/'), '/', { perWindow: true });
@@ -42,6 +43,8 @@ export function trackLastPage(router: RegisteredRouter): void {
 			return;
 		}
 		// Cloud's search and hash are for an invite link, which shouldn't be followed again
-		lastPageStore.set(routeId === '/cloud' ? toLocation.pathname : toLocation.pathname + toLocation.searchStr);
+		// The path stays encoded, extensions can put anything in theirs, ex. `/files/a%2Fb`
+		const { pathname, search } = new URL(toLocation.publicHref, location.origin);
+		lastPageStore.set(routeId === '/cloud' ? pathname : router.history.createHref(pathname + search));
 	});
 }

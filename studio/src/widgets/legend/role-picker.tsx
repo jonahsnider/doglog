@@ -45,7 +45,8 @@ export function RolePicker({ binding, robot }: { binding: WidgetBinding; robot: 
 	const label = showsRobot
 		? `${robotLabel(robot)}${ghost === true ? ' (ghost)' : ''}`
 		: (binding.roleLabel ?? role?.label);
-	const canPick = roles.length > 1 || ghost !== undefined;
+	// Just a label where bindings can't change, ex. on a locked dashboard
+	const canPick = widget?.locked !== true && (roles.length > 1 || ghost !== undefined);
 	return (
 		<span {...stylex.props(styles.label, showsRobot && styles.robot)}>
 			{/* Reserve the widest role's width so changing roles doesn't move the field */}

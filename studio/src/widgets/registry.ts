@@ -3,7 +3,7 @@ import { remoteId } from '@/relay/state';
 import { graphRoles } from '@doglog/dashboards/widgets/graph/roles';
 import { getExtensionWidgets, useExtensionWidgets } from '@/extensions/registration';
 import { embedded } from '@/embed/mode';
-import { FieldEntry } from '@/data/field-entry';
+import { isTopic } from '@/tuning/is-topic';
 import { lazy } from 'react';
 import { createWidget } from '@doglog/dashboards/widgets/bindings';
 import type { Entry } from '@/data/data-store';
@@ -89,7 +89,7 @@ export const allWidgetTypes: readonly WidgetType[] = [
 	},
 	{
 		...definition('tuning'),
-		roles: (entry) => (entry instanceof FieldEntry ? [] : tuningRoles(entry)),
+		roles: (entry) => (isTopic(entry) ? tuningRoles(entry) : []),
 		rendersEmpty: true,
 		preload: loadTuning,
 		component: lazy(loadTuning),
@@ -129,6 +129,7 @@ export function liveTunable(entry: Entry): boolean {
 		source?.type === 'live' &&
 		remoteId(source.host) === undefined &&
 		sourceState.liveData?.entries.get(entry.name) === entry &&
+		isTopic(entry) &&
 		tuningRoles(entry).length > 0
 	);
 }

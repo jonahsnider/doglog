@@ -219,4 +219,8 @@ export function copyNotesAndComputed(from: LoroDoc, to: LoroDoc): void {
 		setDashboardNotes(to, notes);
 	}
 	copyComputed(from, to);
+	for (const [name, json] of from.getMap('variables').entries()) {
+		if (typeof json === 'string') to.getMap('variables').set(name, json);
+	}
+	to.commit();
 }

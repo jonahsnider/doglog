@@ -1,8 +1,8 @@
 import { expect, test } from 'vite-plus/test';
 import { append, inRange } from './history.ts';
-import { receive, snapshot } from './client.ts';
+import { receive, snapshot, watch } from './client.ts';
 import { studio, createAtom } from './widget.ts';
-import type { Entry, Frame } from './protocol.ts';
+import type { Entry, Frame, Source } from './protocol.ts';
 
 test('live columns preserve older snapshots and pick the last duplicate at or before a time', () => {
 	const first = append(undefined, { timestamps: [1, 2], values: ['a', 'b'] });
@@ -77,4 +77,29 @@ test('derived atoms see a coherent cursor and values across sources and binding 
 	primary.dispose();
 	bound.dispose();
 	samples.dispose();
+});
+
+test('timeline updates retain watched data and discard late samples after the last reader leaves', () => {
+	const source: Source = { id: 'match', type: 'log', name: 'Q1' };
+	const entry = { id: 'a', name: '/A', source, type: 'double', kind: 'number', metadata: {} };
+	const frame: Frame = { type: 'frame', timeline: snapshot.get().timeline, values: new Map(), histories: new Map() };
+	const stop = watch('samples', entry.id);
+	const stopValue = watch('value', entry.id);
+	const second = watch('value', entry.id);
+	const delta = { reset: true, timestamps: [1], values: [2] };
+	receive({
+		...frame,
+		catalog: { sources: [source], entries: [entry] },
+		values: new Map([[entry.id, 2]]),
+		histories: new Map([[entry.id, delta]]),
+	});
+	stopValue?.();
+	receive({ ...frame, timeline: { ...frame.timeline, time: 1 } });
+	expect(snapshot.get().values.get(entry.id)).toBe(2);
+	expect(snapshot.get().histories.get(entry.id)?.valueAt(1)).toBe(2);
+	stop?.();
+	second?.();
+	receive({ ...frame, histories: new Map([[entry.id, delta]]) });
+	expect(snapshot.get().histories.size).toBe(0);
+	expect(snapshot.get().values.size).toBe(0);
 });

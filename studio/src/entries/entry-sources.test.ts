@@ -2,7 +2,7 @@ import { expect, test } from 'vite-plus/test';
 import { DataSet } from '@/data/data-set';
 import { getVisibleEntries, setVisibleData } from '@/data/data-store';
 import { type LogSource, sourceState } from '@/data/source-store';
-import { partialSources } from './entry-sources';
+import { entrySource, partialSources } from './entry-sources';
 
 test('entries are marked with the sources that have them only when another visible source lacks them', ({
 	onTestFinished,
@@ -25,6 +25,8 @@ test('entries are marked with the sources that have them only when another visib
 		sourceState.logData.clear();
 	});
 	setVisibleData(data);
+	expect(entrySource(data[1]!.entries.get('/Vision')!, { logs })).toBe(logs[1]);
+	expect(entrySource(data[2]!.entries.get('/Extra')!, { logs })).toBe(logs[2]);
 	expect(Object.fromEntries(partialSources(getVisibleEntries(), { logs }))).toEqual({
 		'/Vision': ['b', 'c'],
 		'/Extra': ['c'],

@@ -1,3 +1,5 @@
+import { usePaletteCommands } from '@/extensions/use-palette-commands';
+import { useExtensionPages } from '@/extensions/pages';
 import { Tooltip } from '@astryxdesign/core/Tooltip';
 import { Icon } from '@astryxdesign/core/Icon';
 import { CommandPalette, CommandPaletteInput, useCommandPaletteContext } from '@astryxdesign/core/CommandPalette';
@@ -15,7 +17,14 @@ import { useEffect, useRef, useState } from 'react';
 import { commandPaletteOpen, commandPaletteStartPage } from '@/commands/command-palette-handle';
 import { HighlightedText } from '@/components/highlighted-text';
 import { Shortcut } from '@/components/shortcut';
-import { commandItems, dashboardItems, type PaletteItem, recentLogItems, themeItems } from '@/commands/palette-items';
+import {
+	commandItems,
+	dashboardItems,
+	extensionPageItems,
+	type PaletteItem,
+	recentLogItems,
+	themeItems,
+} from '@/commands/palette-items';
 import { searchItems, withNested } from '@/commands/palette-search';
 import { simulatorItems } from '@/simulator/palette-items';
 import { widgetItems } from '@/commands/widget-palette-items';
@@ -165,6 +174,8 @@ function Palette({ startPage }: { startPage: Omit<Page, 'target'> | undefined })
 	const ref = useDialogExit();
 	const router = useRouter();
 	const dashboards = useDashboards();
+	const { items: extensionItems } = usePaletteCommands();
+	const extensionPages = useExtensionPages();
 	const savedPaths = useRecentLogs();
 	const handles = useRecentLogHandles();
 	const sources = useBindingSources();
@@ -181,7 +192,7 @@ function Palette({ startPage }: { startPage: Omit<Page, 'target'> | undefined })
 		if (page) {
 			return page.items();
 		}
-		const commandList = commandItems(router);
+		const commandList = commandItems(router, extensionItems);
 		const recent = recentLogItems(savedPaths, handles);
 		if (recent.length > 0) {
 			commandList.push({
@@ -195,6 +206,7 @@ function Palette({ startPage }: { startPage: Omit<Page, 'target'> | undefined })
 		return [
 			...dashboardItems(router, dashboards),
 			...commandList.filter((item) => item.kind === 'Page'),
+			...extensionPageItems(router, extensionPages),
 			...widgetItems(router, sources, mobile),
 			...commandList.filter((item) => item.kind !== 'Page'),
 			...(STUDIO_SYSTEMCORE ? [] : simulatorItems(router)),

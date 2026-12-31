@@ -1,4 +1,4 @@
-import { getRouter } from '@/agent/dashboard-handlers';
+import { getRouter } from '@/lib/app-router';
 import { currentDashboard } from '@/commands/dashboard-commands';
 import { simulatorHost } from '@/robot-target';
 import { createAtom } from '@tanstack/store';

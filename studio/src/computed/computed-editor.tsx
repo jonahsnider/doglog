@@ -12,6 +12,7 @@ import { type HintSources, useFormulaHints } from '@/computed/hints';
 import { draftEntry } from '@/computed/preview';
 import { checkTarget, formulaPath, joinTarget } from '@/computed/target';
 import { setComputedEntry } from '@/dashboards/computed';
+import { formulaEntries } from '@/data/formula-variables';
 import { type Entry, useDataSnapshot, useVisibleEntries } from '@/data/data-store';
 import { FormulaEntries } from '@/computed/formula-entries';
 import { useMobileLayout } from '@/lib/mobile-layout';
@@ -84,7 +85,7 @@ function useDraft(edit: ComputedEdit) {
 	// react-doctor-disable-next-line react-doctor/no-derived-useState
 	const [text, setText] = useState(initial);
 	const [first] = useVisibleEntries();
-	const entries: ReadonlyMap<string, Entry> = first?.map ?? new Map();
+	const entries: ReadonlyMap<string, Entry> = first ? formulaEntries(first.data, first.map) : new Map();
 	const { target, result } = useDataSnapshot(() => checkTarget(entries, text));
 	return {
 		text,

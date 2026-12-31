@@ -3,8 +3,8 @@ import { Box3, FrontSide, type Material, Mesh, MeshStandardMaterial, type Object
 import { gltfLoader } from '@/three/gltf-loader';
 import { mergeModel } from '@/three/merge-model';
 import { keepNodeNames, splitParts } from '@/three/model-nodes';
-import { RobotConfigError, type RobotConfig, readRobotConfigs } from '@/three/robot-config';
-import { ProjectAccessError, projectFileReader, type RobotProject } from '@/three/robot-projects';
+import { RobotConfigError, type RobotConfig } from '@/three/robot-config';
+import { ProjectAccessError, projectFileReader, readRobotConfig, type RobotProject } from '@/three/robot-projects';
 
 export type LoadedRobot = {
 	readonly config: RobotConfig & { readonly body: NonNullable<RobotConfig['body']> };
@@ -98,7 +98,7 @@ export async function loadModelFile(project: RobotProject, file: string): Promis
 }
 
 async function loadRobot(project: RobotProject): Promise<LoadedRobot | undefined> {
-	const config = (await readRobotConfigs(projectFileReader(project))).find(({ name }) => name === project.name);
+	const config = await readRobotConfig(project);
 	if (config === undefined) {
 		throw new RobotConfigError(`${project.name} isn't in its project's config anymore`);
 	}

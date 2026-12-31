@@ -10,12 +10,12 @@ import {
 	LatheGeometry,
 	Matrix4,
 	Quaternion,
-	SphereGeometry,
 	Vector2,
 	Vector3,
 } from 'three';
 import type { Value } from '@/data/samples';
 import { fieldPoseMatrix, floorOffset, isPose, items } from '@/three/field-poses';
+import { unitDot } from '@/three/field-shapes';
 import { seeThrough } from '@/three/see-through';
 import { useThemeColor } from '@/three/theme';
 import { pointMarker } from '@/widgets/field/geometry';
@@ -23,9 +23,7 @@ import { pointMarker } from '@/widgets/field/geometry';
 const { diameter: pointDiameter, outlineWidth, shaftRadius, shaftLength, arrowheadRadius, arrowLength } = pointMarker;
 /** Don't draw a line to the floor for points less than this many meters above it */
 const minTetherHeight = 0.05;
-// The dots are small and unlit. Use fewer triangles to draw their silhouettes, even with every point visible.
-const pointOutline = new SphereGeometry(0.5, 16, 12);
-const pointFill = pointOutline.clone().scale(1 - 2 * outlineWidth, 1 - 2 * outlineWidth, 1 - 2 * outlineWidth);
+const pointFill = unitDot.clone().scale(1 - 2 * outlineWidth, 1 - 2 * outlineWidth, 1 - 2 * outlineWidth);
 const markerScale = new Vector3().setScalar(pointDiameter);
 const noRotation = new Quaternion();
 const arrowAxis = new Vector3(0, 1, 0);
@@ -109,7 +107,7 @@ function MarkerMeshes({
 			</instancedMesh>
 			<instancedMesh
 				ref={rim}
-				args={[arrows ? headingOutline : pointOutline, undefined, capacity]}
+				args={[arrows ? headingOutline : unitDot, undefined, capacity]}
 				instanceMatrix-usage={DynamicDrawUsage}
 			>
 				<meshBasicMaterial

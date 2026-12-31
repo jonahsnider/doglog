@@ -21,6 +21,8 @@ export type LogSource = {
 	/** Tells apart logs in the window */
 	id: string;
 	fileName: string;
+	/** Identifies its contents. Unset until it's known, just after loading, and `null` if it can't be identified. */
+	recordingId?: string | null;
 	/** Set when opened from a run, including local copies in the sync folder. */
 	run?: Run;
 	status: 'loading' | 'loaded';

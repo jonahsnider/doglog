@@ -766,6 +766,30 @@ The row's menu SHALL show `P` beside Pin or Unpin and `H` beside Hide or Unhide,
 - **WHEN** the user right-clicks a bindable entry and chooses Add to dashboard
 - **THEN** it is added the same way as double-clicking it
 
+### Requirement: Extension commands in the entry menu
+
+On web and desktop, an entry's menu SHALL offer the extension commands that handle an intent for it, see the extensions spec. **Visualize** SHALL replace **Add to dashboard**, and run on a double-click, when only an extension command can show the entry. **Export** SHALL appear when only an extension command can export it. **Open with…** SHALL list the remaining commands with their extension's name.
+
+#### Scenario: Visualize an unsupported entry
+
+- **GIVEN** Studio has no widget for `/Vision/Raw`, and commands from two extensions can visualize it
+- **WHEN** the user right-clicks it and chooses Visualize
+- **THEN** the command palette asks which command to use and shows each one's extension
+- **WHEN** the user chooses one
+- **THEN** the palette closes and that command runs for `/Vision/Raw`
+
+#### Scenario: Open a supported entry with an extension
+
+- **GIVEN** an extension command can visualize number entries
+- **WHEN** the user right-clicks `/Arm/Angle`
+- **THEN** Add to dashboard still adds it to Studio's own widget
+- **AND** Open with… lists the extension's command, unless the menu already lists it for its `entry` context
+
+#### Scenario: A command fails
+
+- **WHEN** a command chosen from the menu fails
+- **THEN** a toast shows why
+
 ### Requirement: Add an entry to a specific widget
 
 The entry row's menu SHALL offer **Add to widget…** alongside **Add to dashboard**. The submenu SHALL list existing widgets on the current dashboard that can bind the entry, distinguishing widgets with the same title, and MUST be omitted when none qualify. Selecting a widget MUST bind the entry there as if dropped on the widget, without creating a pane or changing other widgets.

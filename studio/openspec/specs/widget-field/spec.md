@@ -1236,3 +1236,34 @@ A field widget matched from a video frame SHALL switch to 3D and show the estima
 - **GIVEN** a field widget matched to a video frame
 - **WHEN** the user scrubs the log
 - **THEN** the drawings update without moving the matched camera
+
+### Requirement: Extension field overlays
+
+On web and desktop, each field widget SHALL let users select named overlays in Widget options. Overlays start hidden. Studio MUST save the selected extension IDs and overlay names with that widget, preserve selections when an extension is missing and respect dashboard locks. Native mobile and public embeds MUST preserve selections without running extension code.
+
+#### Scenario: Choose overlays for one view
+
+- **GIVEN** two fields and an extension with separate trajectory and scoring zone overlays
+- **WHEN** the user enables the trajectory on one field
+- **THEN** only that field shows the trajectory, in both 2D and 3D, and neither field shows the scoring zone
+- **AND** reopening the dashboard restores that choice
+
+#### Scenario: Seek through processor geometry
+
+- **GIVEN** an enabled overlay declared by a processor
+- **WHEN** the user seeks or a live sample arrives
+- **THEN** the field shows the latest frame at or before the cursor for each visible matching source, including an empty frame that clears the drawing
+- **AND** the overlay follows changes in source alignment
+
+#### Scenario: Publish geometry from a widget
+
+- **WHEN** a widget publishes a named overlay
+- **THEN** it replaces only that instance's previous shapes for the name
+- **AND** unloading the instance removes its drawings
+
+#### Scenario: Draw and inspect shapes
+
+- **WHEN** an extension supplies points, circles, lines, arrows, paths, polygons, text or bundled GLB model instances
+- **THEN** the field uses its coordinate convention, orientation and view to display them in meters, with elevation in 3D
+- **AND** each model instance has its own pose, scale and opacity, with a position and heading marker in 2D
+- **AND** hovering shows the optional description and clicking seeks to the optional target and reports a widget shape's ID to its publisher

@@ -1,8 +1,12 @@
+import { type Entry, subscribeVisibleEntries } from './data-store';
+import { AliasEntry } from './alias-entry';
+import { ProcessorEntry } from './processor-entry';
+import { FieldEntry } from './field-entry';
 import { schedulerType } from '@doglog/dashboards/widgets/graph/roles';
 import { getEntryKind } from '@doglog/dashboards/data/entry-kind';
 import { type Dashboard, getDashboards, subscribeDashboards } from '@/dashboards/dashboards';
 import { driverStationPrefixes, withoutNtPrefix } from '@doglog/dashboards/data/entry-names';
-import { alternateEntryNames, isStudioEntry, systemcorePrefix } from '@/data/samples';
+import { alternateEntryNames, findEntry, isStudioEntry, systemcorePrefix } from '@/data/samples';
 import type { ReadonlyNtClient } from '@/nt/client';
 import { panes } from '@doglog/dashboards/panes/layout';
 import { settingsStore } from '@/settings';
@@ -19,8 +23,30 @@ export const builtInPrefixes = [
 ];
 
 /** Names of the entries dashboards bind, as live sessions name them, see `findEntry()` */
-function boundEntryNames(): string[] {
-	return dashboardEntryNames(getDashboards());
+function boundEntryNames(entries: ReadonlyMap<string, Entry>): Set<string> {
+	const names = new Set<string>();
+	const dependencies = new Set<Entry>();
+	for (const name of dashboardEntryNames(getDashboards())) {
+		const entry = findEntry(entries, name);
+		if (entry instanceof AliasEntry || entry instanceof ProcessorEntry) {
+			dependencies.add(entry);
+		} else {
+			names.add(name);
+		}
+	}
+	// Visit shared inputs once, without reading samples or starting processors.
+	for (const entry of dependencies) {
+		if (entry instanceof AliasEntry) {
+			dependencies.add(entry.original);
+		} else if (entry instanceof ProcessorEntry) {
+			for (const input of entry.inputs) {
+				dependencies.add(input);
+			}
+		} else {
+			names.add(withoutNtPrefix(entry instanceof FieldEntry ? entry.root.name : entry.name));
+		}
+	}
+	return names;
 }
 
 export function dashboardEntryNames(dashboards: Dashboard[]): string[] {
@@ -35,7 +61,12 @@ export function dashboardEntryNames(dashboards: Dashboard[]): string[] {
  * Keep the faster NT4 subscriptions in sync with dashboard bindings and topics discovered on this connection. Topics are
  * named as the live session names them, with `prefix` before the server's names, ex. `/Systemcore` for Systemcore's.
  */
-export function prioritizeLiveTopics(nt: ReadonlyNtClient, prefix = '', remote = false) {
+export function prioritizeLiveTopics(
+	nt: ReadonlyNtClient,
+	entries: ReadonlyMap<string, Entry>,
+	prefix = '',
+	remote = false,
+) {
 	/** Only this server's names, as it names them */
 	const toServer = (names: Iterable<string>) =>
 		[...names].filter((name) => name.startsWith(`${prefix}/`)).map((name) => name.slice(prefix.length));
@@ -94,7 +125,7 @@ export function prioritizeLiveTopics(nt: ReadonlyNtClient, prefix = '', remote =
 				}
 				return true;
 			}
-			for (const name of boundEntryNames()) {
+			for (const name of boundEntryNames(entries)) {
 				if (!addTopic(name) && !alternateEntryNames(name).some((alternate) => addTopic(alternate))) {
 					topics.add(name);
 				}
@@ -103,6 +134,7 @@ export function prioritizeLiveTopics(nt: ReadonlyNtClient, prefix = '', remote =
 		});
 	};
 	const unsubscribe = subscribeDashboards(refresh);
+	const unsubscribeEntries = subscribeVisibleEntries(refresh);
 	refresh();
 
 	return {
@@ -137,6 +169,7 @@ export function prioritizeLiveTopics(nt: ReadonlyNtClient, prefix = '', remote =
 		close() {
 			closed = true;
 			unsubscribe();
+			unsubscribeEntries();
 		},
 	};
 }

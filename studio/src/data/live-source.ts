@@ -59,7 +59,7 @@ export function connectLive(
 	}
 
 	const prefix = server === 'ds' ? '/DS:' : server === 'systemcore' ? systemcorePrefix : '';
-	const priority = server === 'ds' ? undefined : prioritizeLiveTopics(nt, prefix, remote);
+	const priority = server === 'ds' ? undefined : prioritizeLiveTopics(nt, data.entries, prefix, remote);
 	/** The session's name for a topic. Root schema paths aren't moved, since they're named by the type they describe. */
 	const localName = (topicName: string): string => {
 		const name = normalizeEntryName(topicName);

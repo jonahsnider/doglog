@@ -65,7 +65,7 @@ export async function watchManagedExtensions(callback: (all: ExtensionArtifact[]
 async function verify({ release, bytes }: Cached): Promise<Installed> {
 	const hash = uint8ArrayToBase64(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)));
 	if (hash !== release.hash) {
-		throw new Error('The downloaded extension failed its integrity check.');
+		throw new Error('The downloaded file is incomplete or damaged.');
 	}
 	const unpacked = unpackExtension(bytes);
 	const { manifest } = unpacked;

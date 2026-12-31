@@ -101,29 +101,34 @@ async function saveToPath(file: Blob, path: string, savedTitle: string) {
 	});
 }
 
+/** Let the user save the live session's recording, throwing an error if it can't be read or saved */
+export async function saveLiveData(compressed = false): Promise<void> {
+	// Snapshot before opening the dialog so incoming samples don't change the export.
+	const { file, name } = await readLiveRecording(!STUDIO_DESKTOP && compressed);
+	if (!STUDIO_DESKTOP) {
+		downloadFile(file, name);
+		return;
+	}
+	const extension = compressed ? 'wpilog.zst' : 'wpilog';
+	const filters = [{ name: compressed ? 'Compressed WPILOG' : 'WPILOG', extensions: [extension] }];
+	let path = await save({ defaultPath: compressed ? `${name}.zst` : name, filters });
+	// Some native dialogs drop the compound extension when the user renames the file.
+	// Confirm the corrected path so the system checks it for overwrites.
+	while (path !== null && !path.toLowerCase().endsWith(`.${extension}`)) {
+		const stem = path.replace(/\.(?:wpilog(?:\.zst)?|zst)$/iu, '');
+		path = await save({ defaultPath: `${stem}.${extension}`, filters }); // oxlint-disable-line no-await-in-loop -- Each dialog needs the previous selection.
+	}
+	if (path !== null) {
+		await saveToPath(compressed ? await compress(file) : file, path, 'Saved live data');
+	}
+}
+
 export async function exportLive(compressed = true): Promise<void> {
 	if (!canExportLive()) {
 		return;
 	}
 	try {
-		// Snapshot before opening the dialog so incoming samples don't change the export.
-		const { file, name } = await readLiveRecording(!STUDIO_DESKTOP && compressed);
-		if (!STUDIO_DESKTOP) {
-			downloadFile(file, name);
-			return;
-		}
-		const extension = compressed ? 'wpilog.zst' : 'wpilog';
-		const filters = [{ name: compressed ? 'Compressed WPILOG' : 'WPILOG', extensions: [extension] }];
-		let path = await save({ defaultPath: compressed ? `${name}.zst` : name, filters });
-		// Some native dialogs drop the compound extension when the user renames the file.
-		// Confirm the corrected path so the system checks it for overwrites.
-		while (path !== null && !path.toLowerCase().endsWith(`.${extension}`)) {
-			const stem = path.replace(/\.(?:wpilog(?:\.zst)?|zst)$/iu, '');
-			path = await save({ defaultPath: `${stem}.${extension}`, filters }); // oxlint-disable-line no-await-in-loop -- Each dialog needs the previous selection.
-		}
-		if (path !== null) {
-			await saveToPath(compressed ? await compress(file) : file, path, 'Saved live data');
-		}
+		await saveLiveData(compressed);
 	} catch (error) {
 		toastManager.add({ type: 'error', title: 'Couldn’t save live data', description: String(error) });
 	}

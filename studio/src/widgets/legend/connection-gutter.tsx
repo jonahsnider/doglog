@@ -2,6 +2,7 @@
 import { colorVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import { createPortal } from 'react-dom';
+import { useOverlayRoot } from '@/lib/overlay-root';
 import {
 	assignLanes,
 	type Connection,
@@ -129,6 +130,7 @@ function DragPreview({ drag, lane }: { drag: ConnectionDrag; lane: number }) {
 		drag.toRow === undefined
 			? `M ${handleX} ${fromY} H ${Math.max(laneX, drag.x)} V ${drag.y} H ${drag.x}`
 			: `M ${handleX} ${fromY} H ${laneX} V ${drag.originY + rowCenter(drag.toRow)} H ${handleX}`;
+	const overlayRoot = useOverlayRoot();
 	return createPortal(
 		<svg {...stylex.props(styles.preview)} aria-hidden>
 			<path
@@ -141,6 +143,6 @@ function DragPreview({ drag, lane }: { drag: ConnectionDrag; lane: number }) {
 				strokeLinejoin="round"
 			/>
 		</svg>,
-		document.body,
+		overlayRoot,
 	);
 }

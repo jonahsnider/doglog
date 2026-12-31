@@ -14,11 +14,16 @@ import type { FieldCoordinates, FieldSize } from '@/widgets/field/geometry';
 export const floorOffset = 0.01;
 /** Height lines start at on robots, about their center */
 const robotCenterHeight = 0.15;
-export const identity = new Matrix4();
+const identity = new Matrix4();
 
 /** WPILib 2027's coordinates are turned a half turn around the field's center from 2026's */
-export function centerCoordinates({ length, width }: FieldSize): Matrix4 {
+function centerCoordinates({ length, width }: FieldSize): Matrix4 {
 	return new Matrix4().makeTranslation(length / 2, width / 2, 0).multiply(new Matrix4().makeRotationZ(Math.PI));
+}
+
+/** Turns drawings in `coordinates` into the field's model's. Don't change the result, it can be shared. */
+export function coordinatesMatrix(coordinates: FieldCoordinates, size: FieldSize): Matrix4 {
+	return coordinates === 'center' ? centerCoordinates(size) : identity;
 }
 
 export const items = (value: Value): readonly unknown[] => (Array.isArray(value) ? value : [value]);
@@ -48,7 +53,7 @@ export const isPose = (value: unknown) => structField(value, 'rotation') !== und
 
 /** Where a robot is on the field, in the field's model's coordinates, ex. for the camera to follow it */
 export function robotPosition(value: Value, coordinates: FieldCoordinates, size: FieldSize): Vector3 {
-	return anchor(value, 'robot').applyMatrix4(coordinates === 'center' ? centerCoordinates(size) : identity);
+	return anchor(value, 'robot').applyMatrix4(coordinatesMatrix(coordinates, size));
 }
 
 /** Where a drawing's lines start and end: a point's center, or about the center of a robot */

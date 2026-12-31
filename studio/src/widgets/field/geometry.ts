@@ -239,6 +239,16 @@ export function toDegrees(radians: number): number {
 	return (radians * 180) / Math.PI;
 }
 
+/** Places SVG content at a field point, turned by `heading` in radians */
+export function placeAt({ x, y }: FieldPoint, heading = 0): string {
+	return `translate(${x} ${y}) rotate(${toDegrees(heading)})`;
+}
+
+/** The `points` of an SVG polyline or polygon through field points */
+export function svgPoints(points: readonly FieldPoint[]): string {
+	return points.map(({ x, y }) => `${x},${y}`).join(' ');
+}
+
 export type MeasureTool = 'distance' | 'angle';
 
 export type FieldPoint = { x: number; y: number };

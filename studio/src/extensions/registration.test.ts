@@ -5,7 +5,7 @@ import { createPane, findPane } from '@doglog/dashboards/panes/layout';
 import { acceptsEntry } from '@doglog/dashboards/widgets/widget-definition';
 import { getEntryKind } from '@doglog/dashboards/data/entry-kind';
 import { createSamples } from '@/data/samples';
-import { extensionWidgets } from './registration';
+import { extensionWidgets, pageWidgetType } from './registration';
 import type { ExtensionManifest } from './manifest';
 
 const manifest: ExtensionManifest = {
@@ -86,4 +86,12 @@ test('a saved number outside the current manifest bounds uses the default withou
 	expect(optionValues(type, widget, [])).toMatchObject({ limit: '10', tint: '#ABCDEF' });
 	expect(widget.config.options.limit).toBe('9');
 	expect(optionValues(type, { ...widget, config: { options: { limit: '12.5' } } }, [])['limit']).toBe('12.5');
+});
+
+test('page-only widgets are left out of dashboards but still open as a page', () => {
+	const [meter] = manifest.widgets;
+	const report = { id: 'report', name: 'Report', entry: 'report.html', pageOnly: true };
+	const withPage = { ...extension, manifest: { ...manifest, widgets: [meter!, report] } };
+	expect(extensionWidgets([withPage]).map(({ id }) => id)).toEqual(['org.team581.test/meter']);
+	expect(pageWidgetType(withPage, report).id).toBe('org.team581.test/report');
 });

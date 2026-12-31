@@ -1,3 +1,5 @@
+import { AliasEntry } from '@/data/alias-entry';
+import { ProcessorEntry } from '@/data/processor-entry';
 import { DataLogWriter } from 'wpilog-parser';
 import { connectLive } from '@/data/live-source';
 import { fakeNt } from '@/data/fake-nt';
@@ -33,6 +35,21 @@ test('a topic outside the tuning tables is writable only while explicitly mutabl
 	expect(tuning.roles!(entry, [])).toHaveLength(1);
 	const tunables = findTunables([entry]);
 	expect(tunables).toMatchObject([{ table: 'DSOptions', label: 'UseVision', mutable: true }]);
+	const alias = new AliasEntry('/Display', entry);
+	const derived = new ProcessorEntry(
+		'/Tunables/Derived',
+		'boolean',
+		() => {},
+		async () => {},
+	);
+	expect(findTunables([entry, alias, derived])).toEqual(tunables);
+	await Promise.all(
+		[alias, derived].map(async (synthetic) => {
+			await expect(applyTunables([{ ...tunables[0]!, entry: synthetic }], { [synthetic.name]: false })).rejects.toThrow(
+				synthetic.name,
+			);
+		}),
+	);
 	await applyTunables(tunables, { [name]: false });
 	listener.properties?.(name, { mutable: null });
 	expect(findTunables([entry])).toEqual([]);

@@ -1,14 +1,17 @@
 // oxlint-disable studio/no-manual-memo -- React Compiler skips Scrubber without `compressed`, and doesn't memoize the others on its own
+import { commandMenu, extensionCommands } from '@/extensions/commands';
+import { useExtensions } from '@/extensions/manager';
+import { AppContextMenu } from '@/components/app-context-menu';
 import { radiusVars, spacingVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import { useHotkeys } from '@tanstack/react-hotkeys';
 import { type ComponentPropsWithRef, type PointerEvent, useMemo, useRef, useState } from 'react';
 import { useIsPresent } from 'motion/react';
 import { useEventListener } from 'usehooks-ts';
-import { alertFills } from '@/timeline/colors';
+import { useAnnotations } from './use-annotations';
 import { HoverTooltip, ScrubberTooltip, UnreadTooltip } from '@/timeline/timeline-tooltip';
 import { setHoverTime } from '@/timeline/hover';
-import { GraphMarks, ScrubberPosition } from '@/timeline/timeline-marks';
+import { EventMarks, GraphMarks, ScrubberPosition } from '@/timeline/timeline-marks';
 import { ScrubberBar } from '@/timeline/scrubber-bar';
 import { type SourcesRange, useEntries, useGaps } from '@/data/data-store';
 import type { UnreadEnd } from '@/data/log-source';
@@ -18,9 +21,10 @@ import { seekHotkeys } from '@/timeline/seek';
 import { alertDrawOrder, getAlertSpans, getCompressedSpans, getModePeriods } from '@/timeline/events';
 import { getActiveShifts } from '@/timeline/shifts';
 import { createTimeScale, shownDuration } from '@/timeline/scale';
+import { eventsNear } from '@/timeline/timeline-events';
 import { playheadStyles, scrubberMarker } from './playhead.stylex';
-
 const styles = stylex.create({
+	menu: { display: 'flex', flex: 1, height: '100%', minWidth: 0 },
 	slider: {
 		display: 'flex',
 		flex: 1,
@@ -40,14 +44,9 @@ const styles = stylex.create({
 		height: '1.5rem',
 		'--track-offset': '-50%',
 	},
+	withAnnotations: { '--annotation-offset': '-8px' },
 	lowered: { '--track-offset': 'calc(-50% + 0.25rem)' },
 	raised: { '--track-offset': 'calc(-50% - 0.25rem)' },
-	alert: {
-		position: 'absolute',
-		top: 0,
-		height: 6,
-		borderRadius: radiusVars['--radius-full'],
-	},
 	shift: {
 		position: 'absolute',
 		bottom: 0,
@@ -62,16 +61,12 @@ const styles = stylex.create({
 		boxShadow: 'inset 0 0 0 1px var(--fuel-outline)',
 	},
 });
-
 /** How close (px) the pointer has to be to an alert to show it, so short alerts are easy to hover */
 const alertHoverSlop = 4;
-
 /** How far (µs) scrolling one pixel moves the cursor, under a robot loop so each frame can be reached */
 const scrollTimePerPixel = 15_000;
-
 /** Pointer position along the track and the track's width (px) */
 type Hover = { x: number; width: number };
-
 /** How close (px) the pointer has to be to the start of a section, ex. the start of auto, to snap to it */
 const snapDistance = 6;
 
@@ -116,6 +111,10 @@ export function Scrubber({
 	useHotkeys(seekHotkeys, { target: slider });
 	const [pointerFocused, setPointerFocused] = useState(false);
 	const [hover, setHover] = useState<Hover>();
+	const clearHover = () => {
+		setHover(undefined);
+		setHoverTime(undefined);
+	};
 	const entries = useEntries();
 	const duration = shownDuration(range, live, unread);
 
@@ -134,12 +133,13 @@ export function Scrubber({
 		[entries, range, showAlerts],
 	);
 
+	const annotations = useAnnotations(range);
 	const shifts = useMemo(() => (showShifts ? getActiveShifts(periods, year) : []), [showShifts, periods, year]);
 	// The track moves away from the alerts above it and the shifts below it, only making room for ones that are shown
-	const hasAlerts = alerts.length > 0;
+	const hasAlerts = alerts.length > 0 || annotations.length > 0;
 	const trackOffset = hasAlerts === shifts.length > 0 ? undefined : hasAlerts ? styles.lowered : styles.raised;
 
-	const hoverAt = (event: PointerEvent): Hover => {
+	const hoverAt = (event: Pick<PointerEvent, 'clientX'>): Hover => {
 		const rect = track.current!.getBoundingClientRect();
 		return { x: Math.min(Math.max(event.clientX - rect.left, 0), rect.width), width: rect.width };
 	};
@@ -166,21 +166,20 @@ export function Scrubber({
 			return <UnreadTooltip {...unread} after={unread.after + (range.origin - range.start)} />;
 		}
 		const slopPercent = (alertHoverSlop / at.width) * 100;
-		const from = scale.toTime(toPercent(hoverTime) - slopPercent);
-		const to = scale.toTime(toPercent(hoverTime) + slopPercent);
 		const gap = gaps.find((item) => item.start < hoverTime && hoverTime < item.end);
 		// Sections share their boundaries, the later one starts there
 		const period = gap ?? periods.findLast((item) => item.start <= hoverTime && hoverTime <= item.end);
 		const shift = shifts.findLast((item) => item.start <= hoverTime && hoverTime <= item.end);
-		const hovered = alerts
-			.filter((alert) => alert.start <= to && from <= alert.end)
-			.toSorted((a, b) => a.start - b.start);
-		return period !== undefined || shift !== undefined || hovered.length > 0 ? (
+		const hovered = eventsNear(alerts, scale, toPercent(hoverTime), slopPercent).toSorted((a, b) => a.start - b.start);
+		// Clicking an annotation seeks to its start, so these follow the pointer even where the hovered time snaps
+		const hoveredAnnotations = eventsNear(annotations, scale, (100 * at.x) / at.width, slopPercent);
+		return period !== undefined || shift !== undefined || hovered.length > 0 || hoveredAnnotations.length > 0 ? (
 			<HoverTooltip
 				period={period}
 				shift={shift}
 				compressed={compressed.some((span) => span.start <= hoverTime && hoverTime <= span.end)}
 				alerts={hovered}
+				annotations={hoveredAnnotations}
 				hoverTime={hoverTime}
 				start={range.start}
 			/>
@@ -211,7 +210,7 @@ export function Scrubber({
 		{ passive: false },
 	);
 
-	return (
+	const content = (
 		<TimeSlider
 			ref={slider}
 			range={range}
@@ -227,7 +226,8 @@ export function Scrubber({
 					setPointerFocused(true);
 					event.currentTarget.focus();
 					event.currentTarget.setPointerCapture(event.pointerId);
-					seek(timeAt(hoverAt(event)) ?? range.end);
+					const start = event.target instanceof HTMLElement ? event.target.dataset['annotationStart'] : undefined;
+					seek(start === undefined ? (timeAt(hoverAt(event)) ?? range.end) : Number(start));
 				}
 			}}
 			onPointerMove={(event) => {
@@ -239,24 +239,18 @@ export function Scrubber({
 					seek(pointerTime ?? range.end);
 				}
 			}}
-			onPointerLeave={() => {
-				setHover(undefined);
-				setHoverTime(undefined);
-			}}
+			onPointerLeave={clearHover}
 		>
-			<div ref={track} {...stylex.props(styles.track, trackOffset)}>
-				{alerts.map((alert) => (
-					<div
-						key={`${alert.start}:${alert.level}:${alert.text}`}
-						{...stylex.props(styles.alert)}
-						style={{
-							left: `${toPercent(alert.start)}%`,
-							width: `max(0.375rem, ${toPercent(alert.end) - toPercent(alert.start)}%)`,
-							backgroundColor: alertFills[alert.level],
-						}}
-					/>
-				))}
-
+			<div
+				ref={track}
+				{...stylex.props(
+					styles.track,
+					trackOffset,
+					alerts.length > 0 && annotations.length > 0 && styles.withAnnotations,
+				)}
+			>
+				<EventMarks items={alerts} toPercent={toPercent} />
+				<EventMarks items={annotations} toPercent={toPercent} />
 				<ScrubberBar
 					toPercent={toPercent}
 					end={range.end}
@@ -283,5 +277,19 @@ export function Scrubber({
 				<ScrubberTooltip x={hover?.x} content={tooltip} />
 			</div>
 		</TimeSlider>
+	);
+	return extensionCommands(useExtensions(), 'timeline').length === 0 ? (
+		content
+	) : (
+		<AppContextMenu
+			triggerXstyle={styles.menu}
+			onOpenChange={clearHover}
+			items={(_, point) => {
+				const time = point ? (timeAt(hoverAt(point)) ?? range.end) : (getCursorTime() ?? range.start);
+				return commandMenu({ type: 'timeline', time: (time - range.start) / 1e6 });
+			}}
+		>
+			{content}
+		</AppContextMenu>
 	);
 }

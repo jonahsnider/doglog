@@ -3,7 +3,7 @@ import type { GamePiece } from '@doglog/dashboards/widgets/field/roles';
 import { pieces } from '@/widgets/field/game-pieces';
 import { useRobotDimensions } from '@/three/robot-projects';
 import { type Pose, readShape } from '@/widgets/field/data';
-import { pointMarker, strokeWidth, toDegrees } from '@/widgets/field/geometry';
+import { placeAt, pointMarker, strokeWidth, svgPoints } from '@/widgets/field/geometry';
 
 /** Drawn a little thicker than real bumpers so they read at small sizes */
 const bumperWidth = 0.1;
@@ -17,7 +17,7 @@ const markerRadius = diameter * (0.5 - outlineWidth);
 export function Robot({ pose, color, robot }: { pose: Pose; color: string; robot: string }) {
 	const { length, width } = useRobotDimensions(robot);
 	return (
-		<g transform={`translate(${pose.x} ${pose.y}) rotate(${toDegrees(pose.heading ?? 0)})`}>
+		<g transform={placeAt(pose, pose.heading)}>
 			<rect x={-length / 2} y={-width / 2} width={length} height={width} rx={0.06} fill={color} />
 			<rect
 				x={-length / 2 + bumperWidth}
@@ -79,7 +79,7 @@ export function Shapes({ values, color }: { values: readonly unknown[]; color: s
 				} as const;
 				return (
 					// oxlint-disable-next-line react/no-array-index-key -- Shapes have no identity besides their position
-					<g key={index} transform={`translate(${center.x} ${center.y}) rotate(${toDegrees(center.heading ?? 0)})`}>
+					<g key={index} transform={placeAt(center, center.heading)}>
 						{kind === 'rectangle' ? (
 							<rect x={-xRadius} y={-yRadius} width={xRadius * 2} height={yRadius * 2} {...props} />
 						) : (
@@ -95,7 +95,7 @@ export function Shapes({ values, color }: { values: readonly unknown[]; color: s
 export function Path({ poses, color }: { poses: Pose[]; color: string }) {
 	return (
 		<polyline
-			points={poses.map((pose) => `${pose.x},${pose.y}`).join(' ')}
+			points={svgPoints(poses)}
 			fill="none"
 			stroke={color}
 			strokeWidth={strokeWidth}
@@ -137,9 +137,9 @@ export function GamePieces({ poses, piece }: { poses: Pose[]; piece: GamePiece }
 	}
 	return (
 		<g fill={model.color} stroke="#0005" strokeWidth={0.008}>
-			{poses.map(({ x, y, heading }, index) => (
+			{poses.map((pose, index) => (
 				// oxlint-disable-next-line react/no-array-index-key -- Array items don't have IDs
-				<g key={index} transform={`translate(${x} ${y}) rotate(${toDegrees(heading ?? 0)})`}>
+				<g key={index} transform={placeAt(pose, pose.heading)}>
 					{shape}
 				</g>
 			))}

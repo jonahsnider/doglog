@@ -9,7 +9,7 @@ import {
 	publicConnection,
 } from '@doglog/dashboards/agent/cloud-commands';
 import type { Handlers } from '@doglog/dashboards/agent/commands';
-import { getRouter } from '@/agent/dashboard-handlers';
+import { getRouter } from '@/lib/app-router';
 import { isCurrentSecret, linkSecret, teamCodecStore, saveTeamSecret } from '@/cloud/team-secret';
 import { saveAgentFile } from '@/data/export-live';
 import { getSources } from '@/data/source';

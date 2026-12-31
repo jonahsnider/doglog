@@ -9,6 +9,7 @@ import * as stylex from '@stylexjs/stylex';
 import { useDataVersion } from '@/data/data-store';
 import { FittedEntryName } from '@/entries/fitted-entry-name';
 import { useWidgetMenu } from '@/panes/widget-menu';
+import { Overlays3d } from '@/three/overlays-3d';
 import { FieldDrawings, type FieldDrawingProps } from '@/three/field-drawings';
 import { FloorPointer, type FloorProjection, SeasonField } from '@/three/field-scene';
 import { useRobotProjects } from '@/three/robot-projects';
@@ -226,6 +227,13 @@ export function Field3d(props: Field3dProps) {
 				>
 					<SeasonField season={season} options={options} onReady={() => setFieldReady(true)} />
 					<FieldDrawings coordinates={coordinates} size={season} drawings={drawings} />
+					<Overlays3d
+						value={options['overlays']}
+						time={time}
+						coordinates={coordinates}
+						size={season}
+						interactive={!annotations.tool}
+					/>
 					{annotations.tool && <FieldProjector key={season.year} size={season} onChange={setProjection} />}
 					<FloorPointer
 						surface={annotations.tool !== 'pencil'}

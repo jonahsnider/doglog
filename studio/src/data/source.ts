@@ -103,6 +103,7 @@ function startLogLoad(options: {
 	cancelable?: boolean;
 	devFile?: File | false;
 	onError?: (message: string) => void;
+	onRecordingId?: (id: string) => void;
 }) {
 	const { name, initialProgress, cancelable, onError } = options;
 	let { devFile = false } = options;
@@ -173,6 +174,14 @@ function startLogLoad(options: {
 			toastManager.add({ type: 'error', title: `Couldn't open ${name}`, description: message });
 			onError?.(message);
 		},
+		onRecordingId: (recordingId) => {
+			if (sourceState.logData.has(id)) {
+				updateLog(id, { recordingId: recordingId ?? null });
+			}
+			if (recordingId !== undefined) {
+				options.onRecordingId?.(recordingId);
+			}
+		},
 	};
 	return {
 		id,
@@ -222,13 +231,18 @@ const devCopy = (name: string, contents: File | ArrayBuffer) =>
 
 /**
  * Open a local log and add it to the window's sources. Returns whether the file started loading and transferred its
- * buffer, if any, or was already open. `onError` gets why it couldn't be opened.
+ * buffer, if any, or was already open. `onError` gets why it couldn't be opened, and `onRecordingId` what identifies the
+ * file's contents, unless a log with its name was already open.
  */
-export async function openLog(input: LogInput, onError?: (message: string) => void): Promise<boolean> {
+export async function openLog(
+	input: LogInput,
+	onError?: (message: string) => void,
+	onRecordingId?: (id: string) => void,
+): Promise<boolean> {
 	const { name } = input;
 	await parsersReady();
 	if (hasLogParser(name)) {
-		const pending = openPendingLog(name, onError);
+		const pending = openPendingLog(name, onError, undefined, onRecordingId);
 		if (pending) {
 			await pending.load(input instanceof File ? input : input.contents);
 		}
@@ -262,6 +276,7 @@ export async function openLog(input: LogInput, onError?: (message: string) => vo
 		initialProgress: 0,
 		devFile: devCopy(name, contents),
 		onError,
+		onRecordingId,
 	});
 	sourceState.stopLog.set(id, loadLog(contents, data, callbacks, { format }));
 	return true;
@@ -276,6 +291,7 @@ export function openPendingLog(
 	name: string,
 	onError?: (message: string) => void,
 	run?: LogSource['run'],
+	onRecordingId?: (id: string) => void,
 ):
 	| {
 			id: string;
@@ -302,6 +318,7 @@ export function openPendingLog(
 		initialProgress: undefined,
 		onError,
 		run,
+		onRecordingId,
 	});
 	function loaded(session: ParserSession, file: File) {
 		if (!session.development) {

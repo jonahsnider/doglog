@@ -50,7 +50,9 @@ export function adoptLog({ log, data: transfer }: { log: LogSource; data: DataSe
 	data.publish();
 	const { logs, live } = sourcesStore.get();
 	const lineUp = logs.length > 0 || live !== undefined;
-	const adopted: LogSource = { ...log, id, ...(lineUp && { manualOffset: undefined }) };
+	// Only the window that read the log can still find out its ID
+	const { recordingId = null } = log;
+	const adopted: LogSource = { ...log, id, recordingId, ...(lineUp && { manualOffset: undefined }) };
 	updateSources({ logs: logs.toSpliced(index ?? logs.length, 0, adopted) });
 	if (lineUp && log.manualOffset !== true) {
 		lineUpLog(id);

@@ -1,3 +1,4 @@
+import { orderAliases } from './aliases';
 import { unzipSync } from 'fflate';
 import { lt, prerelease, valid } from 'semver';
 import * as z from 'zod';
@@ -7,7 +8,7 @@ const id = z
 	.regex(/^[a-zA-Z0-9][\w.-]*$/u)
 	.refine((value) => !Object.hasOwn(Object.prototype, value));
 const name = z.string().trim().min(1);
-const path = z.string().regex(/^(?:\.\/)?(?:[\w@+ -][\w@+. -]*\/)*[\w@+ -][\w@+. -]*$/u);
+export const assetPath = z.string().regex(/^(?:\.\/)?(?:[\w@+ -][\w@+. -]*\/)*[\w@+ -][\w@+. -]*$/u);
 const binding = z.strictObject({ name, type: name, default: name.optional(), multiple: z.boolean().optional() });
 export const optionColor = z.string().regex(/^#[\da-f]{6}$/iu);
 const option = z
@@ -46,8 +47,8 @@ const widget = z.strictObject({
 	id,
 	name,
 	description: name.optional(),
-	entry: path.regex(/\.html?$/iu),
-	icon: path.optional(),
+	entry: assetPath.regex(/\.html?$/iu),
+	icon: assetPath.optional(),
 	bindings: z.record(id, binding).optional(),
 	options: z
 		.record(
@@ -55,13 +56,93 @@ const widget = z.strictObject({
 			option,
 		)
 		.optional(),
+	pageOnly: z.boolean().optional(),
 });
+const page = z.strictObject({
+	id,
+	name,
+	// A Lucide icon name
+	icon: z
+		.string()
+		.regex(/^[a-z\d]+(?:-[a-z\d]+)*$/u)
+		.optional(),
+	widget: id,
+	timeline: z.boolean().optional(),
+});
+export type ExtensionPage = z.infer<typeof page>;
 const logParser = z.strictObject({
 	id,
 	name,
 	extensions: z.array(z.string().regex(/^(?:\.[\w+-]+)+$/u)).min(1),
-	entrypoint: path.regex(/\.m?js$/iu),
+	entrypoint: assetPath.regex(/\.m?js$/iu),
 });
+const groupNames = z
+	.array(name)
+	.min(1)
+	.refine((groups) => new Set(groups).size === groups.length)
+	.optional();
+const processor = z
+	.strictObject({
+		id,
+		name,
+		entrypoint: assetPath.regex(/\.m?js$/iu),
+		inputs: z
+			.array(name)
+			.min(1)
+			.refine((inputs) => new Set(inputs).size === inputs.length),
+		outputs: z.record(name, z.enum(['double', 'boolean', 'string', 'double[]', 'boolean[]', 'string[]'])).optional(),
+		annotationGroups: groupNames,
+		fieldOverlays: groupNames,
+	})
+	.refine(
+		(item) =>
+			Object.keys(item.outputs ?? {}).length > 0 ||
+			item.annotationGroups !== undefined ||
+			item.fieldOverlays !== undefined,
+	);
+export type ExtensionProcessor = z.infer<typeof processor>;
+const intentName = z.union([
+	z.enum(['open', 'visualize', 'export']),
+	z.string().regex(/^[a-zA-Z0-9][\w.-]*\/[a-zA-Z0-9][\w.-]*$/u),
+]);
+const intent = z.discriminatedUnion('resource', [
+	z.strictObject({
+		intent: intentName,
+		resource: z.literal('entry'),
+		// Source types or decoded kinds, like a binding's type
+		types: z.array(name).min(1).optional(),
+		// Entry name, where `*` stands for any characters
+		name: name.optional(),
+	}),
+	z.strictObject({ intent: intentName, resource: z.enum(['source', 'dashboard', 'pane', 'page']) }),
+]);
+export type ExtensionIntent = z.infer<typeof intent>;
+const command = z
+	.strictObject({
+		id,
+		name,
+		description: name.optional(),
+		entrypoint: assetPath.regex(/\.m?js$/iu),
+		contexts: z.array(z.enum(['palette', 'entry', 'widget', 'timeline'])).optional(),
+		shortcut: name.optional(),
+		mcp: z.boolean().optional(),
+		// Whether other extensions can find and run it
+		public: z.boolean().optional(),
+		intents: z.array(intent).min(1).optional(),
+	})
+	.refine(
+		(item) => item.contexts?.length !== 0 || item.mcp === true || item.public === true || item.intents !== undefined,
+		'Choose a command context, declare an intent, make the command public or enable MCP.',
+	);
+export type ExtensionCommand = z.infer<typeof command>;
+const entryPath = z.string().regex(/^(\/[^/]+)+$/u);
+const aliases = z
+	.record(entryPath, z.array(entryPath).min(1))
+	.refine(
+		(rules) =>
+			Object.keys(rules).length > 0 && orderAliases(Object.entries(rules)).length === Object.keys(rules).length,
+		'Provide at least one alias and avoid circular references.',
+	);
 export const manifestSchema = z
 	.strictObject({
 		$schema: z.string().optional(),
@@ -76,16 +157,42 @@ export const manifestSchema = z
 			.regex(/^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/u)
 			.refine((value) => valid(value) !== null),
 		widgets: z.array(widget).default([]),
+		pages: z.array(page).optional(),
+		aliases: aliases.optional(),
 		logParsers: z.array(logParser).optional(),
+		processors: z.array(processor).optional(),
+		commands: z.array(command).optional(),
+		background: z.strictObject({ entrypoint: assetPath.regex(/\.m?js$/iu) }).optional(),
 	})
 	.refine(
-		({ widgets, logParsers }) => widgets.length > 0 || (logParsers?.length ?? 0) > 0,
-		'Add at least one widget or log parser.',
+		({ widgets, logParsers, processors, commands, background, aliases: rules }) =>
+			rules !== undefined ||
+			background !== undefined ||
+			widgets.length > 0 ||
+			(logParsers?.length ?? 0) > 0 ||
+			(processors?.length ?? 0) > 0 ||
+			(commands?.length ?? 0) > 0,
+		'Add at least one widget, alias, background worker, command, processor or log parser.',
 	)
-	.refine(({ widgets, logParsers }) => {
-		const contributions = [...widgets, ...(logParsers ?? [])];
+	.refine(({ widgets, pages, logParsers, processors, commands }) => {
+		const contributions = [
+			...widgets,
+			...(pages ?? []),
+			...(logParsers ?? []),
+			...(processors ?? []),
+			...(commands ?? []),
+		];
 		return new Set(contributions.map((item) => item.id)).size === contributions.length;
-	}, 'Widget and log parser IDs must be unique within the extension.');
+	}, 'Contribution IDs must be unique within the extension.')
+	.refine(
+		({ widgets, pages }) => pages?.every((item) => widgets.some((other) => other.id === item.widget)) ?? true,
+		'Set the widget of each page to the ID of a widget in this extension.',
+	)
+	.refine(
+		({ widgets, pages }) =>
+			widgets.every((item) => item.pageOnly !== true || pages?.some((other) => other.widget === item.id) === true),
+		'Add a page for each page-only widget.',
+	);
 export type ExtensionLogParser = z.infer<typeof logParser>;
 export type ExtensionManifest = z.infer<typeof manifestSchema>;
 export type ExtensionWidget = z.infer<typeof widget>;
@@ -149,8 +256,11 @@ export function unpackExtension(bytes: Uint8Array) {
 	}
 	const manifest = manifestSchema.parse(JSON.parse(new TextDecoder().decode(files['manifest.json'])));
 	const references = [
+		manifest.background?.entrypoint,
 		...manifest.widgets.flatMap((item) => [item.entry, item.icon]),
 		...(manifest.logParsers ?? []).map((item) => item.entrypoint),
+		...(manifest.processors ?? []).map((item) => item.entrypoint),
+		...(manifest.commands ?? []).map((item) => item.entrypoint),
 	];
 	for (const file of references) {
 		if (file !== undefined && !Object.hasOwn(files, file.replace(/^\.\//u, ''))) {

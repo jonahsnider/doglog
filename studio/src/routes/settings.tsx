@@ -150,7 +150,7 @@ function Settings() {
 					<Divider />
 					{supportsExtensions && (
 						<>
-							<UtilityPageSection title="Extensions" description="Add custom widgets to your dashboards.">
+							<UtilityPageSection title="Extensions" description="Add widgets, pages, and log formats to Studio.">
 								<HStack>
 									<Button label="Manage extensions" href="/settings/extensions" />
 								</HStack>

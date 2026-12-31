@@ -1,3 +1,5 @@
+import { createFieldOverlays } from './field-overlays';
+import { createAnnotations } from '@/timeline/annotations';
 import { expect, test } from 'vite-plus/test';
 import { createPane } from '@doglog/dashboards/panes/layout';
 import { handleCommand } from './bridge-commands';
@@ -8,6 +10,8 @@ import { getViewRange, resetView } from '@/widgets/graph/view';
 import { setActiveData } from '@/data/data-store';
 import { DataSet } from '@/data/data-set';
 
+const overlays = createFieldOverlays('test', () => {});
+const annotations = createAnnotations({ id: 'test', name: 'Analysis' });
 const widget: ExtensionWidget = {
 	id: 'gauge',
 	name: 'Gauge',
@@ -37,10 +41,10 @@ test('commands use seconds on the same clock as sample columns', () => {
 	log.addSample(entry, 10_000_000, 1);
 	setActiveData(log);
 	try {
-		handleCommand({ type: 'seek', time: 1.25 }, props, widget, data);
-		handleCommand({ type: 'seek', time: Number.NaN }, props, widget, data);
+		handleCommand({ type: 'seek', time: 1.25 }, props, widget, data, annotations, overlays);
+		handleCommand({ type: 'seek', time: Number.NaN }, props, widget, data, annotations, overlays);
 		expect(getCursorTime()).toBe(6_250_000);
-		handleCommand({ type: 'view', range: { start: 1, end: 2 } }, props, widget, data);
+		handleCommand({ type: 'view', range: { start: 1, end: 2 } }, props, widget, data, annotations, overlays);
 		expect(getViewRange()).toEqual({ start: 6_000_000, end: 7_000_000 });
 	} finally {
 		setActiveData(undefined);
@@ -66,7 +70,7 @@ test('typed options and JSON state only accept writes to valid fields', () => {
 		{ type: 'option', id: 'max', value: 7 },
 		{ type: 'state', json: '[1,null,true]' },
 	]) {
-		handleCommand(message, props, widget, data);
+		handleCommand(message, props, widget, data, annotations, overlays);
 	}
 	expect(writes).toEqual([
 		['max', '7'],

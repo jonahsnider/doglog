@@ -4,6 +4,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { openCloudLink } from '@/cloud/cloud-link';
 import { toastManager } from '@/components/toast';
+import { toRouterLink } from '@/extensions/page-links';
 
 declare global {
 	interface Navigator {
@@ -12,10 +13,15 @@ declare global {
 	}
 }
 
+/** The link to a page of Studio's site, ex. `/shared/<dashboard-id>`, for people to share */
+export function studioLink(pathname: string): string {
+	const origin = import.meta.env.DEV && !STUDIO_NATIVE ? location.origin : 'https://doglog.studio';
+	return origin + pathname;
+}
+
 /** Copy the link to a page of Studio's site, ex. `/shared/<dashboard-id>`, toasting `copied` once it's copied */
 export async function copyStudioLink(pathname: string, copied: string, failed: string): Promise<void> {
-	const origin = import.meta.env.DEV && !STUDIO_NATIVE ? window.location.origin : 'https://doglog.studio';
-	const text = origin + pathname;
+	const text = studioLink(pathname);
 	try {
 		if (STUDIO_NATIVE) {
 			await invoke('plugin:clipboard-manager|write_text', { text });
@@ -28,13 +34,18 @@ export async function copyStudioLink(pathname: string, copied: string, failed: s
 	}
 }
 
+/** The link that opens a page in the desktop app, ex. `/shared/<dashboard-id>` */
+export function desktopLink(pathname: string): string {
+	return `doglog:/${pathname}`;
+}
+
 /**
  * Offer to open a link to a page in the desktop app, ex. `/shared/<dashboard-id>`. Desktop Chromium browsers ask right
  * away, since they do nothing when the app isn't installed. Other browsers show an error then, so they only ask when the
  * user picks it from a toast.
  */
 export function openLinkInDesktop(pathname: string): void {
-	const url = `doglog:/${pathname}`;
+	const url = desktopLink(pathname);
 	if (navigator.userAgentData) {
 		if (!navigator.userAgentData.mobile) {
 			location.assign(url);
@@ -61,7 +72,7 @@ export async function handleOpenedLinks(router: RegisteredRouter): Promise<void>
 		if (page !== null && page.startsWith('doglog://cloud')) {
 			await openCloudLink(router, page);
 		} else if (page !== null) {
-			await router.navigate({ href: page });
+			await router.navigate({ href: toRouterLink(page) });
 		}
 	};
 	await listen('link-opened', () => void openTakenLink());

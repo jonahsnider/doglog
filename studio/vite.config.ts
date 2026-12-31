@@ -3,11 +3,12 @@ import { astryxStylex } from '@astryxdesign/build/vite';
 import codspeedPlugin from '@codspeed/vitest-plugin';
 import { sentryVitePlugin } from '@sentry/vite-plugin';
 import { team581Palette } from '@team581/astryx-theme/colors';
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import { minify } from 'html-minifier-next';
 import { readdirSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { tanstackRouter } from '@tanstack/router-plugin/vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
@@ -52,6 +53,41 @@ function projectSchemaPlugin(): Plugin {
 		},
 		generateBundle() {
 			this.emitFile({ type: 'asset', fileName: 'doglog.schema.json', source: projectJsonSchema });
+		},
+	};
+}
+
+const lucideIcons = 'virtual:lucide-icons';
+
+/**
+ * The shapes of every Lucide icon by name, for icons that are only known at runtime, ex. an extension's pages. One
+ * module, since importing each icon by name would split the build into over a thousand files.
+ */
+function lucideIconsPlugin(): Plugin {
+	return {
+		name: 'doglog-lucide-icons',
+		resolveId: (id) => (id === lucideIcons ? `\0${lucideIcons}` : undefined),
+		async load(id) {
+			if (id !== `\0${lucideIcons}`) {
+				return undefined;
+			}
+			const folder = path.join(import.meta.dirname, 'node_modules/lucide-react/dist/esm/icons');
+			const files = readdirSync(folder).filter((file) => file.endsWith('.mjs') && file !== 'index.mjs');
+			const icons = await Promise.all(
+				files.map(async (file) => {
+					const source = await readFile(path.join(folder, file), 'utf8');
+					// Renamed icons keep a file under their old name that exports the new one
+					const target = /^export \{ default \} from '\.\/(.+)';$/mu.exec(source)?.[1] ?? file;
+					// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Lucide's own format
+					const { __iconData } = (await import(pathToFileURL(path.join(folder, target)).href)) as {
+						__iconData: { node: [string, Record<string, string>][] };
+					};
+					// Without the React keys, which their order can replace
+					const shapes = __iconData.node.map(([tag, { key: _key, ...attributes }]) => [tag, attributes]);
+					return [file.slice(0, -'.mjs'.length), shapes] as const;
+				}),
+			);
+			return `export default JSON.parse(${JSON.stringify(JSON.stringify(Object.fromEntries(icons)))})`;
 		},
 	};
 }
@@ -229,6 +265,68 @@ function noPastSeasonsPlugin(): Plugin {
 					delete bundle[fileName];
 				}
 			}
+		},
+	};
+}
+
+const widgetsFolder = path.join(import.meta.dirname, 'node_modules/.cache/doglog-widgets');
+
+function buildWidgets(): Promise<void> {
+	return new Promise((resolve, reject) => {
+		execFile(
+			'pnpm',
+			['exec', 'vp', 'build', '-c', 'vite.widgets.config.ts'],
+			{
+				cwd: import.meta.dirname,
+				env: { ...process.env, NODE_ENV: 'production', DOGLOG_WIDGETS_OUT: widgetsFolder },
+				maxBuffer: 64 * 1024 * 1024,
+			},
+			(error) => {
+				if (error) {
+					reject(new Error('Could not build the widgets for extensions', { cause: error }));
+				} else {
+					resolve();
+				}
+			},
+		);
+	});
+}
+
+/** Serves the widgets extensions show, building them when an extension first needs them and after their code changes */
+function extensionWidgetsPlugin(): Plugin {
+	const types: Readonly<Record<string, string>> = {
+		'.json': 'application/json',
+		'.js': 'text/javascript',
+		'.css': 'text/css',
+	};
+	let built: Promise<void> | undefined;
+	return {
+		name: 'doglog-extension-widgets',
+		apply: 'serve',
+		configureServer(server) {
+			server.watcher.on('change', (file) => {
+				if (/\/(?:studio|dashboards|extension-sdk)\/src\//u.test(file)) {
+					built = undefined;
+				}
+			});
+			server.middlewares.use('/widgets', (request, response, next) => {
+				const serve = async () => {
+					const name = path.normalize(new URL(request.url ?? '/', 'http://localhost').pathname);
+					if (name === '/manifest.json') {
+						built ??= buildWidgets();
+					}
+					try {
+						await built;
+						const file = await readFile(path.join(widgetsFolder, name));
+						response.setHeader('Content-Type', types[path.extname(name)] ?? 'application/octet-stream');
+						response.end(file);
+					} catch (error) {
+						built = undefined;
+						next(error);
+					}
+				};
+				void serve();
+			});
 		},
 	};
 }
@@ -523,6 +621,8 @@ export default defineConfig({
 		}),
 		// Imports SVGs as React components with `?react`, ex. brand logos drawn in the text color like Lucide's icons
 		svgr(),
+		lucideIconsPlugin(),
+		extensionWidgetsPlugin(),
 		// The full app's build publishes these
 		!isEmbed && projectSchemaPlugin(),
 		!isEmbed && !isSystemcore && linkPreviewPlugin(),
@@ -630,6 +730,20 @@ export default defineConfig({
 						// Past seasons' fields are downloaded when they're used
 						manifestTransforms: [
 							(entries) => ({ manifest: entries.filter(({ url }) => !isPastSeasonFile(url)), warnings: [] }),
+						],
+						// The widgets for extensions are built after the app, and cached once an extension shows one
+						runtimeCaching: [
+							{
+								urlPattern: /\/widgets\/assets\//u,
+								handler: 'CacheFirst',
+								// Each version's files have new names, so old versions' files age out
+								options: { cacheName: 'widget-assets', expiration: { maxEntries: 400 } },
+							},
+							{
+								urlPattern: /\/widgets\/manifest\.json$/u,
+								handler: 'NetworkFirst',
+								options: { cacheName: 'widget-manifest' },
+							},
 						],
 						// Loro's WASM is about 3.6 MB, and dashboards need it to load offline
 						maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,

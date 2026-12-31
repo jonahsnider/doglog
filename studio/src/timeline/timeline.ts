@@ -76,6 +76,9 @@ export function setPlaybackFps(fps: number | null): void {
 // While a video is saved, only its frames move the cursor
 let savingVideo = false;
 
+/** Whether the cursor follows another window's, see `mirrorTimeline()` */
+let mirrored = false;
+
 function clamp(time: number, range: TimeRange): number {
 	return Math.min(Math.max(time, range.start), range.end);
 }
@@ -105,6 +108,9 @@ function update(changes: Partial<Timeline>, spans?: readonly CompressedSpan[], r
 		playbackRate: rateInSpan(videoRange ? 1 : speed, compressed),
 		playbackClock,
 	});
+	if (mirrored) {
+		return;
+	}
 
 	const playing = store.get().playback === 'playing';
 	if (playing && frame === undefined) {
@@ -161,7 +167,7 @@ function tick(now: number): void {
  */
 function syncToData(): void {
 	const range = getTimeRange();
-	if (range === undefined) {
+	if (range === undefined || mirrored) {
 		return;
 	}
 
@@ -412,4 +418,13 @@ export function setHostPlayback({ time, playing, rate }: { time: number; playing
 		speed: rate,
 		seekRevision: store.get().seekRevision + 1,
 	});
+}
+
+/**
+ * Show another window's cursor, for widgets in an extension's frame. From then on only that window plays and follows
+ * live data, and changes made here have to be sent to it.
+ */
+export function mirrorTimeline(state: Pick<Timeline, 'time' | 'playback' | 'speed' | 'playbackRate' | 'live'>): void {
+	mirrored = true;
+	store.set((current) => ({ ...current, ...state, clockTime: state.time }));
 }

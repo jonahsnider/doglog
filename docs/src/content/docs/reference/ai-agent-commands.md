@@ -13,7 +13,7 @@ AI agents run commands through one of three connections. To set one up, see [Con
 | Studio desktop    | An MCP server and the `doglog` command | The window focused last, or one the agent picks with `window_list`, and the Cloud account Studio is signed in to |
 | Studio on the web | WebMCP                                 | The tab it runs in, and the Cloud account Studio is signed in to                                                 |
 
-Each command answers with a sentence saying what it did, then its result, if it has one. Commands don't return the values in a log, except the preview values from `computed_check` and `computed_set` and the tunable values from `tunable_list`.
+Each command answers with a sentence saying what it did, then its result, if it has one. Commands don't return the values in a log, except the preview values from `computed_check` and `computed_set`, the tunable values from `tunable_list`, and whatever an extension's command returns through `extension_command_run`.
 
 ## Availability
 
@@ -40,6 +40,10 @@ Each command answers with a sentence saying what it did, then its result, if it 
 | `timeline_get`, `timeline_update`                                                                                                         |       |       ✓        |         ✓         |
 | `settings_get`, `settings_update`                                                                                                         |       |       ✓        |         ✓         |
 | `tunable_list`, `tunable_update`                                                                                                          |       |       ✓        |         ✓         |
+| `extension_list`, `extension_get`, `extension_remove`, `extension_publish`                                                                |       |       ✓        |         ✓         |
+| `extension_connect`, `extension_disconnect`, `extension_diagnostics`                                                                      |       |       ✓        |         ✓         |
+| `extension_command_list`, `extension_command_run`                                                                                         |       |       ✓        |         ✓         |
+| `extension_install`                                                                                                                       |       |       ✓        |                   |
 
 Agents can't create an account, sign in or out, change sign-in methods, delete the account or the team, see or disconnect connected agents, change end-to-end encryption, or change files in the team's storage.
 
@@ -53,6 +57,7 @@ Agents can't create an account, sign in or out, change sign-in methods, delete t
 - Cloud's `member_create` takes an invite link without the part after `#`, since Cloud never accepts a team secret. Studio's takes the whole link and keeps the secret on the device.
 - Cloud's `storage_update` saves the connection without checking it. Studio's checks it first, as the storage settings do.
 - Cloud's `file_get` gives a download link. Studio desktop's downloads the file itself and saves it.
+- `extension_command_run` runs only commands that an active [Studio extension](/studio/extensions/reference#commands) exposes to agents. They can change dashboards and send data over the network.
 - On the web, `source_update` opens logs by URL or Cloud run only, not by file path.
 
 ## The `doglog` command

@@ -89,7 +89,7 @@ function ColorPicker({
 		// picking with the mouse
 		requestAnimationFrame(() => {
 			const swatch = anchor.current;
-			if (swatch && document.activeElement === swatch && !swatch.matches(':focus-visible')) {
+			if (swatch?.matches(':focus') === true && !swatch.matches(':focus-visible')) {
 				swatch.blur();
 			}
 		});

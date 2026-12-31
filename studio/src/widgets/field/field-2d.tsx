@@ -4,6 +4,7 @@ import * as stylex from '@stylexjs/stylex';
 import { useFieldTools } from './use-field-tools';
 import { type PointerEvent, useEffect, useEffectEvent, useId, useImperativeHandle, useState } from 'react';
 import { type Entry, useDataVersion } from '@/data/data-store';
+import { Overlays2d } from './overlays-2d';
 import { useCursorTime, usePlaying } from '@/timeline/timeline';
 import { setCameraMatch } from '@/widgets/field/camera-match';
 import { fieldValueAt } from '@/widgets/field/data';
@@ -11,6 +12,7 @@ import type { Field2dProps } from '@/widgets/field/field';
 import {
 	type FieldCoordinates,
 	type FieldPoint,
+	xAxisAngle,
 	coordinatesTransform,
 	fieldLayout,
 	orientedField,
@@ -247,6 +249,12 @@ export function Field2d({ annotations, bindings, options, paneId, viewToggle, po
 							<g transform="scale(1 -1)">
 								<g transform={coordinatesTransform(coordinates, season)}>
 									{fieldDrawings(bindings, valueOf, options['robot']!)}
+									<Overlays2d
+										value={options['overlays']}
+										time={time}
+										labelAngle={xAxisAngle(field, coordinates)}
+										interactive={!tool}
+									/>
 								</g>
 							</g>
 						</g>

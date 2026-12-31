@@ -82,4 +82,6 @@ export const frameStyles = stylex.create({
 		borderRadius: 0,
 		boxShadow: 'none',
 	},
+	// The timeline bar has the bottom safe area below it
+	aboveTimeline: { paddingBottom: 0 },
 });

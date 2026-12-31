@@ -81,3 +81,44 @@ test('only HTTPS and loopback servers can supply development manifests', () => {
 		expect(() => developmentUrl(url)).toThrow('HTTPS');
 	}
 });
+
+test('a background-only extension must include its worker bundle', () => {
+	const background = { entrypoint: './worker.js' };
+	const files = { 'manifest.json': strToU8(JSON.stringify({ ...metadata, background })) };
+	expect(() => unpackExtension(zipSync(files))).toThrow('missing "./worker.js"');
+	expect(unpackExtension(zipSync({ ...files, 'worker.js': strToU8('export default {}') })).manifest.background).toEqual(
+		background,
+	);
+	expect(manifestSchema.safeParse({ ...metadata, background: { entrypoint: '../escape.js' } }).success).toBe(false);
+});
+test('pages show a widget from the same extension, and a page-only widget has a page', () => {
+	const page = { id: 'review', name: 'Drive review', icon: 'chart-no-axes-combined', widget: 'wheel' };
+	const hidden = { ...widget, pageOnly: true };
+	expect(manifestSchema.parse({ ...manifest, widgets: [hidden], pages: [page] }).pages).toEqual([page]);
+	for (const invalid of [
+		{ pages: [{ ...page, widget: 'other' }] },
+		{ pages: [{ ...page, id: 'wheel' }] },
+		{ pages: [{ ...page, icon: './icon.svg' }] },
+		{ widgets: [hidden] },
+	]) {
+		expect(manifestSchema.safeParse({ ...manifest, ...invalid }).success).toBe(false);
+	}
+});
+test('commands declare which resources they handle, and intents or public access can replace a context', () => {
+	const command = { id: 'compare', name: 'Compare', entrypoint: 'compare.js', contexts: [] };
+	const parse = (rest: object) =>
+		manifestSchema.safeParse({ ...metadata, commands: [{ ...command, ...rest }] }).success;
+	const intent = { intent: 'visualize', resource: 'entry', types: ['struct:Pose2d'], name: '/Drive/*' };
+	expect(parse({})).toBe(false);
+	expect(parse({ public: false })).toBe(false);
+	expect(parse({ public: true })).toBe(true);
+	expect(parse({ intents: [intent, { intent: 'org.team581.drive/compare', resource: 'source' }] })).toBe(true);
+	for (const invalid of [
+		{ ...intent, intent: 'compare' },
+		{ ...intent, resource: 'source' },
+		{ ...intent, resource: 'widget' },
+		{ ...intent, types: [] },
+	]) {
+		expect(parse({ intents: [invalid] })).toBe(false);
+	}
+});

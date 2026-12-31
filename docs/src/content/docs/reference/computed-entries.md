@@ -7,6 +7,16 @@ A computed entry is a number, true or false, or a WPILib struct that DogLog Stud
 
 To try a formula on an existing log, [define a computed entry in Studio](/studio/computed-entries#in-studio).
 
+## Dashboard variables
+
+In a Studio dashboard formula, use `Variables.name` to read a number, boolean or string that an extension sets. For example, a widget can set `targetRPM` and a graph can show the resulting speed error.
+
+```text
+Shooter.ErrorRPM = Variables.targetRPM - Robot.Shooter.MeasuredRPM
+```
+
+The current value applies to the whole source. Changing it recalculates the error across the graph. An entry at the same path, such as `/Variables/targetRPM`, takes precedence. Studio treats missing variables, arrays, objects and `null` as missing inputs.
+
 ## Logging a computed entry
 
 Build a formula with the static methods on `Formula`, then log it with `DogLog.computed()`:

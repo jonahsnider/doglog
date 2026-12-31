@@ -29,7 +29,7 @@ import {
 	latestCloudProject,
 	loadCloudProjects,
 } from '@/three/cloud-robots';
-import type { ListProjectFolders, ReadProjectFile } from '@/three/robot-config';
+import type { ListProjectFolders, ReadProjectFile, RobotConfig } from '@/three/robot-config';
 import {
 	type DeviceNames,
 	defaultRobotDimensions,
@@ -51,6 +51,8 @@ export type RobotProject = {
 	readonly copy?: ProjectCopy;
 	/** The team's Cloud project, see the cloud-robot-projects spec */
 	readonly cloud?: CloudProject;
+	/** In an extension's frame, a robot whose files Studio reads, see `mirrorRobotProjects()` */
+	readonly mirrored?: { readonly readConfig: () => Promise<RobotConfig>; readonly readFile: ReadProjectFile };
 };
 
 /** The robots of one project folder */
@@ -326,6 +328,36 @@ async function readProjects(force: boolean): Promise<RefreshError[]> {
 	return errors;
 }
 
+let watchMirrored: (() => void) | undefined;
+
+/** Show Studio's robots in an extension's frame. `watch` is called when a widget first needs them. */
+export function mirrorRobotProjects(watch: (() => void) | undefined): void {
+	watchMirrored = watch;
+}
+
+export function setMirroredProjects(projects: readonly RobotProject[] | undefined, lastRobot = ''): void {
+	projectsStore.set(projects);
+	lastRobotStore.set(lastRobot);
+}
+
+/** Call `listener` when the robots change, or which one was picked last */
+export function subscribeRobotProjects(listener: () => void): () => void {
+	const subscriptions = [projectsStore.subscribe(listener), lastRobotStore.subscribe(listener)];
+	return () => {
+		for (const { unsubscribe } of subscriptions) {
+			unsubscribe();
+		}
+	};
+}
+
+/** The projects, loaded first if nothing has used them yet */
+export async function loadedRobotProjects(): Promise<readonly RobotProject[]> {
+	if (projectsStore.get() === undefined) {
+		await refreshRobotConfigs();
+	}
+	return getRobotProjects();
+}
+
 let loading = false;
 
 /**
@@ -333,7 +365,9 @@ let loading = false;
  * other windows may have added or removed some and their folders may have changed
  */
 export function watchRobotProjects(): void {
-	if (!loading) {
+	if (import.meta.env.VITE_DOGLOG_WIDGETS === '1') {
+		watchMirrored?.();
+	} else if (!loading) {
 		loading = true;
 		void refreshRobotConfigs();
 		window.addEventListener('focus', () => void refreshRobotConfigs());
@@ -365,6 +399,9 @@ export function getRobotProjects(): readonly RobotProject[] {
 	return projectsStore.get() ?? [];
 }
 
+/** The robot picked last on this device, see `getLastRobot()` */
+export const useLastRobot = (): string | undefined => useSelector(lastRobotStore, getLastRobot);
+
 /** The projects the user added, `undefined` while they load */
 export function useRobotProjects(): readonly RobotProject[] | undefined {
 	useEffect(watchRobotProjects, []);
@@ -391,15 +428,23 @@ export function useRobotProject(name: string, cloud = false): RobotProject | nul
 	return projects && (projects.find((project) => project.name === name) ?? null);
 }
 
+/** The config of a project's robot, `undefined` when its project's config doesn't have it anymore */
+export async function readRobotConfig(project: RobotProject): Promise<RobotConfig | undefined> {
+	if (project.mirrored) {
+		return project.mirrored.readConfig();
+	}
+	const { readRobotConfigs } = await import('@/three/robot-config');
+	return (await readRobotConfigs(projectFileReader(project))).find(({ name }) => name === project.name);
+}
+
 /** Dimensions by project, read from its config without loading its models, a project added again reads them again */
 const dimensionsByProject = new WeakMap<RobotProject, Promise<RobotDimensions>>();
 
 function dimensionsOf(project: RobotProject): Promise<RobotDimensions> {
 	let promise = dimensionsByProject.get(project);
 	if (promise === undefined) {
-		promise = import('@/three/robot-config')
-			.then(({ readRobotConfigs }) => readRobotConfigs(projectFileReader(project)))
-			.then((configs) => configs.find(({ name }) => name === project.name)?.dimensions ?? defaultRobotDimensions)
+		promise = readRobotConfig(project)
+			.then((config) => config?.dimensions ?? defaultRobotDimensions)
 			.catch(() => {
 				// The widgets drawing the robot say why its config can't be read, it's read again next time
 				dimensionsByProject.delete(project);
@@ -477,7 +522,10 @@ async function fileVersion({ path, handle }: RobotProject, file: string): Promis
 }
 
 export function projectFileReader(project: RobotProject): ReadProjectFile {
-	const { path, handle, cloud, copy } = project;
+	const { path, handle, cloud, copy, mirrored } = project;
+	if (mirrored) {
+		return mirrored.readFile;
+	}
 	if (copy) {
 		return (file) => readCopy(copy, file);
 	}

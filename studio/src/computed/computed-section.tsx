@@ -25,6 +25,7 @@ import {
 	useComputedEdit,
 } from '@/computed/editing';
 import { FadingScrollArea } from '@/components/fading-scroll-area';
+import { useDashboardVariables } from '@/dashboards/variables';
 import { useComputedEntries } from '@/dashboards/computed';
 import { DashboardIdContext } from '@/dashboards/panes';
 import { AppActionMenu, AppContextMenu, type MenuEntry } from '@/components/app-context-menu';
@@ -240,10 +241,11 @@ export function ComputedSection() {
 export function DashboardComputedEntries({ dashboardId }: { dashboardId: string }) {
 	// Every shown source calculates the computed entries this dashboard defines
 	const computed = useComputedEntries(dashboardId);
+	const variables = useDashboardVariables(dashboardId);
 	useEffect(() => {
-		setDefinedFormulas(computed);
-		return () => setDefinedFormulas(new Map());
-	}, [computed]);
+		setDefinedFormulas(computed, variables);
+	}, [computed, variables]);
+	useEffect(() => () => setDefinedFormulas(new Map()), []);
 
 	const edit = useComputedEdit();
 	return (

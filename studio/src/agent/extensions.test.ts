@@ -4,7 +4,7 @@ import { commands, platformCommands } from '@doglog/dashboards/agent/commands';
 import { createInputLayout } from '@doglog/dashboards/agent/layouts';
 import { updatePaneEdit } from '@doglog/dashboards/agent/layout-edits';
 import { describeLayout } from '@doglog/dashboards/agent/describe-layout';
-import { extensionWidgetType } from '@/agent/layout-context';
+import { extensionWidgetType } from '@/dashboards/layout-context';
 import { runAgentCommand } from '@/agent/registry';
 import { clearDiagnostics, reportDiagnostic } from '@/extensions/diagnostics';
 import type { Extension } from '@/extensions/manager';
@@ -81,4 +81,12 @@ test('extension widgets validate options and roles against the active manifest e
 	expect(describeLayout(update({ type, options: { limit: '5' } }), layoutContext, false, false)).toMatchObject({
 		widget: { options: { limit: '5' } },
 	});
+});
+
+test('agents cannot invoke an unavailable extension command', async () => {
+	const { result } = await runAgentCommand('extension_command_list', {});
+	expect(result).toEqual({ commands: [] });
+	await expect(runAgentCommand('extension_command_run', { id: 'missing/test', args: { shot: 1 } })).rejects.toThrow(
+		'unavailable to agents',
+	);
 });

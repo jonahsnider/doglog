@@ -47,8 +47,11 @@ function fileQuery(url: string) {
 	} as const;
 }
 
-// The standalone app reads every season directly from its bundle.
+// The standalone app reads every season directly from its bundle, and an extension's frame has to ask Studio for each file
 function bundled(season: FieldSeason): boolean {
+	if (import.meta.env.VITE_DOGLOG_WIDGETS === '1') {
+		return false;
+	}
 	return season === currentSeason || import.meta.env.VITE_DOGLOG_IOS_RENDERER === '1';
 }
 

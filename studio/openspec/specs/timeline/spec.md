@@ -634,3 +634,30 @@ Studio SHALL show timestamps and interpret typed timeline times as elapsed time 
 
 - **WHEN** the cursor is 65.5 seconds after the earliest visible start
 - **THEN** the time is shown as `1:05.50`
+
+### Requirement: Extension annotations on the timeline
+
+On web and desktop, Studio SHALL show named groups of extension annotations on the timeline. An annotation MUST have a label and a start time. It MAY have an end time at or after the start, a description and a six-digit hex color. Studio MUST show points and ranges on the same scale as the track, show their details on hover and seek to their start on click. Native phone apps and public embeds do not load extensions, so they have no extension annotations or controls.
+
+#### Scenario: Review a shot
+
+- **WHEN** a processor emits a point for a shot and a range for the subsequent recovery
+- **THEN** the timeline shows both marks without requiring an open widget
+- **AND** clicking the recovery range seeks to the start of recovery even when the timeline compresses idle time
+
+#### Scenario: Hide one group
+
+- **WHEN** the user hides a group in Timeline options
+- **THEN** Studio hides that extension's group across sources and producers in the window
+- **AND** other extensions' groups with the same name remain visible
+
+#### Scenario: Follow a source
+
+- **WHEN** the user adjusts a source's time offset or hides the source
+- **THEN** its annotations move or hide with it
+
+#### Scenario: Replace or remove annotations
+
+- **WHEN** a widget sets a named group for a source
+- **THEN** Studio replaces only that widget instance's annotations for the group and source
+- **AND** closing the source or unloading the producer removes its annotations without modifying the recording

@@ -16,6 +16,7 @@ import { maxLiveSamples, embeddedLogFormat, type SamplesTransfer, transferables 
 import { StreamingLogParser } from '@/data/stream-log';
 import { readParser, type ParserRequest } from './parser-port';
 import { isCompressedLog } from '@/data/compressed-log';
+import { identifyBytes, identifyFile, identifyStream, RecordingHasher } from '@/data/recording-id';
 
 /** A live session read back from its recording, with what's needed to continue writing it */
 export type RestoredLog = RestoredRecording & {
@@ -68,7 +69,7 @@ export type LogWorkerEntry = {
 /**
  * Messages posted by the worker, in order: `fetched` or `fetch-error` for a URL, `progress` while parsing/downloading,
  * then `schemas` and groups of `entries`. Indexed logs also send a `catalog` after the first group.
- * The worker ends with `done` or `error`.
+ * The worker ends with `error`, or with `done` and then `recording-id`, so hashing never delays showing the log.
  */
 export type LogWorkerMessage =
 	| { type: 'details'; details: RecordingDetails }
@@ -109,6 +110,8 @@ export type LogWorkerMessage =
 			/** For a live session's recording, the session it recorded. Times are on Studio's clock. */
 			restored: RestoredLog | undefined;
 	  }
+	/** The log's identity, `undefined` when it can't be identified by its contents */
+	| { type: 'recording-id'; id: string | undefined }
 	| { type: 'error'; message: string };
 
 /** Whether a widget or Studio reads an entry, from its name, see `LogPriority` */
@@ -282,6 +285,7 @@ async function postLog(
 	byteLength: number,
 	live: boolean,
 	priority: LogPriority,
+	identify: () => Promise<string | undefined>,
 	sent = new Set<string>(),
 ): Promise<void> {
 	const isPriority = priorityTest(priority);
@@ -343,6 +347,8 @@ async function postLog(
 		gaps,
 		restored,
 	} satisfies LogWorkerMessage);
+	const id = await identify().catch(() => undefined);
+	postMessage({ type: 'recording-id', id } satisfies LogWorkerMessage);
 	// Instead of the main thread terminating it, which takes a few milliseconds of the frame that adds the log's entries
 	close();
 }
@@ -365,6 +371,8 @@ class StreamSession {
 	private decodeDone: Promise<void> | undefined;
 	private decodeError: string | undefined;
 	private ended = false;
+	private readonly hasher = new RecordingHasher();
+	private readonly identify = () => this.hasher.finish();
 
 	constructor(totalBytes: number | undefined, priority: LogPriority) {
 		this.totalBytes = totalBytes;
@@ -437,6 +445,7 @@ class StreamSession {
 		}
 		this.raw!.set(chunk, this.decompressedBytes);
 		this.decompressedBytes = end;
+		this.hasher.push(chunk);
 		if (this.mode === 'revlog') {
 			return;
 		}
@@ -473,6 +482,7 @@ class StreamSession {
 					write: (value) => {
 						if (value.byteLength > 0) {
 							this.decompressedBytes += value.byteLength;
+							this.hasher.push(value);
 							parser.push(value);
 						}
 					},
@@ -496,14 +506,26 @@ class StreamSession {
 				if (this.decompressedBytes === 0 && this.decodeError !== undefined) {
 					throw new Error(`Couldn't decompress it: ${this.decodeError}`);
 				}
-				await postLog(readLog(this.streamParser!.finish()), this.decompressedBytes, false, this.priority);
+				await postLog(
+					readLog(this.streamParser!.finish()),
+					this.decompressedBytes,
+					false,
+					this.priority,
+					this.identify,
+				);
 			} else if (this.mode === 'revlog') {
 				const log = new builtinParsers.revlog.Reader(this.raw!.subarray(0, this.decompressedBytes), (progress) => {
 					postMessage({ type: 'progress', progress } satisfies LogWorkerMessage);
 				});
-				await postLog(log, this.decompressedBytes, false, this.priority);
+				await postLog(log, this.decompressedBytes, false, this.priority, this.identify);
 			} else {
-				await postLog(new builtinParsers.wpilog.Reader(this.indexer), this.decompressedBytes, false, this.priority);
+				await postLog(
+					new builtinParsers.wpilog.Reader(this.indexer),
+					this.decompressedBytes,
+					false,
+					this.priority,
+					this.identify,
+				);
 			}
 		} catch (error) {
 			postMessage({
@@ -560,6 +582,17 @@ async function downloadLog(url: string, priority: LogPriority): Promise<void> {
 	await session.finish();
 }
 
+/** Identify a recording an extension's parser reads */
+function identifyInput(contents: ParserRequest['contents']) {
+	if (contents instanceof File) {
+		const id = identifyFile(contents);
+		id.catch(() => {});
+		return { contents, identify: () => id };
+	}
+	const { stream, id } = identifyStream(contents);
+	return { contents: stream, identify: id };
+}
+
 async function handleRequest(request: LogWorkerRequest): Promise<void> {
 	switch (request.kind) {
 		case 'parser-formats':
@@ -569,8 +602,9 @@ async function handleRequest(request: LogWorkerRequest): Promise<void> {
 			try {
 				const priority = priorityTest(request.priority);
 				const sent = new Set<string>();
+				const { contents, identify } = identifyInput(request.contents);
 				const parsed = await readParser(
-					request,
+					{ ...request, contents },
 					priority,
 					(progress) => postMessage({ type: 'progress', progress } satisfies LogWorkerMessage),
 					(message) => postMessage({ type: 'warning', message } satisfies LogWorkerMessage),
@@ -589,6 +623,7 @@ async function handleRequest(request: LogWorkerRequest): Promise<void> {
 					request.contents instanceof File ? request.contents.size : 0,
 					false,
 					request.priority,
+					identify,
 					sent,
 				);
 			} catch (error) {
@@ -614,6 +649,10 @@ async function handleRequest(request: LogWorkerRequest): Promise<void> {
 				const onProgress = (progress: number) => {
 					postMessage({ type: 'progress', progress } satisfies LogWorkerMessage);
 				};
+				// Hashed while the log is read. A live session's recording is still being written.
+				const id = request.live ? Promise.resolve(undefined) : identifyBytes(bytes);
+				// Handled once the log is sent, or never when it can't be read
+				id.catch(() => {});
 				let log: ReadingLog;
 				if (request.format !== 'wpilog') {
 					log = new builtinParsers.revlog.Reader(bytes, onProgress);
@@ -626,7 +665,7 @@ async function handleRequest(request: LogWorkerRequest): Promise<void> {
 					indexer.scan(bytes);
 					log = new builtinParsers.wpilog.Reader(indexer, onProgress);
 				}
-				await postLog(log, bytes.byteLength, request.live, request.priority);
+				await postLog(log, bytes.byteLength, request.live, request.priority, () => id);
 			} catch (error) {
 				postMessage({
 					type: 'error',

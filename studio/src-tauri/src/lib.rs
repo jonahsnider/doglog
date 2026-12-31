@@ -139,6 +139,11 @@ fn handle_deep_link(app: &AppHandle, url: &tauri::Url) {
             // Still percent-encoded, the frontend's routes decode it
             open_link(app, format!("/{host}{}", url.path()));
         }
+        // Extensions keep what their pages show in the query too, and links to resources keep all of it there
+        Some(host @ ("extensions" | "resource")) => {
+            let query = url.query().map(|query| format!("?{query}")).unwrap_or_default();
+            open_link(app, format!("/{host}{}{query}", url.path()));
+        }
         Some("cloud")
             if url.path().is_empty()
                 && url.username().is_empty()

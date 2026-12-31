@@ -43,6 +43,8 @@ export type LoadLogCallbacks = {
 	 */
 	onLoaded: (unread: UnreadEnd | undefined, restored: RestoredLog | undefined, recovered: boolean) => void;
 	onError: (message: string) => void;
+	/** Called around when the log is loaded with what identifies its contents, or `undefined` when nothing can */
+	onRecordingId?: (id: string | undefined) => void;
 };
 
 export type LogStreamHandle = {
@@ -55,10 +57,11 @@ export type LogStreamHandle = {
 /** Add the entries `worker` reads to `data` */
 export function attachLogWorker(
 	data: DataSet,
-	{ onProgress, onLoaded, onError, onWarning, onDetails }: LoadLogCallbacks,
+	{ onProgress, onLoaded, onError, onWarning, onDetails, onRecordingId }: LoadLogCallbacks,
 	worker = startLogWorker(),
 ): { worker: Worker; stop: () => void } {
 	let stopped = false;
+	let done = false;
 	const controller = new AbortController();
 	const selections = new Map<string, Promise<string | undefined>>();
 	const suffixes = parserExtensions();
@@ -71,7 +74,10 @@ export function attachLogWorker(
 		stopped = true;
 		controller.abort();
 		unsubscribe?.();
-		worker.terminate();
+		// A worker that sent the whole log only has its ID left to send, then closes itself
+		if (!done) {
+			worker.terminate();
+		}
 	};
 
 	// Added together once loaded, since adding them one at a time redraws widgets and the entry browser for each
@@ -86,6 +92,10 @@ export function attachLogWorker(
 		}
 	};
 	worker.addEventListener('message', (event: MessageEvent<LogWorkerMessage>) => {
+		if (event.data.type === 'recording-id') {
+			onRecordingId?.(event.data.id);
+			return;
+		}
 		if (stopped) {
 			return;
 		}
@@ -138,7 +148,7 @@ export function attachLogWorker(
 				}
 				break;
 			case 'done': {
-				// The worker closes itself
+				done = true;
 				stopped = true;
 				controller.abort();
 				unsubscribe?.();

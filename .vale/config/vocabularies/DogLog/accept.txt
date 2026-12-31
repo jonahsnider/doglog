@@ -1,10 +1,13 @@
 (?i)bootable
+Astryx
 CANcoder
 drivebase
 Esc
 [Gg]amepads?
 iCloud
 LEDs?
+Lucide
+Meshopt
 Onshape
 rio
 roboRIO(?:'s)?

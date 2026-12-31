@@ -2,7 +2,7 @@ import { liveTime } from '@/data/data-store';
 import { sourceState } from '@/data/source-store';
 import { recordTuning } from './history';
 import type { Entry } from '@/data/data-store';
-import { FieldEntry } from '@/data/field-entry';
+import { isTopic } from '@/tuning/is-topic';
 import { setLiveValue } from '@/data/live-connection';
 import type { NtPublishType, NtValue } from '@/nt/client';
 import { inferUnit } from '@doglog/dashboards/data/units';
@@ -57,7 +57,7 @@ export function findTunables(entries: readonly Entry[]): Tunable[] {
 	return entries.flatMap((entry) => {
 		const path = tunablePath(entry);
 		const scalarType = scalarTypeOf(entry.type);
-		if (path === undefined || scalarType === undefined || entry instanceof FieldEntry) {
+		if (path === undefined || scalarType === undefined || !isTopic(entry)) {
 			return [];
 		}
 
@@ -205,6 +205,7 @@ export async function applyTunables(
 	for (const tunable of changed) {
 		const { entry } = tunable;
 		if (
+			!isTopic(entry) ||
 			entry.metadata['mutable'] === false ||
 			tunablePath(entry) === undefined ||
 			!fitsTunable(tunable, staged[entry.name]) ||

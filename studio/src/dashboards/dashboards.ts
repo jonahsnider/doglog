@@ -180,7 +180,8 @@ const store = createAtom<Dashboard[]>([]);
 const visibleStore = createAtom<Dashboard[]>([]);
 
 function readRows(scope: string | undefined): SidebarRow[] {
-	if (isGuest(scope) && bridgeScope() !== undefined) {
+	// Widgets in an extension's frame are given what they show, and have no dashboards of their own
+	if (import.meta.env.VITE_DOGLOG_WIDGETS === '1' || (isGuest(scope) && bridgeScope() !== undefined)) {
 		return [];
 	}
 	return readTree(scope, openIdsIn(scope)).map((row) => Object.assign(row, { scope }));

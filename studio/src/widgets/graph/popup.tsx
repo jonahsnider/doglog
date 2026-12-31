@@ -2,6 +2,7 @@ import { popupStyles } from '../popup.stylex';
 import * as stylex from '@stylexjs/stylex';
 import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { useOverlayRoot } from '@/lib/overlay-root';
 import type { PointerAt } from '@/widgets/graph/tooltip-side';
 
 /** Where the area between the y-axes and the top of the graph are in the window */
@@ -36,6 +37,7 @@ export function Popup({
 	const bottomEdge = bounds ? `${bounds.bottom}px` : '100vh';
 	const minX = (bounds?.left ?? 0) + windowMargin - left;
 	const minY = (bounds?.top ?? 0) + windowMargin - y;
+	const overlayRoot = useOverlayRoot();
 	return createPortal(
 		<div
 			{...stylex.props(popupStyles.popup, styles.position)}
@@ -52,6 +54,6 @@ export function Popup({
 		>
 			{children}
 		</div>,
-		document.body,
+		overlayRoot,
 	);
 }

@@ -1,3 +1,4 @@
+import { eventColor, eventKey, isAlert, type TimelineEvent } from './timeline-events';
 import { colorVars, radiusVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import { useIsPresent } from 'motion/react';
@@ -8,6 +9,15 @@ import { useBarTime } from '@/timeline/timeline';
 import { useZoomedRange } from '@/widgets/graph/view';
 
 const styles = stylex.create({
+	event: {
+		position: 'absolute',
+		top: 0,
+		height: 6,
+		borderRadius: radiusVars['--radius-full'],
+	},
+
+	annotation: { top: 'var(--annotation-offset, 0px)' },
+	point: { translate: '-50% 0' },
 	playhead: { position: 'absolute', inset: 0, pointerEvents: 'none' },
 	zoomed: {
 		position: 'absolute',
@@ -17,7 +27,9 @@ const styles = stylex.create({
 		boxShadow: `inset 0 0 0 1px ${colorVars['--color-border-emphasized']}`,
 		pointerEvents: 'none',
 	},
+	// Under the pointer, so it would take clicks from the annotations it crosses
 	hover: {
+		pointerEvents: 'none',
 		position: 'absolute',
 		insetBlock: 0,
 		width: 1,
@@ -75,6 +87,38 @@ export function GraphMarks({ scale, hoverTime }: { scale: TimeScale; hoverTime: 
 				/>
 			)}
 			<VideoRange scale={scale} />
+		</>
+	);
+}
+
+export function EventMarks({
+	items,
+	toPercent,
+}: {
+	items: readonly TimelineEvent[];
+	toPercent: (time: number) => number;
+}) {
+	return (
+		<>
+			{items.map((item) => {
+				const alert = isAlert(item);
+				return (
+					<div
+						key={eventKey(item)}
+						data-annotation-start={alert ? undefined : item.start}
+						{...stylex.props(
+							styles.event,
+							!alert && styles.annotation,
+							!alert && item.start === item.end && styles.point,
+						)}
+						style={{
+							left: `${toPercent(item.start)}%`,
+							width: `max(0.375rem, ${toPercent(item.end) - toPercent(item.start)}%)`,
+							backgroundColor: eventColor(item),
+						}}
+					/>
+				);
+			})}
 		</>
 	);
 }

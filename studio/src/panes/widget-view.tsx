@@ -1,9 +1,7 @@
 import { useDroppable } from '@dnd-kit/react';
 import { widgetFade } from '@/widgets/widget-fade.stylex';
 import * as stylex from '@stylexjs/stylex';
-import TriangleAlertIcon from 'lucide-react/icons/triangle-exclamation-point';
-import { Component, type ReactNode, Suspense, use, useState } from 'react';
-import { Button } from '@astryxdesign/core/Button';
+import { type ReactNode, Suspense, use, useState } from 'react';
 import {
 	connectBindings,
 	disconnectBindings,
@@ -18,7 +16,8 @@ import { useEditingPane } from '@/entries/editing';
 import { nativeEntryBrowser } from '@/entries/native-browser';
 import { DropFeedback } from '@/panes/drop-feedback';
 import { GraphControls } from '@/widgets/graph/graph-controls';
-import { NoEntries, WidgetEmpty, WidgetLoading } from '@/widgets/widget-empty';
+import { NoEntries, WidgetLoading } from '@/widgets/widget-empty';
+import { WidgetErrorBoundary } from '@/widgets/widget-error-boundary';
 import { bindingAppearance } from '@/panes/binding-appearance';
 import { setWidgetOption } from '@doglog/dashboards/widgets/options';
 import type { WidgetBinding, WidgetType } from '@/widgets/widget-type';
@@ -118,30 +117,4 @@ export function WidgetView({
 			<DropFeedback paneId={paneId} type={type} bindings={bindings} />
 		</div>
 	);
-}
-
-type ErrorBoundaryState = { failed: boolean; resetKey: unknown };
-
-/** Shows a fallback until the user tries again or `resetKey` changes */
-class WidgetErrorBoundary extends Component<{ resetKey: unknown; children: ReactNode }, ErrorBoundaryState> {
-	override state: ErrorBoundaryState = { failed: false, resetKey: this.props.resetKey };
-
-	static getDerivedStateFromError(): Partial<ErrorBoundaryState> {
-		return { failed: true };
-	}
-
-	static getDerivedStateFromProps(props: { resetKey: unknown }, state: ErrorBoundaryState): ErrorBoundaryState | null {
-		return props.resetKey === state.resetKey ? null : { failed: false, resetKey: props.resetKey };
-	}
-
-	override render() {
-		if (!this.state.failed) {
-			return this.props.children;
-		}
-		return (
-			<WidgetEmpty icon={<TriangleAlertIcon />} title="Couldn’t display this widget">
-				<Button label="Try again" onClick={() => this.setState({ failed: false })} />
-			</WidgetEmpty>
-		);
-	}
 }

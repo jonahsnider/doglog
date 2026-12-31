@@ -10,6 +10,7 @@ import {
 	publishExtension,
 	removeExtension,
 } from '@/extensions/manager';
+import { pagePath } from '@/extensions/pages';
 
 function describe({ key, manifest, source, active, error }: Extension) {
 	const { id, name, version, widgets } = manifest;
@@ -26,7 +27,8 @@ function describe({ key, manifest, source, active, error }: Extension) {
 			name: parser.name,
 			extensions: parser.extensions,
 		})),
-		widgets: widgets.map((widget) => `${id}/${widget.id}`),
+		widgets: widgets.filter((widget) => widget.pageOnly !== true).map((widget) => `${id}/${widget.id}`),
+		pages: manifest.pages?.map((page) => ({ id: page.id, name: page.name, path: pagePath(id, page.id) })),
 	};
 }
 
@@ -57,6 +59,14 @@ export const extensionHandlers: ExtensionHandlers = {
 	extension_publish: ({ key }) => publishExtension(requireExtension(key, 'local').key),
 	extension_connect: ({ url }) => connectExtension(url),
 	extension_disconnect: ({ key }) => removeExtension(requireExtension(key, 'development').key),
+	extension_command_list: async () => {
+		const { listExtensionCommands } = await import('@/extensions/commands');
+		return { commands: listExtensionCommands() };
+	},
+	extension_command_run: async ({ id, args }) => {
+		const { runExtensionCommand } = await import('@/extensions/commands');
+		return { result: await runExtensionCommand(id, args) };
+	},
 	extension_diagnostics: ({ key, paneId }) => ({
 		diagnostics: getDiagnostics().filter(
 			(item) => (key === undefined || item.key === key) && (paneId === undefined || item.paneId === paneId),

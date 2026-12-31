@@ -266,7 +266,7 @@ Each Studio tab and window SHALL be titled after what it shows, so they can be t
 
 ### Requirement: Pages section
 
-The pages section SHALL show Logs and Cloud.
+The pages section SHALL show Logs and Cloud, then the pages of active extensions that the user hasn't hidden, sorted by extension name (see the extensions spec).
 
 Settings and the Logs sync overview SHALL use the same centered page column and side padding so their headings line up when switching pages. Settings panels SHALL have a narrower maximum width and stay aligned with the start of the heading. Each heading and its actions MUST stay visible while the content scrolls.
 
@@ -319,7 +319,7 @@ Selecting a page or dashboard SHALL mark it as the selected sidebar item right a
 
 ### Requirement: Reopen the last page
 
-Opening the desktop app or installed web app to its start page SHALL show the page or dashboard the user was last on in any of its windows. Only dashboards, Logs, the robot editor, Settings, and Cloud MUST be remembered, not pages that act on a link. Visits to the start page from inside Studio MUST still show the first dashboard. The website MUST NOT reopen the last page, and pages visited on it MUST NOT change where the installed web app reopens.
+Opening the desktop app or installed web app to its start page SHALL show the page or dashboard the user was last on in any of its windows. Only dashboards, Logs, the robot editor, Settings, Cloud, and extension pages with their path and query MUST be remembered, not pages that act on a link. Visits to the start page from inside Studio MUST still show the first dashboard. The website MUST NOT reopen the last page, and pages visited on it MUST NOT change where the installed web app reopens.
 
 #### Scenario: Reopen Studio on Logs
 

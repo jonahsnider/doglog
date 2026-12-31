@@ -10,6 +10,7 @@ import { prepareLogWorker } from '@/data/start-log-worker';
 import {
 	addRecentLog,
 	addRecentLogHandle,
+	rememberRecordingPath,
 	removeRecentLog,
 	removeRecentLogHandle,
 	supportsFileHandles,
@@ -74,7 +75,16 @@ async function openInOrder<T>(items: readonly T[], open: (item: T) => Promise<un
 	await items.reduce<Promise<unknown>>((previous, item) => previous.then(() => open(item)), Promise.resolve());
 }
 
-async function openLogHandle(handle: FileSystemFileHandle): Promise<void> {
+/** Open a file. `recordingId` never resolves when a log with its name was already open. */
+function openIdentified(file: File): { opened: Promise<boolean>; recordingId: Promise<string> } {
+	let identified!: (id: string) => void;
+	const recordingId = new Promise<string>((resolve) => {
+		identified = resolve;
+	});
+	return { opened: openLog(file, undefined, identified), recordingId };
+}
+
+export async function openLogHandle(handle: FileSystemFileHandle): Promise<void> {
 	let file: File;
 	try {
 		file = await handle.getFile();
@@ -84,8 +94,9 @@ async function openLogHandle(handle: FileSystemFileHandle): Promise<void> {
 		toastManager.add({ type: 'error', title: `Couldn't open ${handle.name}`, description: String(error) });
 		return;
 	}
-	if (await openLog(file)) {
-		void addRecentLogHandle(handle);
+	const { opened, recordingId } = openIdentified(file);
+	if (await opened) {
+		void addRecentLogHandle(handle, recordingId);
 	}
 }
 
@@ -177,7 +188,7 @@ export async function openLogPath(
 	}
 	// Wait before checking the name, since an extension may handle .hoot files.
 	await parsersReady();
-	const pending = openPendingLog(path.split(/[/\\]/u).at(-1)!, onError, run);
+	const pending = openPendingLog(path.split(/[/\\]/u).at(-1)!, onError, run, (id) => rememberRecordingPath(id, path));
 	if (pending === null) {
 		return false;
 	}
@@ -344,12 +355,13 @@ export function handleLogFileDrop(event: DragEvent, offerModel: (file: File) => 
 }
 
 async function openDroppedLog(file: File, handle: Promise<FileSystemHandle | null> | undefined): Promise<void> {
-	if (!(await openLog(file))) {
+	const { opened, recordingId } = openIdentified(file);
+	if (!(await opened)) {
 		return;
 	}
 	const resolved = await handle;
 	if (resolved && resolved instanceof FileSystemFileHandle) {
-		await addRecentLogHandle(resolved);
+		void addRecentLogHandle(resolved, recordingId);
 	}
 }
 

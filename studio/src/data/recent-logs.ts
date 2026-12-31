@@ -1,7 +1,7 @@
 import { useSelector } from '@tanstack/react-store';
 import { createAtom } from '@tanstack/store';
 import { invoke } from '@tauri-apps/api/core';
-import { get, set } from 'idb-keyval';
+import { get, set, update } from 'idb-keyval';
 import * as z from 'zod';
 import { createPersistedAtom } from '@/lib/persisted-store';
 import { createId } from '@doglog/dashboards/lib/random-id';
@@ -36,8 +36,28 @@ export function removeRecentLog(path: string): void {
 	recentLogsStore.set((paths) => paths.filter((other) => other !== path));
 }
 
+/** Where the desktop app last read each recording, newest first, to open references to one that was closed */
+const recordingPathsStore = createPersistedAtom(
+	'recording-paths',
+	z.array(z.object({ id: z.string(), path: z.string() })).catch([]),
+	[],
+	{ saveInitial: false },
+);
+
+export function rememberRecordingPath(id: string, path: string): void {
+	recordingPathsStore.set((saved) =>
+		[{ id, path }, ...saved.filter((other) => other.id !== id && other.path !== path)].slice(0, 200),
+	);
+}
+
+/** Where a recording was last read, which can have another file by now */
+export function recordingPath(id: string): string | undefined {
+	return recordingPathsStore.get().find((saved) => saved.id === id)?.path;
+}
+
 export function clearRecentLogs(): void {
 	recentLogsStore.set([]);
+	recordingPathsStore.set([]);
 	if (STUDIO_DESKTOP) {
 		void invoke('clear_recent_logs');
 	}
@@ -56,6 +76,8 @@ interface RecentLogHandle {
 	/** Handles don't have an ID or path to tell them apart */
 	id: string;
 	handle: FileSystemFileHandle;
+	/** What identifies its contents, once they were read */
+	recordingId?: string;
 }
 
 /** The logs the web app opened most recently, newest first */
@@ -86,9 +108,21 @@ async function saveRecentLogHandles(handles: readonly RecentLogHandle[]): Promis
 	recentLogHandlesStore.set(handles);
 }
 
-export async function addRecentLogHandle(handle: FileSystemFileHandle): Promise<void> {
-	const recent = { id: createId(), handle };
+/** `recordingId` never resolves for a file that can't be identified by its contents */
+export async function addRecentLogHandle(handle: FileSystemFileHandle, recordingId: Promise<string>): Promise<void> {
+	const recent: RecentLogHandle = { id: createId(), handle };
 	await saveRecentLogHandles([recent, ...(await otherHandles(handle))].slice(0, maxRecentLogs));
+	const id = await recordingId;
+	await update<RecentLogHandle[]>(handlesKey, (handles = []) =>
+		handles.map((other) => (other.id === recent.id ? { ...other, recordingId: id } : other)),
+	);
+	await loadRecentLogHandles();
+}
+
+/** The recent log with a recording's contents, when the web app can still read it */
+export async function recordingHandle(id: string): Promise<FileSystemFileHandle | undefined> {
+	const handles = supportsFileHandles ? await get<RecentLogHandle[]>(handlesKey) : undefined;
+	return handles?.find((recent) => recent.recordingId === id)?.handle;
 }
 
 export async function removeRecentLogHandle(handle: FileSystemFileHandle): Promise<void> {

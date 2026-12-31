@@ -92,7 +92,7 @@ const kindIcons: Record<EntryKind, LucideIcon> = {
 };
 
 /** Icon for an entry type, ex. `#` for `int64` */
-function EntryTypeIcon({ type, className }: { type: string; className?: string | undefined }) {
+export function EntryTypeIcon({ type, className }: { type: string; className?: string | undefined }) {
 	let icon: LucideIcon;
 	if (type === 'json') {
 		icon = BracesIcon;

@@ -5,6 +5,9 @@
 /assets/field-*
   Access-Control-Allow-Origin: *
 
+/widgets/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
 /embed/assets/*
   Cache-Control: public, max-age=31536000, immutable
 
