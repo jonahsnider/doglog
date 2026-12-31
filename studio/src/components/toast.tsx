@@ -50,6 +50,10 @@ export const toastManager = {
 			toast.dismiss(id);
 		}
 	},
+	/** Whether a toast is still open. Its timeout pauses while Studio is hidden or the user hovers over it. */
+	isOpen(id: string): boolean {
+		return pendingToasts?.has(id) ?? toast.getToasts().some((shown) => shown.id === id);
+	},
 };
 
 export function flushPendingToasts(): void {

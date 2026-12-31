@@ -11,6 +11,7 @@ import { startProcessors } from './extensions/processors';
 import { startExtensions } from './extensions/manager';
 import { createStudioHistory } from './extensions/page-links';
 import { extensionsReady } from './extensions/pages';
+import { startUpdateToasts } from './extensions/update-toast';
 import { serveAgents } from './agent/desktop.ts';
 import { setAppRouter } from './lib/app-router.ts';
 import { registerWebMcpTools } from './agent/webmcp.ts';
@@ -87,6 +88,7 @@ if (!embedded && !iosCloud) {
 	if (!STUDIO_SYSTEMCORE) {
 		if (supportsExtensions) {
 			startProcessors();
+			startUpdateToasts();
 		}
 		void startExtensions()
 			.catch(Sentry.captureException)

@@ -258,6 +258,26 @@ Any member SHALL be able to explicitly publish, update or remove an extension us
 - **THEN** connected members automatically download the validated package for use on personal and shared dashboards
 - **AND** the cached package works offline until removed or the user leaves the team or signs out
 
+### Requirement: Announce automatic updates
+
+Studio SHALL show a brief notification when a team or managed extension that is active on this device automatically changes to another version. The notification MUST NOT take focus or require a response. Updates that arrive while it is showing SHALL share it. Studio MUST NOT announce first installations, failed updates, packages whose version is unchanged, or extensions that are disabled or overridden by another copy.
+
+#### Scenario: One extension updates
+
+- **GIVEN** a member has version 1.3.0 of the team's Swerve Drive extension
+- **WHEN** Studio finishes updating it to 1.4.0
+- **THEN** a notification says "Swerve Drive updated to v1.4.0"
+
+#### Scenario: Several extensions update together
+
+- **WHEN** three extensions update in quick succession
+- **THEN** a single notification says "3 extensions updated"
+
+#### Scenario: Publish from this device
+
+- **WHEN** a member publishes a new version of their local extension
+- **THEN** Studio doesn't announce the update on that device, since the local copy stays active
+
 ### Requirement: Manage widgets with agents
 
 Studio SHALL let agents inspect extensions and their pages, register and disconnect development servers, install local packages where file access is available, publish, remove and inspect bounded diagnostics. Existing dashboard commands SHALL accept active custom widget types.

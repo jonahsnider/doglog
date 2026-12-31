@@ -59,7 +59,7 @@ Cloud SHALL grant access per extension and immutable Cloud team ID. Only current
 
 ### Requirement: Synchronize managed installations
 
-Studio SHALL subscribe to assignments, verify hashes, validate archives and check compatibility before replacing a package. Successful changes SHALL take effect silently for subsequent uses without interrupting an active parse. Studio SHALL preserve dashboard configuration and extension state.
+Studio SHALL subscribe to assignments, verify hashes, validate archives and check compatibility before replacing a package. Successful changes SHALL take effect for subsequent uses without interrupting log playback or an active parse. Studio SHALL announce updates as described in the extensions spec. Studio SHALL preserve dashboard configuration and extension state.
 
 #### Scenario: Update fails
 
