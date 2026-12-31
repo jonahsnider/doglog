@@ -28,6 +28,12 @@ const styles = stylex.create({
 			'@media (min-width: 64rem)': '14rem minmax(0, 1fr)',
 		},
 	},
+	// Stays in view beside a long section's content. The page's padding already insets it from the top.
+	sectionHeader: {
+		position: { default: null, '@media (min-width: 64rem)': 'sticky' },
+		top: 0,
+		alignSelf: 'start',
+	},
 });
 
 // A parent path also matches the child route. Only mark the actual page as current.
@@ -101,7 +107,7 @@ export function UtilityPageSection({
 }) {
 	return (
 		<section id={id} {...stylex.props(styles.section)}>
-			<VStack gap={1}>
+			<VStack gap={1} xstyle={styles.sectionHeader}>
 				<Heading level={2}>{title}</Heading>
 				{description !== undefined && (
 					<Text type="supporting" color="secondary">

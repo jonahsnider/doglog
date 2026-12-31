@@ -8,13 +8,20 @@ Define the Settings page, where users configure Studio and see which version is 
 
 ### Requirement: Settings sections
 
-Settings SHALL show the available sections in this order: Robot, Simulator, Robot projects, Extensions, Appearance, Preferred units, Accessibility, Sharing (when signed out of Cloud), and System. Each section SHALL have its description beside its settings on wide windows and above them on narrow ones.
+Settings SHALL show the available sections in this order: Robot, Simulator, Robot projects, Extensions, Appearance, Preferred units, Accessibility, Sharing (when signed out of Cloud), and System. Each section SHALL have its description beside its settings on wide windows and above them on narrow ones. On wide windows, the section's title and description SHALL stay in view while its settings scroll past.
 
 #### Scenario: Find the theme
 
 - **WHEN** the user opens Settings
 - **THEN** the theme and theme color settings are under Appearance
 - **AND** the high contrast, visualization colors, and reduce motion settings are under Accessibility
+
+#### Scenario: Scroll through a long section
+
+- **GIVEN** a wide window
+- **WHEN** the user scrolls partway through the Simulator section
+- **THEN** its title and description stay at the top of the page beside its settings
+- **AND** they scroll away with the end of the section
 
 ### Requirement: Settings navigation
 
