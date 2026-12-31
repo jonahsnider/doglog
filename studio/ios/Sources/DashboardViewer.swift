@@ -83,7 +83,14 @@ struct DashboardViewer: View {
   @State private var shown: Display?
   @State private var resize: PaneResize?
   @State private var options: WidgetOptions?
+  /// The zoomed pane that headers, notes and empty panes are placed for. It changes once the renderer's panes have slid.
+  @State private var placedZoom: String?
+  @State private var placedPanes: [String] = []
+  /// Views over the renderer can't keep up with its panes, so it draws what's in them itself while they slide.
+  @State private var sliding = false
+  @State private var paneStates = PaneStates()
   private var zoomed: String? { splitView ? dashboard.zoomed : nil }
+  private var reduceMotion: Bool { preferences.reduceMotion || preferences.systemReduceMotion }
   private var canResize: Bool { splitView && zoomed == nil && !locked && !preview }
   private var panels: [DashboardPane] { dashboard.panes ?? [] }
   private var pane: DashboardPane? { dashboard.activePane }
@@ -223,7 +230,10 @@ struct DashboardViewer: View {
       .navigationBarTitleDisplayMode(.inline)
       .toolbar { viewerToolbar }
       // The phone layout can select another pane without restoring the zoomed one.
-      .onChange(of: zoomed, initial: true) { if let zoomed, zoomed != pane?.id { focus(zoomed) } }
+      .onChange(of: zoomed, initial: true) {
+        if let zoomed, zoomed != pane?.id { focus(zoomed) }
+        if !loaded { placeZoom() }
+      }
       .onChange(of: canResize) { if !canResize { resize = nil } }
       .onChange(of: dashboard.id) { resize = nil }
       .onChange(of: resize == nil) {
@@ -269,16 +279,82 @@ struct DashboardViewer: View {
       .task(id: display) { await showDashboard(display) }
   }
 
+  /// How the renderer draws headers, notes and empty panes while they slide, see `NativeLook`.
+  private var look: [String: Any] {
+    let traits = renderer.view.traitCollection
+    // Headers stop growing at this size
+    let largest = UIContentSizeCategory.extraExtraExtraLarge
+    let category = traits.preferredContentSizeCategory
+    let headerTraits = UITraitCollection(preferredContentSizeCategory: category > largest ? largest : category)
+    func size(_ style: UIFont.TextStyle, _ traits: UITraitCollection) -> [String: CGFloat] {
+      let font = UIFont.preferredFont(forTextStyle: style, compatibleWith: traits)
+      return ["size": font.pointSize, "line": font.lineHeight, "spacing": 0]
+    }
+    func symbol(_ name: String, _ font: UIFont) -> [String: Any] {
+      let image =
+        UIImage(systemName: name, withConfiguration: UIImage.SymbolConfiguration(font: font))
+        ?? UIImage()
+      let png = UIGraphicsImageRenderer(size: image.size).pngData { _ in image.draw(at: .zero) }
+      return [
+        "src": "data:image/png;base64,\(png.base64EncodedString())", "width": image.size.width,
+        "height": image.size.height,
+      ]
+    }
+    let buttonFont = UIFont.preferredFont(forTextStyle: .body, compatibleWith: headerTraits)
+    var (red, green, blue, alpha) = (CGFloat(), CGFloat(), CGFloat(), CGFloat())
+    UIColor(Color.accentColor).resolvedColor(with: traits).getRed(&red, green: &green, blue: &blue, alpha: &alpha)
+    return [
+      "zoomed": zoomed != nil, "notes": dashboard.notes ?? "",
+      "panes": paneStates.panes.mapValues { ["scroll": $0.scroll, "notes": $0.notes as Any?].compactMapValues { $0 } },
+      "accent": "rgb(\(red * 255) \(green * 255) \(blue * 255))",
+      "symbols": [
+        "options": symbol("gearshape", buttonFont), "zoom": symbol("arrow.up.left.and.arrow.down.right", buttonFont),
+        "restore": symbol("arrow.down.right.and.arrow.up.left", buttonFont),
+        "lock": symbol(
+          "lock", UIFont.systemFont(ofSize: UIFontMetrics.default.scaledValue(for: 40, compatibleWith: traits))),
+      ],
+      "sizes": [
+        "icon": UIFontMetrics(forTextStyle: .body).scaledValue(for: 20, compatibleWith: headerTraits),
+        "header": size(.subheadline, headerTraits), "label": size(.subheadline, traits),
+        "heading": size(.title2, traits),
+      ],
+      "oneColumn": typeSize.isAccessibilitySize,
+    ]
+  }
+
+  private func placeZoom() {
+    placedZoom = zoomed
+    placedPanes = panels.map(\.id)
+    sliding = false
+  }
+
   private func showDashboard(_ display: Display) async {
-    guard !preview, renderer.ready, let panel = pane else { return }
+    guard !preview, renderer.ready, let panel = pane else {
+      placeZoom()
+      return
+    }
+    // Splitting or closing a pane ends the zoom too, but loads the panes again instead of sliding them
+    if loaded, splitView, !reduceMotion, placedZoom != zoomed, placedPanes == panels.map(\.id) {
+      await renderer.prepareSlide(look)
+      guard !Task.isCancelled else { return }
+      sliding = true
+    }
+    let sent = edits
     if loaded, splitView, shown?.sameBesidesPanes(display) == true, let layout = dashboard.layout,
       await renderer.syncPanes(layout, zoomed: zoomed)
     {
-      edits = [:]
+      guard !Task.isCancelled else { return }
+      // Widgets can be edited while the panes slide
+      for (id, values) in sent {
+        edits[id]?.removeFirst(values.count)
+        if edits[id]?.isEmpty == true { edits[id] = nil }
+      }
+      placeZoom()
       await resize?.refresh()
       return
     }
     guard !Task.isCancelled else { return }
+    placeZoom()
     // The renderer already shows its own edits. Reloading it would close the open widget options.
     if loaded, !edits.isEmpty,
       edits.allSatisfy({ id, sent in panels.contains { $0.id == id && sent.contains($0.widget ?? "") } })
@@ -335,7 +411,7 @@ struct DashboardViewer: View {
 
   /// A dragged handle moves the panes before the dashboard changes.
   private var rects: [PaneRect] {
-    if let zoomed { return [PaneRect(paneId: zoomed, x: 0, y: 0, width: 1, height: 1)] }
+    if let placedZoom { return [PaneRect(paneId: placedZoom, x: 0, y: 0, width: 1, height: 1)] }
     if let rects = resize?.rects, rects.map(\.paneId) == panels.map(\.id) { return rects }
     return dashboard.rects ?? []
   }
@@ -353,30 +429,35 @@ struct DashboardViewer: View {
       let size = geometry.size
       ZStack(alignment: .topLeading) {
         if !preview { canvas }
-        ForEach(rects, id: \.paneId) { rect in
-          if let panel = panels.first(where: { $0.id == rect.paneId }), error == nil || panel.needsOverlay {
-            Group {
-              if preview || panel.needsOverlay {
-                content(panel)
-                  .frame(maxWidth: .infinity, maxHeight: .infinity)
-                  .background(.background, in: RoundedRectangle(cornerRadius: 12))
-              } else {
-                // Stays while the renderer reloads, since the open options are attached to its button
-                header(panel, named: size.width * rect.width >= 192)
-                  .frame(maxHeight: .infinity, alignment: .top)
-                  .background {
-                    if !loaded {
-                      RoundedRectangle(cornerRadius: 12).fill(.background).overlay { ProgressView() }
+        ZStack(alignment: .topLeading) {
+          ForEach(rects, id: \.paneId) { rect in
+            if let panel = panels.first(where: { $0.id == rect.paneId }), error == nil || panel.needsOverlay {
+              Group {
+                if preview || panel.needsOverlay {
+                  content(panel)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(.background, in: RoundedRectangle(cornerRadius: 12))
+                } else {
+                  // Stays while the renderer reloads, since the open options are attached to its button
+                  header(panel, named: size.width * rect.width >= 192)
+                    // Covers the renderer's own while they swap
+                    .background(.background, in: UnevenRoundedRectangle(topLeadingRadius: 12, topTrailingRadius: 12))
+                    .frame(maxHeight: .infinity, alignment: .top)
+                    .background {
+                      if !loaded {
+                        RoundedRectangle(cornerRadius: 12).fill(.background).overlay { ProgressView() }
+                      }
                     }
-                  }
+                }
               }
+              .padding(3)
+              .frame(width: size.width * rect.width, height: size.height * rect.height)
+              .clipped()
+              .offset(x: size.width * rect.x, y: size.height * rect.y)
             }
-            .padding(3)
-            .frame(width: size.width * rect.width, height: size.height * rect.height)
-            .clipped()
-            .offset(x: size.width * rect.x, y: size.height * rect.y)
           }
         }
+        .opacity(sliding ? 0 : 1)
       }
       .allowsHitTesting(resize == nil)
       .accessibilityHidden(resize != nil)
@@ -426,27 +507,35 @@ struct DashboardViewer: View {
         ContentUnavailableView("Empty pane", systemImage: "lock")
       } else {
         ScrollView {
-          Text("Add widget").font(.title2.bold()).padding(.top)
-          LazyVGrid(
-            columns: [GridItem(typeSize.isAccessibilitySize ? .flexible() : .adaptive(minimum: 154), spacing: 12)],
-            spacing: 12
-          ) {
-            ForEach(choices) { item in
-              Button {
-                widget(item.id, at: panel)
-              } label: {
-                VStack(spacing: 10) {
-                  Entry.symbol(for: item.id, size: 24)
-                  Text(item.name).foregroundStyle(Color.primary).font(.subheadline.weight(.medium))
-                }.padding(.vertical, 12).frame(maxWidth: .infinity, minHeight: 90).background(
-                  Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16))
+          VStack(spacing: 0) {
+            Text("Add widget").font(.title2.bold()).padding(.top).padding(.bottom, 12)
+            LazyVGrid(
+              columns: [GridItem(typeSize.isAccessibilitySize ? .flexible() : .adaptive(minimum: 154), spacing: 12)],
+              spacing: 12
+            ) {
+              ForEach(choices) { item in
+                Button {
+                  widget(item.id, at: panel)
+                } label: {
+                  VStack(spacing: 10) {
+                    Entry.symbol(for: item.id, size: 24)
+                    Text(item.name).foregroundStyle(Color.primary).font(.subheadline.weight(.medium))
+                  }.padding(.vertical, 12).frame(maxWidth: .infinity, minHeight: 90).background(
+                    Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16))
+                }
               }
-            }
-          }.frame(maxWidth: 384).padding(16)
+            }.frame(maxWidth: 384).padding(16)
+          }.frame(maxWidth: .infinity)
         }.defaultScrollAnchor(.center, for: .alignment)
+          .onScrollGeometryChange(for: CGFloat.self) {
+            $0.contentOffset.y + $0.contentInsets.top
+          } action: {
+            paneStates.panes[panel.id, default: .init()].offset = $1
+          }
+          .onDisappear { paneStates.panes[panel.id] = nil }
       }
     } else if panel.type == "notepad" {
-      Notes(dashboard: dashboard).id(dashboard.id)
+      Notes(dashboard: dashboard, pane: panel.id, states: paneStates).id(dashboard.id)
     }
   }
   @ViewBuilder private var canvas: some View {
@@ -468,16 +557,55 @@ private struct PaneButtonLabel: LabelStyle {
   }
 }
 
+/// What the renderer can't know about the panes drawn here, so it can draw them the same way while they slide.
+@MainActor private final class PaneStates {
+  struct Pane {
+    var offset: CGFloat = 0
+    var notes: String?
+    /// Behind the text editor, which doesn't report its scrolling.
+    weak var editor: UIView?
+
+    @MainActor var scroll: CGFloat {
+      guard let editor, let window = editor.window else { return offset }
+      let center = editor.convert(CGPoint(x: editor.bounds.midX, y: editor.bounds.midY), to: nil)
+      func find(in view: UIView) -> UITextView? {
+        if let text = view as? UITextView { return text.convert(text.bounds, to: nil).contains(center) ? text : nil }
+        return view.subviews.lazy.compactMap(find).first
+      }
+      return find(in: window).map { $0.contentOffset.y + $0.adjustedContentInset.top } ?? offset
+    }
+  }
+
+  var panes: [String: Pane] = [:]
+}
+
+private struct EditorMarker: UIViewRepresentable {
+  let pane: String
+  let states: PaneStates
+
+  func makeUIView(context: Context) -> UIView {
+    let view = UIView()
+    view.isUserInteractionEnabled = false
+    return view
+  }
+  func updateUIView(_ view: UIView, context: Context) { states.panes[pane, default: .init()].editor = view }
+}
+
 private struct Notes: View {
   @Environment(Cloud.self) private var cloud
   let dashboard: DashboardRow
+  let pane: String
+  let states: PaneStates
   @State private var text = ""
   @State private var original = ""
   @State private var saving = false
   @FocusState private var focused: Bool
   @Environment(\.scenePhase) private var phase
   var body: some View {
-    TextEditor(text: $text).font(.body.monospaced()).padding().focused($focused)
+    TextEditor(text: $text).font(.body.monospaced())
+      .background { EditorMarker(pane: pane, states: states) }
+      .padding().focused($focused)
+      .onChange(of: text) { states.panes[pane, default: .init()].notes = text }
       .onChange(of: dashboard.notes, initial: true) {
         if !saving && (text == original || text == dashboard.notes) {
           original = dashboard.notes ?? ""
@@ -492,7 +620,10 @@ private struct Notes: View {
       }
       .onChange(of: phase) { if phase != .active { save() } }
       .onChange(of: focused) { if !focused { save() } }
-      .onDisappear { save() }
+      .onDisappear {
+        save()
+        states.panes[pane] = nil
+      }
   }
   private func save() {
     guard !saving, text != original else { return }

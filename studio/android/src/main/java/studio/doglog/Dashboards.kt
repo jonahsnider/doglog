@@ -1,5 +1,6 @@
 package studio.doglog
 
+import android.animation.ValueAnimator
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.graphics.BitmapFactory
@@ -14,6 +15,8 @@ import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
@@ -35,6 +38,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.LocalPinnableContainer
@@ -54,9 +58,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextMotion
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
@@ -1962,6 +1969,24 @@ fun Viewer(
         LaunchedEffect(zoomed) {
             if (zoomed != null && zoomed != id) s.focus(row, zoomed)
         }
+        // The zoomed pane that headers, notes and empty panes are placed for. It changes once the
+        // renderer's panes have slid.
+        var placedZoom by remember(row.optString("id"), wide) { mutableStateOf(zoomed) }
+        val paneIds = panes.map { it.getString("id") }
+        var placedPanes by remember(row.optString("id"), wide) { mutableStateOf(paneIds) }
+        // Views over the renderer can't keep up with its panes, so it draws what's in them itself
+        // while they slide.
+        var sliding by remember(row.optString("id"), wide) { mutableStateOf(false) }
+        fun placeZoom() {
+            placedZoom = zoomed
+            placedPanes = paneIds
+            sliding = false
+        }
+        val colors = MaterialTheme.colorScheme
+        val typography = MaterialTheme.typography
+        val density = LocalDensity.current
+        // How far each pane drawn here is scrolled, in pixels
+        val scrolls = remember { mutableMapOf<String, () -> Int>() }
         // What the renderer shows besides the layout, which can be resized without loading the widgets again.
         val content =
             listOf(row.optString("id"), wide, locked, row.optJSONArray("computed")?.toString())
@@ -1973,18 +1998,60 @@ fun Viewer(
             zoomed,
             if (layout.isEmpty()) id else null,
         ) {
-            if (preview) return@LaunchedEffect
+            if (preview) {
+                placeZoom()
+                return@LaunchedEffect
+            }
             if (wide && loaded == content) {
+                // Splitting or closing a pane ends the zoom too, but loads the panes again instead of
+                // sliding them
+                if (
+                    placedZoom != zoomed &&
+                        placedPanes == paneIds &&
+                        !s.options.optBoolean("reduceMotion") &&
+                        ValueAnimator.areAnimatorsEnabled()
+                ) {
+                    s.attempt {
+                        val textZoom = s.viewer.textZoom
+                        s.viewer.call(
+                            "prepareSlide",
+                            json(
+                                "zoomed" to (zoomed != null),
+                                "notes" to notesDraft.text,
+                                "accent" to colors.primary.css(),
+                                "header" to colors.onSurfaceVariant.css(),
+                                "text" to colors.onSurface.css(),
+                                "card" to colors.surfaceContainerHighest.css(),
+                                "panes" to
+                                    JSONObject(
+                                        scrolls.mapValues { (_, scroll) ->
+                                            json("scroll" to scroll() / density.density)
+                                        }
+                                    ),
+                                "sizes" to
+                                    json(
+                                        "header" to typography.titleSmall.css(density, textZoom),
+                                        "label" to typography.labelLarge.css(density, textZoom),
+                                        "notes" to typography.bodyLarge.css(density, textZoom),
+                                        "heading" to typography.titleLarge.css(density, textZoom),
+                                    ),
+                            ),
+                        )
+                        sliding = true
+                    }
+                }
                 var synced = false
                 s.attempt {
                     synced =
                         s.viewer.call("syncPanes", JSONObject(layout), zoomed) as? Boolean == true
                 }
                 if (synced) {
+                    placeZoom()
                     resize?.refresh()
                     return@LaunchedEffect
                 }
             }
+            placeZoom()
             loaded = null
             if (
                 (widget.isNotEmpty() && !notes) ||
@@ -2038,10 +2105,10 @@ fun Viewer(
                         } ?: row.rows("rects")
                     panes.forEachIndexed { i, panel ->
                         val panelId = panel.getString("id")
-                        if (zoomed == null || zoomed == panelId)
+                        if (placedZoom == null || placedZoom == panelId)
                             key(panelId) {
                                 val rect =
-                                    if (zoomed == null) rects[i]
+                                    if (placedZoom == null) rects[i]
                                     else json("x" to 0, "y" to 0, "width" to 1, "height" to 1)
                                 val width = maxWidth * rect.fraction("width")
                                 val place =
@@ -2050,6 +2117,7 @@ fun Viewer(
                                             maxHeight * rect.fraction("y"),
                                         )
                                         .size(width, maxHeight * rect.fraction("height"))
+                                        .graphicsLayer { alpha = if (sliding) 0f else 1f }
                                         .padding(3.dp)
                                 if (shown && !panel.needsOverlay())
                                     Box(place) {
@@ -2067,10 +2135,19 @@ fun Viewer(
                                         shape = MaterialTheme.shapes.largeIncreased,
                                         color = MaterialTheme.colorScheme.surfaceBright,
                                     ) {
-                                        PaneContent(s, row, panel, notesDraft, failed)
+                                        PaneContent(s, row, panel, notesDraft, failed, scrolls)
                                     }
                             }
                     }
+                    // Hidden buttons and notes would still take touches
+                    if (sliding)
+                        Box(
+                            Modifier.matchParentSize().pointerInput(Unit) {
+                                awaitPointerEventScope {
+                                    while (true) awaitPointerEvent().changes.forEach { it.consume() }
+                                }
+                            }
+                        )
                     if (resize != null && shown) PaneResizeHandles(s, resize, panes)
                 }
             } else {
@@ -2094,7 +2171,7 @@ fun Viewer(
                                         else Modifier.clearAndSetSemantics {}
                                     )
                             ) {
-                                PaneContent(s, row, panel, notesDraft, failed)
+                                PaneContent(s, row, panel, notesDraft, failed, scrolls)
                             }
                         }
                     }
@@ -2121,7 +2198,17 @@ private fun PaneHeader(
     val color = MaterialTheme.colorScheme.onSurfaceVariant
     CompositionLocalProvider(LocalContentColor provides color) {
         Row(
-            Modifier.fillMaxWidth().height(48.dp).padding(start = 12.dp),
+            Modifier.fillMaxWidth()
+                .height(48.dp)
+                // Covers the renderer's own while they swap
+                .background(
+                    MaterialTheme.colorScheme.surfaceBright,
+                    MaterialTheme.shapes.largeIncreased.copy(
+                        bottomStart = CornerSize(0.dp),
+                        bottomEnd = CornerSize(0.dp),
+                    ),
+                )
+                .padding(start = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             WidgetIcon(pane.optString("type"), modifier = Modifier.size(20.dp))
@@ -2147,6 +2234,19 @@ private fun PaneHeader(
     }
 }
 
+private fun Color.css() = "#%06x".format(toArgb() and 0xffffff)
+
+/** Sizes in CSS pixels, before the web view enlarges them by [textZoom] percent. */
+private fun TextStyle.css(density: Density, textZoom: Int): JSONObject {
+    val size = with(density) { fontSize.toDp() }.value * 100 / textZoom
+    return json(
+        "size" to size,
+        // Compose keeps lines in proportion to large text, which grows less than small text
+        "line" to size * lineHeight.value / fontSize.value,
+        "spacing" to with(density) { letterSpacing.toDp() }.value,
+    )
+}
+
 fun JSONObject.needsOverlay() = !has("type") || optString("type") == "notepad"
 
 @Composable
@@ -2156,6 +2256,7 @@ private fun PaneContent(
     pane: JSONObject,
     notesDraft: NotesDraft,
     failed: Boolean,
+    scrolls: MutableMap<String, () -> Int>,
 ) {
     if (!s.cloud.has("dashboards") || !pane.needsOverlay()) {
         Column(
@@ -2192,6 +2293,8 @@ private fun PaneContent(
                     notesDraft.save(s, row)
                 }
             }
+            val scroll = rememberScrollState()
+            TrackScroll(scrolls, id) { scroll.value }
             BasicTextField(
                 notesDraft.text,
                 { notesDraft.text = it },
@@ -2204,21 +2307,32 @@ private fun PaneContent(
                             notesDraft.save(s, row)
                         }
                     }
-                    .padding(16.dp),
+                    .padding(16.dp)
+                    .verticalScroll(scroll),
                 textStyle =
                     MaterialTheme.typography.bodyLarge.copy(
                         color = LocalContentColor.current,
                         fontFamily = FontFamily.Monospace,
+                        // Spaces letters like the renderer, which draws the notes while panes slide
+                        textMotion = TextMotion.Animated,
                     ),
                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
             )
         } else if (!pane.has("widget") && !locked) {
+            val grid = rememberLazyGridState()
+            TrackScroll(scrolls, id) {
+                val info = grid.layoutInfo
+                info.visibleItemsInfo.firstOrNull()?.let {
+                    it.row * (it.size.height + info.mainAxisItemSpacing) - it.offset.y
+                } ?: 0
+            }
             Text(
                 "Add widget",
                 Modifier.align(Alignment.CenterHorizontally).padding(8.dp),
                 style = MaterialTheme.typography.titleLarge,
             )
             LazyVerticalGrid(
+                state = grid,
                 columns = GridCells.Adaptive(154.dp),
                 modifier = Modifier.align(Alignment.CenterHorizontally).widthIn(max = 416.dp),
                 contentPadding = PaddingValues(16.dp),
@@ -2247,6 +2361,14 @@ private fun PaneContent(
             }
         } else
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Empty pane") }
+    }
+}
+
+@Composable
+private fun TrackScroll(scrolls: MutableMap<String, () -> Int>, id: String, scroll: () -> Int) {
+    DisposableEffect(scrolls, id) {
+        scrolls[id] = scroll
+        onDispose { scrolls.remove(id, scroll) }
     }
 }
 

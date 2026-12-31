@@ -7,6 +7,9 @@ type Rect = { x: number; y: number; width: number; height: number };
 
 export type PaneRect = Rect & { paneId: string };
 
+/** Shares of the dashboard this close are the same edge */
+const rounding = 1e-6;
+
 const whole: Rect = { x: 0, y: 0, width: 1, height: 1 };
 
 /** Each pane's place in a layout, in reading order like `panes()` */
@@ -26,6 +29,28 @@ export function paneRects(node: PaneNode, rect: Rect = whole): PaneRect[] {
 		start += size;
 		return paneRects(child, childRect);
 	});
+}
+
+/** How far a pane from `start` to `end` moves when the zoomed pane's edges move to the dashboard's */
+function moveAway(start: number, end: number, zoomedStart: number, zoomedEnd: number): number {
+	return end <= zoomedStart + rounding ? -zoomedStart : start >= zoomedEnd - rounding ? 1 - zoomedEnd : 0;
+}
+
+/** Each pane's place while one is zoomed. It fills the dashboard, and the others are past the dashboard's edges, still beside it. */
+export function zoomedPaneRects(rects: readonly PaneRect[], zoomedPaneId: string): PaneRect[] {
+	const zoomed = rects.find(({ paneId }) => paneId === zoomedPaneId);
+	if (!zoomed) {
+		return [...rects];
+	}
+	return rects.map((rect) =>
+		rect === zoomed
+			? { ...whole, paneId: rect.paneId }
+			: {
+					...rect,
+					x: rect.x + moveAway(rect.x, rect.x + rect.width, zoomed.x, zoomed.x + zoomed.width),
+					y: rect.y + moveAway(rect.y, rect.y + rect.height, zoomed.y, zoomed.y + zoomed.height),
+				},
+	);
 }
 
 /**

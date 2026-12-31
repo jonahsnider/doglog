@@ -14,6 +14,7 @@ import {
 	sameDivider,
 	splitResizes,
 } from '@/panes/layout-dividers';
+import { movePanes } from '@/panes/native-zoom';
 import { paneRects } from '@/panes/pane-highlights';
 
 function viewerLayout(): PaneNode | undefined {
@@ -100,3 +101,8 @@ export const resizeControls = {
 		return true;
 	},
 };
+
+/** Applies a zoom or layout like `resizeControls.syncPanes()`, and returns once its panes are in place */
+export function syncPanes(layout: PaneNode, zoomed: string | null) {
+	return movePanes(() => resizeControls.syncPanes(layout, zoomed));
+}

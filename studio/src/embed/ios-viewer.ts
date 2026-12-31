@@ -1,6 +1,7 @@
 import { hashKey } from '@tanstack/react-query';
 import { getDashboard, getDoc, docs, idsStore, subscribeDashboards } from '@/dashboards/dashboards';
 import { zoomPane } from '@/dashboards/pane-state';
+import { nativeSlide } from '@/panes/native-zoom';
 import { type PaneNode, panes } from '@doglog/dashboards/panes/layout';
 import { type ComputedDefinition, writeComputed } from '@doglog/dashboards/dashboards/computed-doc';
 import { checkComputed } from '@/computed/check';
@@ -109,6 +110,8 @@ export function viewerControls(show: (input: { id: string }) => unknown, updateO
 				writeComputed(doc, name, definition);
 			}
 			doc.commit();
+			// Loading the panes again doesn't slide them
+			nativeSlide.set(undefined);
 			zoomPane(id, zoomed ?? undefined);
 			idsStore.set([id]);
 			const previous = new Map(panes(layout).map((pane) => [pane.id, pane.widget]));

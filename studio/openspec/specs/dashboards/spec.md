@@ -1205,7 +1205,7 @@ When a native app shows several panes together, it SHALL separate them with visi
 
 ### Requirement: Zoom panes on tablets
 
-On tablets, native apps MUST zoom and restore instantly instead of sliding, since they draw empty panes and notes themselves and those can't stay in step with the widgets. Their dashboard menu SHALL offer Zoom pane, or Restore pane while zoomed, because those panes have no header. Selecting another pane from the menu or the entry browser while one is zoomed MUST zoom the selected pane.
+On tablets, native apps MUST slide panes when zooming, restoring, or zooming another pane, as on the web (see Zoom pane), unless motion is reduced. Everything in a pane MUST slide together with it, including the parts the apps draw themselves: headers, notes, and empty pane contents. Those parts MUST NOT blink or jump when a slide starts or ends.
 
 #### Scenario: Restore a widget beside a 3D view on a tablet
 
@@ -1217,8 +1217,24 @@ On tablets, native apps MUST zoom and restore instantly instead of sliding, sinc
 
 - **GIVEN** a graph, a field, and an empty pane side by side in a native app
 - **WHEN** the user taps Zoom pane in the graph's header
-- **THEN** the graph fills the dashboard and the field and the empty pane are hidden
-- **AND** tapping Restore pane brings them back at their previous sizes
+- **THEN** the graph grows to fill the dashboard as the field and the empty pane slide away together, each with its header or contents
+- **AND** tapping Restore pane slides them back in at their previous sizes
+
+#### Scenario: Split a zoomed pane on a tablet
+
+- **GIVEN** a zoomed graph beside notes in a native app
+- **WHEN** the user chooses Split right from the dashboard menu
+- **THEN** all the panes are shown in their places without sliding, with their headers
+
+#### Scenario: Zoom with reduced motion on a tablet
+
+- **GIVEN** a graph beside notes in a native app, with **Reduce motion** on
+- **WHEN** the user taps Zoom pane in the graph's header
+- **THEN** the graph fills the dashboard without sliding
+
+### Requirement: Zoom from the dashboard menu on tablets
+
+On tablets, the dashboard menu in native apps SHALL offer Zoom pane, or Restore pane while zoomed, because empty panes and notes have no header. Selecting another pane from the menu or the entry browser while one is zoomed MUST zoom the selected pane.
 
 #### Scenario: Zoom notes on a tablet
 

@@ -30,6 +30,7 @@ fun json(vararg fields: Pair<String, Any?>) =
 class Renderer(context: Context, val cloud: Boolean, val event: (String, JSONObject) -> Unit) {
     private val webView = lazy { WebView(context) }
     private val view by webView
+    val textZoom get() = view.settings.textZoom
     val ready = CompletableDeferred<Unit>()
     @Volatile var importing: Pair<String, InputStream>? = null
     private val pending = mutableMapOf<Int, CompletableDeferred<Any?>>()

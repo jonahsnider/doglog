@@ -1,6 +1,7 @@
 import type { Draggable, Droppable } from '@dnd-kit/dom';
 import { useDragDropMonitor } from '@dnd-kit/react';
 import * as stylex from '@stylexjs/stylex';
+import { colorVars } from '@astryxdesign/core/theme/tokens.stylex';
 import { Activity, startTransition, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { PaneView } from '@/panes/pane-view';
 import { dropDashboardEntry } from '@/dashboards/entry-drop';
@@ -13,9 +14,11 @@ import { useSize } from '@/hooks/use-size';
 import { useSelector } from '@tanstack/react-store';
 import { nativePaneIndex, resizedLayout, useMobileLayout } from '@/lib/mobile-layout';
 import { PaneNodeView } from '@/panes/docked-panes';
-import { panes } from '@doglog/dashboards/panes/layout';
+import { type Pane, panes } from '@doglog/dashboards/panes/layout';
 import { type PaneHosts, usePaneHosts } from '@/panes/pane-hosts';
-import { paneRects } from '@/panes/pane-highlights';
+import { NativeStandIn } from '@/panes/native-stand-in';
+import { type NativeLook, nativeSlide } from '@/panes/native-zoom';
+import { paneRects, zoomedPaneRects } from '@/panes/pane-highlights';
 import { PanePortal, PaneSlot } from '@/panes/pane-slot';
 import { minPaneSizeIn } from '@/panes/pane-size';
 import { createSwipes, PaneSwipeContext } from '@/panes/pane-swipe';
@@ -50,9 +53,25 @@ const styles = stylex.create({
 		height: `${height * 100}%`,
 		padding: 3,
 	}),
+	slidingPanel: {
+		transitionProperty: 'left, top, width, height',
+		transitionDuration: 'calc(var(--duration-fast-max) * var(--motion-scale))',
+		transitionTimingFunction: 'var(--ease-move)',
+	},
+	// Drawn here behind the native apps' notes and empty panes, so every pane slides in the same frame
+	nativePane: {
+		height: '100%',
+		borderRadius: 'var(--pane-radius)',
+		backgroundColor: colorVars['--color-background-surface'],
+	},
 	hiddenPanel: { visibility: 'hidden' },
 	panes: { height: '100%' },
 });
+
+/** Whether the native apps draw a pane's content themselves */
+function isNativePane({ widget }: Pane): boolean {
+	return widget === undefined || widget.type === 'notepad';
+}
 
 /** @param parked Whether the dashboard is kept hidden to switch to quickly, see `PanesColumn` */
 export function DashboardPanes({ dashboard, parked = false }: { dashboard: Dashboard; parked?: boolean }) {
@@ -70,11 +89,12 @@ export function DashboardPanes({ dashboard, parked = false }: { dashboard: Dashb
 	const zoomedPaneId = mobile ? undefined : getZoomedPane(dashboard)?.id;
 	const container = useRef<HTMLDivElement>(null);
 	const size = useSize(container);
-	// Panes the native apps draw can't slide along with the ones here, so all of them zoom at once
+	// Splits in the native apps slide with `movePanes()` instead, since their panes are placed directly
 	const zoom = useZoomAnimation(container, layout, nativeSplit ? undefined : zoomedPaneId);
+	const slide = useSelector(nativeSlide);
 	const zooming = zoom !== undefined;
 	// The zoomed pane once it fills the dashboard, which hides the other panes
-	const hiddenBy = zooming ? undefined : zoomedPaneId;
+	const hiddenBy = zooming || slide ? undefined : zoomedPaneId;
 
 	useMinWindowSize(layout, size);
 	const minPaneSizes = size && {
@@ -125,19 +145,14 @@ export function DashboardPanes({ dashboard, parked = false }: { dashboard: Dashb
 				<DashboardLockedContext value={locked}>
 					<WidgetBodiesShownContext value={bodiesShown}>
 						{nativeSplit ? (
-							<div {...stylex.props(styles.native)}>
-								{index === undefined ? (
-									<TabletPanels layout={layout} zoomedPaneId={zoomedPaneId} hosts={hosts} />
-								) : (
-									<div {...stylex.props(styles.track)}>
-										{panes(layout).map(({ id }, i) => (
-											<div key={id} inert={i !== index} {...stylex.props(styles.page(i))}>
-												<PaneSlot hosts={hosts} paneId={id} />
-											</div>
-										))}
-									</div>
-								)}
-							</div>
+							<NativePanes
+								layout={layout}
+								index={index}
+								zoomedPaneId={zoomedPaneId}
+								slide={slide}
+								locked={locked}
+								hosts={hosts}
+							/>
 						) : mobile ? (
 							<PhonePanes
 								dashboardId={dashboard.id}
@@ -161,7 +176,7 @@ export function DashboardPanes({ dashboard, parked = false }: { dashboard: Dashb
 						)}
 						<PaneSwipeContext value={mobile ? swipes.emit : undefined}>
 							{shown
-								.filter((pane) => !nativeSplit || (pane.widget !== undefined && pane.widget.type !== 'notepad'))
+								.filter((pane) => !nativeSplit || !isNativePane(pane))
 								.map((pane) => (
 									<PanePortal key={pane.id} hosts={hosts} paneId={pane.id}>
 										{/* Panes hidden by the zoomed pane stop following the cursor and playing videos until they're shown */}
@@ -188,15 +203,35 @@ export function DashboardPanes({ dashboard, parked = false }: { dashboard: Dashb
 	);
 }
 
-function TabletPanels({
-	layout,
-	zoomedPaneId,
-	hosts,
-}: {
+type TabletPanelsProps = {
 	layout: Dashboard['layout'];
 	zoomedPaneId: string | undefined;
+	/** Set while panes slide to their places because the zoomed pane changed */
+	slide: NativeLook | undefined;
+	locked: boolean;
 	hosts: PaneHosts;
-}) {
+};
+
+/** Where the native apps show panes, one at a time on phones when there's an `index` */
+function NativePanes({ index, ...props }: TabletPanelsProps & { index: number | undefined }) {
+	return (
+		<div {...stylex.props(styles.native)}>
+			{index === undefined ? (
+				<TabletPanels {...props} />
+			) : (
+				<div {...stylex.props(styles.track)}>
+					{panes(props.layout).map(({ id }, i) => (
+						<div key={id} inert={i !== index} {...stylex.props(styles.page(i))}>
+							<PaneSlot hosts={props.hosts} paneId={id} />
+						</div>
+					))}
+				</div>
+			)}
+		</div>
+	);
+}
+
+function TabletPanels({ layout, zoomedPaneId, slide, locked, hosts }: TabletPanelsProps) {
 	const resized = useSelector(resizedLayout);
 	// On the root, where the theme's colors resolve and `useThemeColor()` notices the change
 	useLayoutEffect(() => {
@@ -206,19 +241,28 @@ function TabletPanels({
 			delete dataset['nativeSplit'];
 		};
 	}, []);
-	const rects = paneRects(resized?.from === layout ? resized.layout : layout);
+	const unzoomed = paneRects(resized?.from === layout ? resized.layout : layout);
+	const rects = zoomedPaneId === undefined ? unzoomed : zoomedPaneRects(unzoomed, zoomedPaneId);
+	const byId = new Map(panes(layout).map((pane) => [pane.id, pane]));
 	return (
 		<div {...stylex.props(styles.native, styles.frame)}>
 			{rects.map(({ paneId, x, y, width, height }) => (
 				<div
 					key={paneId}
+					data-native-panel
 					// Panes behind the zoomed one stay in the document, since 3D views can't be shown again after they leave it
 					{...stylex.props(
-						paneId === zoomedPaneId ? styles.panel(0, 0, 1, 1) : styles.panel(x, y, width, height),
-						zoomedPaneId !== undefined && paneId !== zoomedPaneId && styles.hiddenPanel,
+						styles.panel(x, y, width, height),
+						slide && styles.slidingPanel,
+						!slide && zoomedPaneId !== undefined && paneId !== zoomedPaneId && styles.hiddenPanel,
 					)}
 				>
-					<PaneSlot hosts={hosts} paneId={paneId} />
+					{isNativePane(byId.get(paneId)!) ? (
+						<div {...stylex.props(styles.nativePane)} />
+					) : (
+						<PaneSlot hosts={hosts} paneId={paneId} />
+					)}
+					{slide && <NativeStandIn pane={byId.get(paneId)!} look={slide} locked={locked} />}
 				</div>
 			))}
 		</div>

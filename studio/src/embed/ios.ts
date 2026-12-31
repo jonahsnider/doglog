@@ -10,7 +10,8 @@ import { showCloudRobots } from './ios-robot-projects';
 import { paletteControls } from './ios-palette';
 import { viewerControls } from './ios-viewer';
 import { nativeSourceName } from './native-source-name';
-import { resizeControls } from './native-resize';
+import { resizeControls, syncPanes } from './native-resize';
+import { prepareSlide } from '@/panes/native-zoom';
 import { maxWidgetEntries } from '@doglog/dashboards/widgets/bindings';
 import { getLiveRecording } from '@/data/recording';
 import { restoreLive } from '@/data/restore-live';
@@ -283,6 +284,8 @@ export function startRenderer(commands: Commands) {
 
 			...sourceOffsets(findLog),
 			...resizeControls,
+			syncPanes,
+			prepareSlide,
 			...paletteControls,
 			...viewerControls(commands.dashboard_show, updateOptions),
 		},

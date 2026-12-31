@@ -95,7 +95,18 @@ struct PaneDivider: Decodable, Identifiable {
 }
 
 extension Renderer {
+  /// Draw headers, notes and empty panes in the renderer, so they can slide with its panes while the app's are hidden.
+  func prepareSlide(_ look: [String: Any]) async {
+    _ = try? await view.callAsyncJavaScript(
+      "await window.studio.prepareSlide(look)", arguments: ["look": look], in: nil, contentWorld: .page)
+    // The page has drawn them, but they're only on screen once a snapshot can include them
+    let onScreen = WKSnapshotConfiguration()
+    onScreen.rect = CGRect(x: 0, y: 0, width: 1, height: 1)
+    _ = try? await view.takeSnapshot(configuration: onScreen)
+  }
+
   /// Apply the zoom and a layout that only differs in its pane sizes without loading its widgets again.
+  /// Returns once the panes are in place. They slide there after `prepareSlide(_:)`.
   func syncPanes(_ layout: String, zoomed: String?) async -> Bool {
     let result = try? await view.callAsyncJavaScript(
       "return window.studio.syncPanes(JSON.parse(layout), zoomed)",

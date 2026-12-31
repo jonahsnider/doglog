@@ -1,7 +1,6 @@
 import { dashboardName, mainWidgetType, suggestDashboardName } from '@doglog/dashboards/dashboards/label';
-import { optionValues } from '@doglog/dashboards/widgets/options';
-import { bindsEntries, widgetTitle } from '@doglog/dashboards/widgets/widget-definition';
-import type { Widget } from '@doglog/dashboards/panes/layout';
+import { bindsEntries } from '@doglog/dashboards/widgets/widget-definition';
+import { nativePaneTitle } from '@/panes/native-title';
 import { getComputedEntries } from '@/dashboards/computed';
 import { getDashboardNotes } from '@doglog/dashboards/dashboards/doc';
 import { allWidgetTypes } from '@/widgets/registry';
@@ -24,12 +23,6 @@ export const widgetChoices = allWidgetTypes.map((type) => {
 		limit: Number.isFinite(limit) ? limit : null,
 	};
 });
-
-/** A widget's name in its pane's header, ex. "Controller 1" */
-function paneTitle(widget: Widget | undefined) {
-	const type = allWidgetTypes.find(({ id }) => id === widget?.type);
-	return type ? widgetTitle(type, optionValues(type, widget, [])) : widget?.type;
-}
 
 export function dashboardRows() {
 	const team = savedDashboardTeam();
@@ -89,7 +82,7 @@ export function dashboardRows() {
 			panes: panes(dashboard.layout).map(({ id, widget }) => ({
 				id,
 				type: widget?.type,
-				title: paneTitle(widget),
+				title: nativePaneTitle(widget),
 				widget: JSON.stringify(widget),
 				entries: widgetBindings(widget).map((binding) => binding.name),
 				right: canSplitPane(dashboard.layout, id, 'row'),
