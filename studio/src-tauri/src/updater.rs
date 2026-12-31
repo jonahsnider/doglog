@@ -158,7 +158,10 @@ pub async fn download_update(
 pub async fn install_update(webview: Webview, rid: ResourceId) -> tauri_plugin_updater::Result<()> {
     let update = webview.resources_table().get::<Update>(rid)?;
     let dir = download_dir(&webview)?;
-    update.install(fs::read(dir.join(PACKAGE))?)?;
+    let package = fs::read(dir.join(PACKAGE))?;
+    #[cfg(windows)]
+    crate::window_state::prepare_for_update(&webview, &update.version).await?;
+    update.install(package)?;
     let _ = fs::remove_dir_all(dir);
     Ok(())
 }
