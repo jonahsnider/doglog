@@ -78,8 +78,9 @@ export function createPersistedAtom<T>(
 		}
 	});
 
-	// Other tabs and windows save to the same storage, follow their changes so they don't overwrite each other
-	if (!perWindow) {
+	// Other tabs and windows save to the same storage, follow their changes so they don't overwrite each other.
+	// Embeds that can't read it would go back to the fallback instead.
+	if (!perWindow && canPersist(nativeRenderer)) {
 		onStorageChange(key, () => {
 			const changed = schema.safeParse(readStorage(key, nativeRenderer));
 			if (changed.success) {
