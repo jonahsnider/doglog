@@ -38,6 +38,7 @@ pub struct Command {
     pub output_schema: Option<Map<String, Value>>,
     /// Answered by the `doglog` command itself instead of a window, ex. `window_list`
     pub bridge: bool,
+    pub annotations: rmcp::model::ToolAnnotations,
     /// Captures images, so it's only offered where Studio supports capture
     pub capture: bool,
 }
