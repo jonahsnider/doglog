@@ -481,6 +481,7 @@ async function runCommand(ctx: ToolCtx, name: CloudCommandName, args: unknown, a
 function cloudTool(name: CloudCommandName): ReturnType<typeof tool> {
 	const command: CloudCommand = cloudCommands[name];
 	return tool({
+		title: command.title,
 		description: command.description,
 		annotations: { ...annotations[command.effect], ...(command.openWorld && { openWorldHint: true }) },
 		...schemas(command.input, command.output),
@@ -502,6 +503,7 @@ function createDashboardId(): string {
 function dashboardTool(name: DashboardCommandName): ReturnType<typeof tool> {
 	const command: DashboardCommand = dashboardCommands[name];
 	return tool({
+		title: command.title,
 		description: command.description,
 		annotations: annotations[command.readOnly ? 'read' : command.destructive ? 'remove' : 'edit'],
 		...schemas(command.input, command.output),

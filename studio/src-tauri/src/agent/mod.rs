@@ -29,6 +29,7 @@ pub struct Api {
 #[serde(rename_all = "camelCase")]
 pub struct Command {
     pub name: String,
+    pub title: String,
     pub description: String,
     /// JSON Schema of the command's input object
     pub input_schema: Map<String, Value>,

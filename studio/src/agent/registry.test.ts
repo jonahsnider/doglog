@@ -12,6 +12,11 @@ test('commands reject unknown names and invalid input before running', async () 
 	await expect(runAgentCommand('source_update', { path: '/log.wpilog' })).rejects.toThrow('path');
 });
 
+test.each(['web', 'desktop'] as const)('every %s MCP tool has a display name', (platform) => {
+	const tools = platformCommands(platform);
+	expect(tools.filter(({ title }) => !title.trim()).map(({ name }) => name)).toEqual([]);
+});
+
 test.each(['web', 'desktop'] as const)('every %s command takes an object, as MCP requires', (platform) => {
 	const types = platformCommands(platform).map(({ name, input }) => [
 		name,

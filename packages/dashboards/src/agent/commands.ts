@@ -145,6 +145,7 @@ const tunableName = z.string().describe('Full entry name, ex. `/Tunables/Elevato
 const localCloudCommands = {
 	...cloudCommands,
 	member_create: command({
+		title: cloudCommands.member_create.title,
 		description:
 			'Join a team with an invite link. Pass the whole link: with end-to-end encryption, the part after `#` is the team secret, which Studio keeps on this device and never sends to Cloud. Returns the team like `team_get`.',
 		input: z.strictObject({
@@ -157,18 +158,21 @@ const localCloudCommands = {
 		summary: ({ name }) => `Joined ${name}.`,
 	}),
 	invite_get: command({
+		title: cloudCommands.invite_get.title,
 		description: `${cloudCommands.invite_get.description} ${invitePart}`,
 		input: empty,
 		output: localInvite,
 		summary: inviteSummary('Got your invite link.'),
 	}),
 	invite_create: command({
+		title: cloudCommands.invite_create.title,
 		description: `${cloudCommands.invite_create.description} ${invitePart}`,
 		input: empty,
 		output: localInvite,
 		summary: inviteSummary('Made your invite link.'),
 	}),
 	file_get: command({
+		title: cloudCommands.file_get.title,
 		description: `${cloudCommands.file_get.description} On desktop, Studio downloads it from the team's storage itself, with any kind of storage, and returns where it saved it instead (\`savedTo\`).`,
 		input: cloudCommands.file_get.input.extend({ path: savePath('the file') }),
 		webInput: cloudCommands.file_get.input,
@@ -177,6 +181,7 @@ const localCloudCommands = {
 			file.savedTo === undefined ? cloudCommands.file_get.summary(file, input) : `Saved the file to ${file.savedTo}.`,
 	}),
 	robot_list: command({
+		title: cloudCommands.robot_list.title,
 		description:
 			"List robot projects: the team's Cloud projects and the ones added on this device, each with its ID, its robots' names, and its folder. A device project's robots are drawn instead of a Cloud project's with the same names.",
 		input: empty,
@@ -186,6 +191,7 @@ const localCloudCommands = {
 		summary: ({ projects }) => `Found ${count(projects.length, 'robot project')}.`,
 	}),
 	robot_get: command({
+		title: cloudCommands.robot_get.title,
 		description:
 			"Get a robot project: its config as written, comments included, its models' paths, and any `problems` with the config. A device project's folder is read again, so changes to its files show right away. Edit a device project's config as a file, then call this.",
 		input: z.strictObject({ projectId: robotProjectId }),
@@ -193,6 +199,7 @@ const localCloudCommands = {
 		summary: robotSummary('Read'),
 	}),
 	robot_create: command({
+		title: 'Add robot project',
 		description:
 			'Add a robot project folder on this device, with a `doglog.jsonc`, so its robots can be drawn in 3D widgets. Adding a folder again reads it again. Returns the project like `robot_get`.',
 		input: z.strictObject({ path: z.string().min(1).describe('Absolute path of the project folder') }),
@@ -201,6 +208,7 @@ const localCloudCommands = {
 		platforms: ['desktop'],
 	}),
 	robot_update: command({
+		title: cloudCommands.robot_update.title,
 		description: `Replace a Cloud project's config, which every member's Studio then draws its robots with, or share a device project with the team. Its robots' names can't be used by another Cloud project, and a Cloud config can only reference models the project already has. Returns the project like \`robot_get\`.`,
 		input: z.strictObject({
 			projectId: robotProjectId,
@@ -216,6 +224,7 @@ const localCloudCommands = {
 		summary: robotSummary('Saved'),
 	}),
 	robot_delete: command({
+		title: cloudCommands.robot_delete.title,
 		description:
 			"Remove a Cloud project from Cloud, so members' Studios forget it, or forget a project added on this device. No files are deleted. Use it only when the user asked.",
 		input: z.strictObject({ projectId: robotProjectId }),
@@ -223,6 +232,7 @@ const localCloudCommands = {
 	}),
 
 	tunable_list: command({
+		title: 'List tunables',
 		description:
 			'List tunables under `/Tunables`, `/Tunable`, or `/Tuning` and topics marked with `mutable: true`. Each result includes the name, type, current value, code default if available, and whether the robot accepts changes. Unlike other commands, it returns values. Needs a live connection, see `source_update`.',
 		input: empty,
@@ -240,6 +250,7 @@ const localCloudCommands = {
 		summary: ({ tunables }) => `The robot has ${count(tunables.length, 'tunable value')}.`,
 	}),
 	tunable_update: command({
+		title: 'Change tunable values',
 		description:
 			"Change tunable values over a direct connection right away, all together, even while it's enabled. The robot uses them until it restarts. Use it only when the user asked. Returns each value with the one it replaced.",
 		input: z.strictObject({
@@ -262,6 +273,7 @@ const localCloudCommands = {
 export const commands = {
 	...extensionCommands,
 	window_list: command({
+		title: 'List windows',
 		description:
 			"List open Studio windows: each one's ID, when it was last focused, the dashboard it shows, its source, and whether it's focused. Use a window's ID as the `window` input of other commands to target it, otherwise they act on the most recently focused window.",
 		input: empty,
@@ -282,6 +294,7 @@ export const commands = {
 		bridge: true,
 	}),
 	window_update: command({
+		title: 'Update window',
 		description: 'Show a dashboard in the window, bring the window to the front, or both.',
 		input: z.strictObject({
 			dashboardId: dashboardId.optional().describe('The dashboard to show, from `dashboard_list`'),
@@ -298,6 +311,7 @@ export const commands = {
 		platforms: ['desktop'],
 	}),
 	dashboard_list: command({
+		title: 'List dashboards',
 		description:
 			"List dashboards in sidebar order, with whether each is shared, whether it's locked, and which one is shown. Shared dashboards are the Cloud team's when Studio is signed in to Cloud, otherwise they're shared with everyone connected to the robot.",
 		input: empty,
@@ -315,6 +329,7 @@ export const commands = {
 		summary: ({ dashboards }) => `Found ${count(dashboards.length, 'dashboard')}.`,
 	}),
 	dashboard_get: command({
+		title: 'Get dashboard',
 		description:
 			"Get a dashboard: its name, whether it's locked, layout, and each pane's widget, options, and bindings, with the IDs other commands take. `problems` point out what keeps a widget from showing what was meant, ex. an entry missing from the source, an entry type the widget doesn't accept, or a role that doesn't fit. Sizes are each pane or split's share of its parent split.",
 		input: z.strictObject({ dashboardId }),
@@ -322,6 +337,7 @@ export const commands = {
 		summary: dashboardSummary('Read'),
 	}),
 	dashboard_capture: command({
+		title: 'Save dashboard image',
 		description:
 			"Save a PNG image of a dashboard, or one of its panes, as the user would copy it: with the window's theme, sizes, and timeline cursor, and the timeline below a whole dashboard. Shows the dashboard, restoring the window if it's minimized, and waits for its widgets to load first. Returns the image's path, open it to check that widgets look as meant.",
 		input: z.strictObject({
@@ -335,6 +351,7 @@ export const commands = {
 		capture: true,
 	}),
 	dashboard_record: command({
+		title: 'Record dashboard video',
 		description:
 			"Save an MP4 video of a dashboard from `start` to `end`, the same video Export video saves: 30 frames a second at the source's original timing, with the window's theme and sizes, and the timeline below. Shows the dashboard in video export mode while it saves, where the user sees its progress and can cancel, then returns the window to how it was. Saving can take about as long as the video. Returns the video's path.",
 		input: z.strictObject({
@@ -349,6 +366,7 @@ export const commands = {
 		capture: true,
 	}),
 	dashboard_create: command({
+		title: 'Create dashboard',
 		description: `Create a dashboard at the top of the list and show it, optionally with a whole layout of panes, widgets, and bindings. An invalid layout creates nothing. At most 4 panes fit side by side, or stacked. ${dashboardReturns}`,
 		input: z.strictObject({
 			name: z.string().optional().describe("Left out, a name is suggested from the dashboard's contents"),
@@ -358,6 +376,7 @@ export const commands = {
 		summary: dashboardSummary('Created'),
 	}),
 	dashboard_update: command({
+		title: 'Update dashboard',
 		description: `Rename, lock or unlock a dashboard, or share it or stop sharing it, see \`dashboard_list\`. Stopping sharing deletes it for everyone else and gives it a new ID. ${dashboardReturns}`,
 		input: z.strictObject({
 			dashboardId,
@@ -374,18 +393,21 @@ export const commands = {
 		summary: dashboardSummary('Updated'),
 	}),
 	dashboard_delete: command({
+		title: 'Close dashboard',
 		description:
 			'Close a dashboard, like the user closing it. The user can reopen it. Closing a shared dashboard deletes it for everyone.',
 		input: z.strictObject({ dashboardId }),
 		summary: () => 'Closed the dashboard.',
 	}),
 	dashboard_duplicate: command({
+		title: 'Duplicate dashboard',
 		description: `Copy a dashboard, the copy goes right below it and is shown. ${dashboardReturns}`,
 		input: z.strictObject({ dashboardId }),
 		output: localDashboard,
 		summary: dashboardSummary('Created the copy'),
 	}),
 	dashboard_combine: command({
+		title: 'Combine dashboards',
 		description: `Put dashboards' panes side by side in the first of them, in order, close the others, and show it. Fails when more than 4 panes would be side by side. ${dashboardReturns}`,
 		input: z.strictObject({
 			dashboardIds: z.array(z.string()).min(2).describe('Dashboard IDs, from `dashboard_list`'),
@@ -394,6 +416,7 @@ export const commands = {
 		summary: dashboardSummary('Combined them into'),
 	}),
 	pane_create: command({
+		title: 'Add pane',
 		description: `Split a pane to add one after it (to its right, or below it), optionally showing a widget. At most 4 panes fit side by side, or stacked. Returns the new pane's ID and the dashboard like \`dashboard_get\`.`,
 		input: z.strictObject({
 			dashboardId,
@@ -409,6 +432,7 @@ export const commands = {
 		summary: ({ paneId: id, dashboard }) => dashboardSummary(`Added pane ${id} to`)(dashboard),
 	}),
 	pane_update: command({
+		title: 'Update pane',
 		description: `Change a pane's widget, its options, or the pane's size. Changing the widget type keeps the bindings the new type accepts, like the user changing it. ${dashboardReturns}`,
 		input: z.strictObject({
 			dashboardId,
@@ -425,6 +449,7 @@ export const commands = {
 		summary: dashboardSummary('Updated the pane in'),
 	}),
 	pane_move: command({
+		title: 'Move pane',
 		description: `Move a pane beside another pane of the same dashboard. The panes around its old place take its space. ${dashboardReturns}`,
 		input: z.strictObject({
 			dashboardId,
@@ -436,12 +461,14 @@ export const commands = {
 		summary: dashboardSummary('Moved the pane in'),
 	}),
 	pane_delete: command({
+		title: 'Remove pane',
 		description: `Remove a pane, the panes beside it take its space. Removing the only pane leaves an empty pane. ${dashboardReturns}`,
 		input: z.strictObject({ dashboardId, paneId }),
 		output: localDashboard,
 		summary: dashboardSummary('Removed the pane from'),
 	}),
 	binding_create: command({
+		title: 'Bind entries to widget',
 		description: `Bind entries to a pane's widget by name, after its other bindings. An entry can be bound more than once, ex. to show it two ways. Returns the new bindings' IDs and the dashboard like \`dashboard_get\`.`,
 		input: z.strictObject({
 			dashboardId,
@@ -468,6 +495,7 @@ export const commands = {
 			dashboardSummary(`Bound ${count(bindingIds.length, 'entry', 'entries')} in`)(dashboard),
 	}),
 	binding_update: command({
+		title: 'Update binding',
 		description: `Change a binding's role, color, hidden state, ghost state, robot, or connections. ${dashboardReturns}`,
 		input: z.strictObject({
 			dashboardId,
@@ -488,12 +516,14 @@ export const commands = {
 		summary: dashboardSummary('Updated the binding in'),
 	}),
 	binding_delete: command({
+		title: 'Remove binding',
 		description: `Unbind an entry from its widget. ${dashboardReturns}`,
 		input: z.strictObject({ dashboardId, bindingId }),
 		output: localDashboard,
 		summary: dashboardSummary('Removed the binding from'),
 	}),
 	entry_list: command({
+		title: 'List log entries',
 		description:
 			"List the entries of every visible source, each once, with each one's name, type, kind, and metadata (ex. its unit). Never returns values.",
 		input: z.strictObject({
@@ -516,6 +546,7 @@ export const commands = {
 		summary: ({ entries }) => `Found ${count(entries.length, 'entry', 'entries')}.`,
 	}),
 	computed_list: command({
+		title: 'List computed entries',
 		description:
 			"List the computed entries a dashboard defines: each one's name, formula, and output unit. Every visible source calculates the shown dashboard's computed entries from its own entries, like logged ones, so widgets can show them. Formulas logged by robot code aren't listed here, they're entries with `type` `formula`, or the struct they make, ex. `struct:Pose2d`, in `entry_list`.",
 		input: z.strictObject({ dashboardId }),
@@ -525,6 +556,7 @@ export const commands = {
 		summary: ({ entries }) => `The dashboard defines ${count(entries.length, 'computed entry', 'computed entries')}.`,
 	}),
 	computed_check: command({
+		title: 'Check computed entry',
 		description: `Check a computed entry without saving it, see the formula language in \`computed_set\`. Returns \`errors\`, which stop it from being saved, and for each visible source its inputs (the entry each path resolves to, \`null\` when missing), result type and unit, problems, and its value at 5 times spread across when the robot was enabled (or across the source when it never was). Each problem has a \`code\`, a \`message\`, and its \`from\`/\`to\` offsets and \`text\` in the formula.`,
 		input: z.strictObject({ dashboardId, ...computedInput }),
 		output: computedCheck,
@@ -534,6 +566,7 @@ export const commands = {
 				: `\`${name}\` checks out${sources.some(({ problems }) => problems.length > 0) ? ', with problems in some sources' : ''}.`,
 	}),
 	computed_set: command({
+		title: 'Save computed entry',
 		description: `Add or replace one of a dashboard's computed entries, as an undo step the user can undo. Fails with the problems when the formula doesn't parse or check, saves with \`warnings\` when inputs are missing from a source. Returns the check like \`computed_check\`.
 
 Formulas combine numeric and true/false entries. The result can also be a struct widgets take like a logged one, made from its fields by calling its type on the last line, ex. \`Pose2d(Drive.X, Drive.Y, Drive.Heading[deg])\`. Write entries as dotted paths when each part is a plain name (\`Drive.Speed\` is \`/Drive/Speed\`) and in backticks otherwise (\`\` \`/Drive/Speed (m/s)\` \`\`). Paths are also looked for under the computed entry's folders, ex. \`/Telemetry\`. A unit in brackets after an entry or number reads it in that unit, ex. \`Arm.Angle[deg]\` or \`2[in]\`, and units are converted automatically. Operators: \`+ - * / % ^\`, comparisons \`< <= > >= == !=\` and \`x in [a, b]\`, \`&& || !\` (or \`and or not\`), and \`condition ? a : b\`, which only uses the chosen value. Earlier lines can name values, ex. \`v = Drive.Speed\` then \`abs(v)\`. Functions: ${functionList}.`,
@@ -545,11 +578,13 @@ Formulas combine numeric and true/false entries. The result can also be a struct
 			`Saved \`${name}\`${warnings.length > 0 ? ` with ${count(warnings.length, 'warning')}` : ''}.`,
 	}),
 	computed_delete: command({
+		title: 'Delete computed entry',
 		description: "Delete one of a dashboard's computed entries, as an undo step the user can undo.",
 		input: z.strictObject({ dashboardId, name: computedName }),
 		summary: (_result, { name }) => `Deleted \`${name}\`.`,
 	}),
 	relay_list: command({
+		title: 'List Relay robots',
 		description:
 			"List the Cloud team's linked robots and their Relay status. Pass an available or offline robot's ID to `source_update` as `relayId`.",
 		input: empty,
@@ -561,6 +596,7 @@ Formulas combine numeric and true/false entries. The result can also be a struct
 		summary: ({ robots }) => `Found ${count(robots.length, 'linked robot')}.`,
 	}),
 	source_get: command({
+		title: 'List data sources',
 		description:
 			"List the window's sources in order: the live connection to the robot or simulator first, then log files, each with its ID, status, how many entries it has, whether it's visible, and whether it's the time base, the top visible source whose clock times are in. Widgets show every visible source at once.",
 		input: empty,
@@ -568,6 +604,7 @@ Formulas combine numeric and true/false entries. The result can also be a struct
 		summary: sourcesSummary,
 	}),
 	source_update: command({
+		title: 'Update data sources',
 		description:
 			'Pass one of `path`, `url`, or `runId` to add logs, or `relayId` from `relay_list` to start a read-only remote session. Relay returns immediately and waits for a teammate if offline. Check progress with `source_get`. With no arguments, connect locally using `robotTarget`, falling back to the simulator.',
 		input: z.strictObject({
@@ -593,6 +630,7 @@ Formulas combine numeric and true/false entries. The result can also be a struct
 		summary: sourcesSummary,
 	}),
 	source_delete: command({
+		title: 'Close data sources',
 		description: 'Close a source by its ID from `source_get`, or every source when the ID is left out.',
 		input: z.strictObject({
 			id: z.string().min(1).optional().describe('ID of the source to close, from `source_get`.'),
@@ -600,6 +638,7 @@ Formulas combine numeric and true/false entries. The result can also be a struct
 		summary: (_result, { id }) => (id === undefined ? 'Closed every source.' : 'Closed the source.'),
 	}),
 	source_export: command({
+		title: 'Export live log',
 		description:
 			"Save everything the live session received as a WPILOG file, to read with wpilog-parser, whether or not the live session is shown. Its times are on the robot's clock, so they line up with the robot's own logs but not `timeline_get`. Returns the file's path.",
 		input: z.strictObject({
@@ -610,6 +649,7 @@ Formulas combine numeric and true/false entries. The result can also be a struct
 		platforms: ['desktop'],
 	}),
 	timeline_get: command({
+		title: 'Get timeline',
 		description:
 			"Get the timeline cursor and the visible sources' time range, in seconds on the time base's clock (see `source_get`): a log's timestamps (microseconds, as wpilog-parser reads them) divided by 1,000,000. Studio shows times relative to `start`.",
 		input: empty,
@@ -617,6 +657,7 @@ Formulas combine numeric and true/false entries. The result can also be a struct
 		summary: timelineSummary,
 	}),
 	timeline_update: command({
+		title: 'Move timeline cursor',
 		description:
 			"Move the timeline cursor so the user's dashboards show that moment. Stops following live data. Returns the timeline like `timeline_get`.",
 		input: z.strictObject({
@@ -626,12 +667,14 @@ Formulas combine numeric and true/false entries. The result can also be a struct
 		summary: timelineSummary,
 	}),
 	settings_get: command({
+		title: 'Get settings',
 		description: "Get the settings from Studio's Settings page.",
 		input: empty,
 		output: describedSettings,
 		summary: () => "Read Studio's settings.",
 	}),
 	settings_update: command({
+		title: 'Update settings',
 		description: "Change settings from Studio's Settings page. Returns every setting like `settings_get`.",
 		input: settingsSchema,
 		output: describedSettings,
@@ -668,6 +711,7 @@ export function platformCommands(platform: AgentPlatform) {
 			? [
 					{
 						name,
+						title: definition.title,
 						description: definition.description,
 						input: (platform === 'web' ? definition.webInput : undefined) ?? definition.input,
 						output: definition.output,

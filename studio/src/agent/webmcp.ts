@@ -6,6 +6,7 @@ import { type AgentReply, availableCommands, runAgentCommand } from '@/agent/reg
 type ModelContext = {
 	registerTool: (tool: {
 		name: string;
+		title: string;
 		description: string;
 		inputSchema: object;
 		outputSchema?: object;
@@ -35,9 +36,10 @@ export function registerWebMcpTools(): void {
 		return;
 	}
 
-	for (const { name, description, input, output } of availableCommands) {
+	for (const { name, title, description, input, output } of availableCommands) {
 		void modelContext.registerTool({
 			name,
+			title,
 			description,
 			inputSchema: z.toJSONSchema(input, { io: 'input' }),
 			...(output && { outputSchema: z.toJSONSchema(output, { io: 'output' }) }),
