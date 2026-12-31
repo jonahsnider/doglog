@@ -62,8 +62,8 @@
 	display: none;
 }
 
-/* Clear space for the moving track before it expands across the labels on narrow screens. */
+/* Hide at once, the moving track expands across the labels on narrow screens. */
 [data-log-progress][inert] :is([data-progress-label], button) {
 	opacity: 0;
-	transition: opacity calc(var(--duration-fast-min) * var(--motion-scale)) var(--ease-standard);
+	transition: none;
 }

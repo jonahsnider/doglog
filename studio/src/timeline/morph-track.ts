@@ -23,7 +23,7 @@ export function morphTrack(bar: HTMLElement) {
 	// Transforms scale around the center. Only move the painted bars, leaving the seek target in place.
 	const x = to.left - from.left + (to.width - from.width) / 2;
 	const y = to.top - from.top + (to.height - from.height) / 2;
-	const transition = { delay: duration.fastMin, duration: duration.fast, ease: easing.move };
+	const transition = { duration: duration.fast, ease: easing.move };
 	const end = `translate(${x}px, ${y}px) scaleX(${to.width / from.width})`;
 	const start = `translate(${-x}px, ${-y}px) scaleX(${from.width / to.width})`;
 	const outgoing = animate(progress, { transform: ['none', end] }, transition);

@@ -155,7 +155,7 @@ function TimelineControls({
 }) {
 	// Read here rather than in the bar, so a cursor move or Play doesn't re-render the bar's animation around them
 	const present = useIsPresent();
-	const enter = useMotionTransition({ delay: duration.fastMin, duration: duration.medium, ease: easing.entrance });
+	const enter = useMotionTransition({ duration: duration.medium, ease: easing.entrance });
 	const timeline = useTimelineBarState(present);
 	const { playback, speed, stopped } = timeline;
 	const [speedOpen, setSpeedOpen] = useState(false);
