@@ -4,12 +4,13 @@ import { GamePieces } from '@/three/game-pieces';
 import { Line } from '@react-three/drei';
 import type { ThreeEvent } from '@react-three/fiber';
 import type { ReactNode } from 'react';
-import { DoubleSide, Vector3 } from 'three';
+import { PlaneGeometry, Vector3 } from 'three';
 import type { Mechanism } from '@/data/mechanism';
 import type { Value } from '@/data/samples';
 import { CameraFrustum, type CameraImage, defaultCameraFov } from '@/three/camera-frustum';
 import { FieldPoints } from '@/three/field-points';
-import { anchor, centerCoordinates, fieldPoseMatrix, floorOffset, identity, items, lifted } from '@/three/field-poses';
+import { anchor, coordinatesMatrix, fieldPoseMatrix, floorOffset, items, lifted } from '@/three/field-poses';
+import { areaFill, circleSegments, unitCircle } from '@/three/field-shapes';
 import { Mechanism3d } from '@/three/mechanism-3d';
 import type { MechanismPlane } from '@doglog/dashboards/widgets/robot/roles';
 import { useLoadedRobot } from '@/three/robot-loading';
@@ -41,7 +42,8 @@ function Path({ value, color, opacity }: { value: Value; color: string; opacity:
 	) : null;
 }
 
-const ellipseSegments = 64;
+/** As wide as `unitCircle` */
+const square = new PlaneGeometry(2, 2);
 
 function Shapes({ value, color, opacity }: { value: Value; color: string; opacity: number }) {
 	return items(value).map((item, index) => {
@@ -55,8 +57,8 @@ function Shapes({ value, color, opacity }: { value: Value; color: string; opacit
 						[xRadius, -yRadius],
 						[xRadius, yRadius],
 					]
-				: Array.from({ length: ellipseSegments + 1 }, (_, step) => {
-						const angle = (step / ellipseSegments) * 2 * Math.PI;
+				: Array.from({ length: circleSegments + 1 }, (_, step) => {
+						const angle = (step / circleSegments) * 2 * Math.PI;
 						return [Math.cos(angle) * xRadius, Math.sin(angle) * yRadius];
 					});
 		return (
@@ -68,9 +70,8 @@ function Shapes({ value, color, opacity }: { value: Value; color: string; opacit
 					lineWidth={lineWidth}
 					{...seeThrough(opacity)}
 				/>
-				<mesh scale={[xRadius * 2, yRadius * 2, 1]}>
-					{kind === 'rectangle' ? <planeGeometry /> : <circleGeometry args={[0.5, ellipseSegments]} />}
-					<meshBasicMaterial color={color} transparent opacity={0.2 * opacity} depthWrite={false} side={DoubleSide} />
+				<mesh geometry={kind === 'rectangle' ? square : unitCircle} scale={[xRadius, yRadius, 1]}>
+					<meshBasicMaterial {...areaFill(color, opacity)} />
 				</mesh>
 			</group>
 		);
@@ -217,7 +218,7 @@ export function FieldDrawings({
 	drawings: readonly FieldDrawingProps[];
 }) {
 	return (
-		<group matrix={coordinates === 'center' ? centerCoordinates(size) : identity} matrixAutoUpdate={false}>
+		<group matrix={coordinatesMatrix(coordinates, size)} matrixAutoUpdate={false}>
 			{drawings.map((drawing) => (
 				<FieldDrawing key={drawing.binding.id} {...drawing} />
 			))}

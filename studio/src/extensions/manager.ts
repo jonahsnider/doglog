@@ -235,7 +235,7 @@ function syncPackages(source: 'team' | 'managed', artifacts: readonly ExtensionA
 				...base,
 				baseUrl: '',
 				unavailable: true,
-				error: issue ?? String(error),
+				error: issue ?? (error instanceof Error ? error.message : String(error)),
 				manifest: metadata ?? { id, name: id, version: '', studioVersion: '', widgets: [] },
 			});
 		}

@@ -1,13 +1,11 @@
-import type { Sources } from '@/data/source-store';
+import { sourceList, type Sources } from '@/data/source-store';
 import type { Source, LifecycleEvents } from '../../../packages/extension-sdk/src/protocol';
+import { describeSource } from './source-refs';
 
 export type EmitLifecycle = <K extends keyof LifecycleEvents>(event: K, payload: LifecycleEvents[K]) => void;
 
 export function openSources({ live, logs }: Sources) {
-	const sources: Source[] = logs.map(({ id, fileName }) => ({ id, name: fileName, type: 'log' }));
-	if (live) {
-		sources.unshift({ id: 'live', name: 'Live', type: 'live' });
-	}
+	const sources: Source[] = sourceList({ live, logs }).map((source) => describeSource(source));
 	return { sources, liveConnected: live?.status === 'connected', host: live?.host };
 }
 

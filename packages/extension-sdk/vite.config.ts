@@ -12,7 +12,7 @@ export default defineConfig({
 		},
 	},
 	pack: {
-		entry: ['src/widget.ts', 'src/background.ts', 'src/parser.ts', 'src/processor.ts', 'src/command.ts'],
+		entry: ['src/widget.ts', 'src/ui.tsx', 'src/background.ts', 'src/parser.ts', 'src/processor.ts', 'src/command.ts'],
 		format: ['esm'],
 		// The React store shim uses require("react"), which browsers can't resolve.
 		plugins: [esmExternalRequirePlugin({ external: ['react'] })],

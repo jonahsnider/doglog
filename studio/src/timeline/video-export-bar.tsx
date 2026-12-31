@@ -6,8 +6,6 @@ import { useHotkey } from '@tanstack/react-hotkeys';
 import { Button } from '@astryxdesign/core/Button';
 import { IconButton } from '@astryxdesign/core/IconButton';
 import { Tooltip } from '@astryxdesign/core/Tooltip';
-import { HStack } from '@astryxdesign/core/Layout';
-import { Text } from '@astryxdesign/core/Text';
 import { colorVars, spacingVars, typeScaleVars, typographyVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import { AnimatePresence, domAnimation, LazyMotion, m, useIsPresent } from 'motion/react';
@@ -16,9 +14,9 @@ import { type TimeRange, useTimeRange } from '@/data/data-store';
 import { cancelSaving, exitVideoExport, exportVideo, setVideoRangeEdge, useVideoExport } from '@/desktop/video-export';
 import { duration, easing, useMotionTransition } from '@/lib/motion';
 import { formatDuration } from '@/timeline/format-time';
-import { formatTime, togglePlayback, usePlaying, useVideoRange } from '@/timeline/timeline';
+import { togglePlayback, usePlaying, useVideoRange } from '@/timeline/timeline';
 import { ThemedProgressBar } from '@/timeline/themed-progress-bar';
-import { TimeField } from '@/timeline/time-field';
+import { TimeRangeField } from '@/timeline/time-range-field';
 import type { Dashboard } from '@/dashboards/dashboards';
 import { panes, type PaneNode } from '@doglog/dashboards/panes/layout';
 import { pickedOption } from '@doglog/dashboards/widgets/options';
@@ -70,39 +68,6 @@ function hasYouTubeVideo(layout: PaneNode | undefined): boolean {
 	return (layout ? panes(layout) : []).some(
 		({ widget }) =>
 			widget?.type === 'video' && parseVideo(pickedOption(widget, widgetOptions.video.video) ?? '')?.kind === 'youtube',
-	);
-}
-
-/** The video range's start or end, typed like the timeline's time */
-function VideoRangeField({
-	label,
-	edge,
-	text,
-	start,
-}: {
-	label: string;
-	edge: 'start' | 'end';
-	text: string;
-	start: number;
-}) {
-	return (
-		<HStack gap={1.5} vAlign="center">
-			<Text type="supporting" color="secondary" aria-hidden>
-				{label}
-			</Text>
-			<div style={{ width: 88 }}>
-				<TimeField
-					label={label}
-					text={text}
-					start={start}
-					onCommit={(time) => {
-						if (time !== undefined) {
-							setVideoRangeEdge(edge, time);
-						}
-					}}
-				/>
-			</div>
-		</HStack>
 	);
 }
 
@@ -168,16 +133,11 @@ function VideoExportControls({
 		conflictBehavior: 'allow',
 	});
 
-	const startText = formatTime(videoRange.start, range.start);
-	const endText = formatTime(videoRange.end, range.start);
-
 	return (
 		<div role="toolbar" aria-label="Export video" inert={!present} {...stylex.props(styles.toolbar)}>
 			{saving === undefined ? (
 				<>
-					{/* Remounted when the range changes, so they show the new times */}
-					<VideoRangeField key={`start-${startText}`} label="Start" edge="start" text={startText} start={range.start} />
-					<VideoRangeField key={`end-${endText}`} label="End" edge="end" text={endText} start={range.start} />
+					<TimeRangeField range={videoRange} start={range.start} onEdgeChange={setVideoRangeEdge} />
 					<span {...stylex.props(styles.duration)}>{formatDuration(videoRange.end - videoRange.start)} long</span>
 					<Tooltip content={<TooltipLabel label={paused ? 'Preview' : 'Pause preview'} shortcut="Space" />}>
 						<IconButton

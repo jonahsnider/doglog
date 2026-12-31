@@ -6,13 +6,14 @@ import { useSelector } from '@tanstack/react-store';
 import { type ReactNode, useRef, useState } from 'react';
 import { sourcesStore, visibleSources } from '@/data/source-store';
 import { sourceLabels } from '@/sidebar/source-labels';
-import { alertFills, modeFills, modeLabels } from '@/timeline/colors';
+import { modeFills, modeLabels } from '@/timeline/colors';
 import { formatRoughDuration, formatTime } from '@/timeline/timeline';
 import type { TimeRange } from '@/data/data-store';
 import type { UnreadEnd } from '@/data/log-source';
 import type { AnnotationSpan } from '@/timeline/annotations';
 import type { AlertSpan, ModePeriod } from '@/timeline/events';
 import type { MatchShift } from '@/timeline/shifts';
+import { eventColor, eventKey, isAlert } from '@/timeline/timeline-events';
 import './timeline-tooltip.css';
 
 const styles = stylex.create({
@@ -219,11 +220,11 @@ export function HoverTooltip({
 			{events.length > 0 && (
 				<ul {...stylex.props(styles.alerts, (period ?? shift) !== undefined && styles.separated)}>
 					{events.slice(0, maxListedAlerts).map((item) => {
-						const alert = 'level' in item;
+						const alert = isAlert(item);
 						return (
-							<li key={alert ? `${item.start}:${item.level}:${item.text}` : item.id}>
+							<li key={eventKey(item)}>
 								<TooltipItem
-									color={alert ? alertFills[item.level] : (item.color ?? 'var(--color-accent)')}
+									color={eventColor(item)}
 									label={<span {...stylex.props(styles.alertName)}>{alert ? item.text : item.label}</span>}
 									from={item.start}
 									to={item.end}

@@ -41,7 +41,7 @@ export const extensionCommands = {
 		title: 'Install extension',
 		annotations: toolHints('destructive', { idempotent: false, openWorld: true }),
 		description:
-			'Install a .doglogx file on this device. Only install extensions the user trusts with log data and network access. Publishing to the team is a separate step.',
+			'Install a .doglogx file on this device. Only install when the user asks. Publishing to the team is a separate step.',
 		platforms: ['desktop'],
 		input: z.strictObject({
 			path: z
@@ -78,7 +78,8 @@ export const extensionCommands = {
 	extension_connect: command({
 		title: 'Connect development server',
 		annotations: toolHints('edit', { idempotent: false, openWorld: true }),
-		description: 'Connect to a development server the user trusts with log data and network access.',
+		description:
+			'Connect this device to an extension development server when the user asks. Studio loads the extension from its manifest URL.',
 		input: z.strictObject({ url: z.url().describe('Manifest URL over HTTPS or localhost HTTP') }),
 		summary: () => 'Connected to the extension development server.',
 	}),

@@ -1,4 +1,12 @@
-export type Source = { readonly id: string; readonly name: string; readonly type: 'live' | 'log' };
+import type { SourceResourceRef } from './resources.ts';
+export type Source = {
+	/** Identifies the source in this window until it's closed. To save it, use `sourceRef`. */
+	readonly id: string;
+	readonly name: string;
+	readonly type: 'live' | 'log';
+	/** Use `sourceRef`, which also works in versions of Studio that don't send this. */
+	readonly ref?: SourceResourceRef | undefined;
+};
 export type Entry = {
 	readonly id: string;
 	readonly name: string;
@@ -79,6 +87,8 @@ export type Timeline = {
 	readonly speed: number;
 	readonly playbackRate: number;
 	readonly live: boolean;
+	/** Where each visible source starts on this timeline, in seconds by source ID. See `sourceTime`. */
+	readonly sourceStarts?: Readonly<Record<string, number>> | undefined;
 };
 export type Theme = 'light' | 'dark';
 export type Catalog = { sources: readonly Source[]; entries: readonly Entry[] };

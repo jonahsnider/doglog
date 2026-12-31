@@ -88,7 +88,7 @@ export default {
 ## Watch the elevator move
 
 1. Run `npx vite --port 5174 --strictPort` and leave it running.
-2. In Studio on the web, open **Settings → Manage extensions**. Under **Development**, enter `http://localhost:5174/manifest.json` and choose **Connect**. Check the URL in the trust prompt and choose **Connect** again. Allow local network access if your browser asks. Look for **Elevator tools** under **Installed**.
+2. In Studio on the web, open **Settings → Manage extensions**. Under **Development**, enter `http://localhost:5174/manifest.json` and choose **Connect**. Check the URL and choose **Connect** again. Allow local network access if your browser asks. Look for **Elevator tools** under **Installed**.
 
    ![Elevator tools labeled Development with the manifest URL on port 5174](../../../assets/studio/extension-connected.png)
 

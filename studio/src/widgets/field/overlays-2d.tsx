@@ -1,4 +1,5 @@
-import { useFieldOverlays } from './overlays';
+import { placeAt, svgPoints } from './geometry';
+import { hasOverlays, useFieldOverlays } from './overlays';
 import type { FieldShape } from '../../../../packages/extension-sdk/src/protocol';
 
 function geometry(shape: FieldShape, labelAngle: number) {
@@ -16,7 +17,7 @@ function geometry(shape: FieldShape, labelAngle: number) {
 			);
 		case 'path':
 		case 'polygon': {
-			const points = shape.points.map(({ x, y }) => `${x},${y}`).join(' ');
+			const points = svgPoints(shape.points);
 			return shape.type === 'polygon' ? (
 				<polygon points={points} fill="currentColor" fillOpacity={0.2} />
 			) : (
@@ -26,12 +27,11 @@ function geometry(shape: FieldShape, labelAngle: number) {
 		case 'arrow':
 		case 'line': {
 			const { from, to } = shape;
-			const angle = (Math.atan2(to.y - from.y, to.x - from.x) * 180) / Math.PI;
 			return (
 				<>
 					<line x1={from.x} y1={from.y} x2={to.x} y2={to.y} />
 					{shape.type === 'arrow' && (
-						<path transform={`translate(${to.x} ${to.y}) rotate(${angle})`} d="M-.24 -.12 L0 0 L-.24 .12" />
+						<path transform={placeAt(to, Math.atan2(to.y - from.y, to.x - from.x))} d="M-.24 -.12 L0 0 L-.24 .12" />
 					)}
 				</>
 			);
@@ -39,7 +39,7 @@ function geometry(shape: FieldShape, labelAngle: number) {
 		case 'text':
 			return (
 				<text
-					transform={`translate(${shape.position.x} ${shape.position.y}) rotate(${(-labelAngle * 180) / Math.PI}) scale(1 -1)`}
+					transform={`${placeAt(shape.position, -labelAngle)} scale(1 -1)`}
 					textAnchor="middle"
 					dominantBaseline="middle"
 					fill="currentColor"
@@ -51,9 +51,7 @@ function geometry(shape: FieldShape, labelAngle: number) {
 			);
 		case 'model':
 			return (
-				<g
-					transform={`translate(${shape.position.x} ${shape.position.y}) rotate(${((shape.yaw ?? 0) * 180) / Math.PI})`}
-				>
+				<g transform={placeAt(shape.position, shape.yaw)}>
 					<rect x={-0.26} y={-0.2} width={0.52} height={0.4} fill="currentColor" fillOpacity={0.35} />
 					<path d="M0 0 H.44 M.3 -.1 L.44 0 L.3 .1" />
 				</g>
@@ -62,17 +60,19 @@ function geometry(shape: FieldShape, labelAngle: number) {
 			return null;
 	}
 }
-export function Overlays2d({
-	value,
-	time,
-	labelAngle,
-	interactive,
-}: {
+
+type OverlaysProps = {
 	value: string | undefined;
 	time: number | undefined;
 	labelAngle: number;
 	interactive: boolean;
-}) {
+};
+
+export function Overlays2d(props: OverlaysProps) {
+	return hasOverlays(props.value) ? <SelectedOverlays {...props} /> : null;
+}
+
+function SelectedOverlays({ value, time, labelAngle, interactive }: OverlaysProps) {
 	return useFieldOverlays(value, time).map(({ key, shape, click }) => (
 		<g
 			key={key}

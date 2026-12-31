@@ -276,7 +276,7 @@
 		{
 			"name": "extension_install",
 			"title": "Install extension",
-			"description": "Install a .doglogx file on this device. Only install extensions the user trusts with log data and network access. Publishing to the team is a separate step.",
+			"description": "Install a .doglogx file on this device. Only install when the user asks. Publishing to the team is a separate step.",
 			"inputSchema": {
 				"$schema": "https://json-schema.org/draft/2020-12/schema",
 				"type": "object",
@@ -373,7 +373,7 @@
 		{
 			"name": "extension_connect",
 			"title": "Connect development server",
-			"description": "Connect to a development server the user trusts with log data and network access.",
+			"description": "Connect this device to an extension development server when the user asks. Studio loads the extension from its manifest URL.",
 			"inputSchema": {
 				"$schema": "https://json-schema.org/draft/2020-12/schema",
 				"type": "object",

@@ -1,11 +1,20 @@
 import * as z from 'zod';
 import { commands } from '@doglog/dashboards/agent/commands';
-import { requirePane } from '@doglog/dashboards/agent/layout-edits';
-import { getRouter, dashboardHandlers, describeDashboard, requireDashboard } from '@/agent/dashboard-handlers';
-import { paneHandlers } from '@/agent/pane-handlers';
+import { getRouter } from '@/lib/app-router';
+import {
+	createAndShowDashboard,
+	revealPane,
+	describeDashboard,
+	requireDashboard,
+	addPane,
+	changePane,
+	movePane,
+	closePane,
+	addBindings,
+	removeBinding,
+} from '@/dashboards/operations';
 import { currentDashboard } from '@/commands/dashboard-commands';
-import { focusPane, zoomPane } from '@/dashboards/pane-state';
-import { getFocusedPane, getZoomedPane } from '@/dashboards/panes';
+import { getFocusedPane } from '@/dashboards/panes';
 import { isExportingVideo } from '@/desktop/video-export';
 import { canEditDashboards } from '@/embed/options';
 import type { Dashboard, DashboardReply, DashboardRequest } from '../../../packages/extension-sdk/src/dashboard';
@@ -21,9 +30,9 @@ const requestSchema = z.discriminatedUnion('action', [
 	commands.binding_delete.input.omit({ dashboardId: true }).extend({ action: z.literal('unbind') }),
 ]) satisfies z.ZodType<DashboardRequest>;
 
-async function execute(input: z.infer<typeof requestSchema>, dashboardId: string | undefined) {
+function execute(input: z.infer<typeof requestSchema>, dashboardId: string | undefined) {
 	if (input.action === 'create') {
-		return dashboardHandlers.dashboard_create(input);
+		return createAndShowDashboard(input);
 	}
 	if (dashboardId === undefined) {
 		throw new Error('Open a dashboard first.');
@@ -31,28 +40,21 @@ async function execute(input: z.infer<typeof requestSchema>, dashboardId: string
 	switch (input.action) {
 		case 'get':
 			return describeDashboard(dashboardId);
-		case 'focus': {
-			const dashboard = requireDashboard(dashboardId);
-			requirePane(dashboard.layout, input.paneId);
-			const zoomed = getZoomedPane(dashboard);
-			if (zoomed && zoomed.id !== input.paneId) {
-				zoomPane(dashboardId, undefined);
-			}
-			focusPane(dashboardId, input.paneId);
+		case 'focus':
+			revealPane(dashboardId, input.paneId);
 			return describeDashboard(dashboardId);
-		}
 		case 'add':
-			return (await paneHandlers.pane_create({ ...input, dashboardId })).dashboard;
+			return addPane({ ...input, dashboardId }).dashboard;
 		case 'update':
-			return paneHandlers.pane_update({ ...input, dashboardId });
+			return changePane({ ...input, dashboardId });
 		case 'move':
-			return paneHandlers.pane_move({ ...input, dashboardId });
+			return movePane({ ...input, dashboardId });
 		case 'close':
-			return paneHandlers.pane_delete({ ...input, dashboardId });
+			return closePane({ ...input, dashboardId });
 		case 'bind':
-			return (await paneHandlers.binding_create({ ...input, dashboardId })).dashboard;
+			return addBindings({ ...input, dashboardId }).dashboard;
 		case 'unbind':
-			return paneHandlers.binding_delete({ ...input, dashboardId });
+			return removeBinding({ ...input, dashboardId });
 		default:
 			throw new Error('Unknown dashboard action.');
 	}

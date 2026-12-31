@@ -12,6 +12,8 @@ declare const STUDIO_SYSTEMCORE: boolean;
 
 interface ImportMetaEnv {
 	readonly VITE_DOGLOG_IOS_RENDERER?: string;
+	/** Set in the build of the widgets that extensions show, see `vite.widgets.config.ts` */
+	readonly VITE_DOGLOG_WIDGETS?: string;
 	readonly VITE_CONVEX_URL: string;
 	readonly VITE_DOGLOG_LOCAL_PREVIEW?: string;
 }

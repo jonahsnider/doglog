@@ -1,6 +1,9 @@
 import { ZodError } from 'zod';
 import { expect, test } from 'vite-plus/test';
 import { createDashboard, deleteDashboard, getDoc, undoDashboard } from '@/dashboards/dashboards';
+import { zoomPane } from '@/dashboards/pane-state';
+import { getZoomedPane } from '@/dashboards/panes';
+import { requireDashboard } from '@/dashboards/operations';
 import { setDashboardLocked } from '@doglog/dashboards/dashboards/doc';
 import { requestDashboard } from './dashboard';
 
@@ -23,7 +26,9 @@ test('extension edits use the shown dashboard and its undo history', async ({ on
 	expect(updated.layout).toMatchObject({ children: [{ widget: { type: 'field' } }, { id: graph }] });
 	const moved = await requestDashboard({ action: 'move', paneId: graph, targetPaneId: paneId, side: 'top' }, id);
 	expect(moved.layout).toMatchObject({ direction: 'column', children: [{ id: graph }, { id: paneId }] });
+	zoomPane(id, graph);
 	await expect(requestDashboard({ action: 'focus', paneId }, id)).resolves.toMatchObject({ focusedPaneId: paneId });
+	expect(getZoomedPane(requireDashboard(id))).toBeUndefined();
 	await expect(requestDashboard({ action: 'close', paneId: graph }, id)).resolves.toMatchObject({
 		layout: { kind: 'pane', id: paneId },
 	});

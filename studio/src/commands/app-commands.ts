@@ -92,6 +92,7 @@ import {
 	toggleFocusedZoom,
 } from '@/commands/dashboard-commands';
 import { canGoInHistory, goInHistory } from '@/commands/history';
+import type { RegisteredCommand } from '@/commands/registry';
 import { toggleKeyboardShortcutsDialog } from '@/commands/keyboard-shortcuts-dialog-handle';
 import menuCommands from '@/commands/menu-commands.json';
 import { closedStore, lockDashboards } from '@/dashboards/dashboards';
@@ -573,7 +574,7 @@ function lockedDashboardFor(router: RegisteredRouter, command: AppCommand): stri
 }
 
 /** Whether a command would edit a locked dashboard, which the command palette leaves out */
-export function blockedByLock(router: RegisteredRouter, command: AppCommand): boolean {
+function blockedByLock(router: RegisteredRouter, command: AppCommand): boolean {
 	return lockedDashboardFor(router, command) !== undefined;
 }
 
@@ -585,6 +586,30 @@ export function runCommand(router: RegisteredRouter, command: AppCommand): void 
 	} else {
 		showLockedToast(locked);
 	}
+}
+
+/** The commands that can run right now, as the command palette lists them */
+export function appCommands(router: RegisteredRouter): RegisteredCommand[] {
+	return Object.entries<AppCommand>(commands).flatMap(([id, command]) =>
+		canRunCommand(router, command) && !blockedByLock(router, command)
+			? [
+					{
+						id,
+						name: command.label,
+						icon: command.icon,
+						page: command.page,
+						keywords: command.keywords,
+						shortcut: command.shortcut,
+						// Some act on the robot, which extensions can't do
+						public: false,
+						run: () => {
+							runCommand(router, command);
+							return undefined;
+						},
+					},
+				]
+			: [],
+	);
 }
 
 function commandHotkeys(router: RegisteredRouter, command: AppCommand): UseHotkeyDefinition[] {

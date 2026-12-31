@@ -3,7 +3,11 @@ import { createAtom } from '@tanstack/store';
 import { useMediaQuery } from '@/hooks/use-media-query';
 
 // Keep the phone layout in landscape, when the viewport can be wider than the sidebar's mobile breakpoint.
-export const mobileLayoutQuery = '(width < 800px), (pointer: coarse) and (height < 480px)';
+// An extension's frame is often narrow on a desktop, so there it only depends on the pointer.
+export const mobileLayoutQuery =
+	import.meta.env.VITE_DOGLOG_WIDGETS === '1'
+		? '(pointer: coarse)'
+		: '(width < 800px), (pointer: coarse) and (height < 480px)';
 
 /** Where a phone dashboard puts its pane tabs, in the top bar, see `PhonePanes` */
 export const paneTabsSlot = createAtom<HTMLElement | null>(null);

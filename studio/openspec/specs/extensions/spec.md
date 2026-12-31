@@ -8,7 +8,7 @@ Teams build visualizations for their robots and share them as dashboard widgets.
 
 ### Requirement: Install and manage extensions
 
-Web and desktop Studio SHALL accept a `.doglogx` ZIP with a root `manifest.json` and one or more widgets, aliases, background workers, commands, log parsers or data processors. Extensions MUST declare a stable ID, name, semantic version and exact Studio target. Contribution IDs MUST be unique within their extension. Studio SHALL validate paths, limit extraction and check all referenced files before replacing an installation. Installation SHALL disclose access to logs and network requests.
+Web and desktop Studio SHALL accept a `.doglogx` ZIP with a root `manifest.json` and one or more widgets, aliases, background workers, commands, log parsers or data processors. Extensions MUST declare a stable ID, name, semantic version and exact Studio target. Contribution IDs MUST be unique within their extension. Studio SHALL validate paths, limit extraction and check all referenced files before replacing an installation.
 
 #### Scenario: Open a widget offline
 
@@ -19,7 +19,9 @@ Web and desktop Studio SHALL accept a `.doglogx` ZIP with a root `manifest.json`
 #### Scenario: Replace an installation
 
 - **GIVEN** a local package with an open widget
-- **WHEN** the user confirms a replacement with the same ID, including a downgrade
+- **WHEN** the user opens a package with the same ID, including a downgrade
+- **THEN** the prompt says it replaces the copy on this device and that the previous package can be reinstalled
+- **WHEN** the user confirms
 - **THEN** Studio reloads the widget with the new package and preserves its configuration and playback position
 - **AND** the installed archive can be exported without rebuilding it
 
@@ -28,6 +30,29 @@ Web and desktop Studio SHALL accept a `.doglogx` ZIP with a root `manifest.json`
 - **WHEN** a target predates the oldest supported Studio version or exceeds the running version
 - **THEN** Studio blocks execution and identifies whether the extension or Studio needs an update
 - **AND** desktop prereleases skip the version check
+
+### Requirement: Confirm extension changes
+
+Studio's interface SHALL ask users to confirm before they install, replace or publish an extension, or connect a development server. Agent commands skip this prompt. The prompt SHALL identify the extension or server and say whether the change affects this device or everyone on the team. When a change replaces a version, the prompt MUST say so and explain how to go back. Prompts SHALL describe the change without security warnings about what extensions can access.
+
+#### Scenario: Install a background worker
+
+- **WHEN** a user opens a package that only has a background worker
+- **THEN** the prompt says that Studio will install it on this device
+- **AND** nothing runs until the user confirms
+
+#### Scenario: Publish an extension for the first time
+
+- **GIVEN** a local extension that the team doesn't have
+- **WHEN** a member chooses to publish it
+- **THEN** the prompt says that everyone on the team will get it automatically on the web and desktop
+
+#### Scenario: Update a team extension
+
+- **GIVEN** a team extension and a newer local copy with the same ID
+- **WHEN** a member chooses to publish the local copy
+- **THEN** the prompt says which version it replaces for everyone on the team
+- **AND** it says that the previous package can be installed and published again
 
 ### Requirement: Connect a development server
 
@@ -117,7 +142,7 @@ Each page SHALL have a stable address from its extension and page IDs, followed 
 
 ### Requirement: Connect isolated widget instances
 
-Studio SHALL sandbox each instance separately and establish a dedicated channel with the SDK. Extension code MUST NOT have direct access to Studio's DOM, credentials, native commands or robot writes. A trusted widget MAY inspect available log data and make network requests. The SDK SHALL initialize automatically. Studio SHALL surface fatal errors with a reload action and provide a way to start with all extensions disabled.
+Studio SHALL sandbox each instance separately and establish a dedicated channel with the SDK. Extension code MUST NOT have direct access to Studio's DOM, credentials, native commands or robot writes. A widget MAY inspect available log data and robots and make network requests. The SDK SHALL initialize automatically. Studio SHALL surface fatal errors with a reload action and provide a way to start with all extensions disabled.
 
 #### Scenario: Recover a broken dashboard
 
@@ -142,6 +167,86 @@ The React widget entry point of the independently versioned extension SDK SHALL 
 - **THEN** it receives columns of timestamps and original values including intermediate samples between display frames
 - **AND** late, appended and trimmed samples update the result
 - **AND** hidden widgets suspend delivery and receive current data on return
+
+### Requirement: Use configured robots
+
+Widgets, pages and background workers SHALL be able to list the robots from local and Cloud projects with their dimensions, parts and motion, and be told when they change. They SHALL be able to load a robot's or part's model by name. Studio MUST only send files that a robot uses as a model and that are binary glTF. It MUST NOT reveal file paths, folders or the causes of errors, and MUST NOT read projects or models until an extension asks for them.
+
+#### Scenario: Change a robot
+
+- **GIVEN** an extension shows a robot in its own 3D scene
+- **WHEN** the user changes the robot's configuration
+- **THEN** the extension is sent the new configuration without reloading
+
+#### Scenario: Configuration names another kind of file
+
+- **GIVEN** a part whose model is a text file
+- **WHEN** an extension loads the part's model
+- **THEN** the load fails without the file's contents or path
+
+### Requirement: Reference resources
+
+Extensions SHALL be able to refer to sources, entries, dashboards, panes and extension pages with plain JSON. A reference to a loaded log SHALL identify it by its contents, not its file name or location. References to live data and unidentified logs SHALL only resolve in the window they came from, until the source closes. Identifying a log MUST NOT delay showing it. Resolving a reference MUST NOT open or change anything, or fall back to another source.
+
+#### Scenario: Rename a log
+
+- **GIVEN** an extension saved a reference to an entry of `qual12.wpilog`
+- **WHEN** the user renames the file and opens it again
+- **THEN** the reference resolves to the entry in the renamed log
+
+#### Scenario: Different logs with the same name
+
+- **GIVEN** a reference to a log named `robot.wpilog`
+- **WHEN** a different log named `robot.wpilog` is open
+- **THEN** the reference doesn't resolve
+
+#### Scenario: Another live session
+
+- **GIVEN** a reference to an entry of the live session
+- **WHEN** the live connection drops and comes back
+- **THEN** the reference still resolves
+- **AND** it doesn't resolve once a new session replaces that one
+
+### Requirement: Open resources
+
+An extension SHALL be able to ask Studio to open a reference, optionally at a time from the start of its source. Studio SHALL open a closed log from where the device last read it, then from the team's storage. It SHALL show hidden sources, reveal entries, and focus panes. Studio MUST NOT treat another log at the saved location as the recording. When it can't find the log, Studio SHALL tell the extension and let the user choose the file. Studio MUST NOT navigate during a video export.
+
+#### Scenario: Return to a moment
+
+- **GIVEN** a saved reference to an entry of a closed log, and a time 30 seconds into it
+- **WHEN** the extension opens it
+- **THEN** Studio opens the log, reveals the entry and moves the cursor to 30 seconds after that log's start
+
+#### Scenario: The file was replaced
+
+- **GIVEN** a different log was saved over the one a reference is to, on the device or in the team's storage
+- **WHEN** the extension opens the reference
+- **THEN** Studio doesn't keep the different log open, and offers to choose the file
+
+### Requirement: Link to resources
+
+Studio SHALL provide links that open a resource on the same device, and SHALL reject references that only work in one window. It SHALL provide links to share only for logs in the team's storage, synced dashboards and their panes, and pages of the team's extensions. Links SHALL keep the time. The page a link opens SHALL offer to sign in or choose the log's file when that's needed, and explain why when the resource can't be opened.
+
+#### Scenario: Share a local log
+
+- **WHEN** an extension asks for a link to share a log that isn't in the team's storage
+- **THEN** it gets no link
+- **AND** it can still get one for this device
+
+#### Scenario: Open a teammate's link while signed out
+
+- **WHEN** a signed-out user opens a link to a log in the team's storage
+- **THEN** Studio asks them to sign in, then opens the log
+
+### Requirement: Open resource links in the desktop app
+
+In desktop browsers, a link to a log in the team's storage SHALL offer to open in the desktop app, at the same entry and time. A link to a log only this browser has read MUST NOT.
+
+#### Scenario: Storage that browsers can't reach
+
+- **GIVEN** the team's storage only works in the desktop app
+- **WHEN** a member opens a link to one of its logs in a desktop browser
+- **THEN** Studio says the storage needs the desktop app, and offers to open the link there or download it
 
 ### Requirement: Publish to a team
 
@@ -182,6 +287,92 @@ Web and desktop Studio SHALL load an active extension's command bundle on demand
 - **WHEN** a user runs a command on an entry, a widget or a timeline position
 - **THEN** the command receives the entry name and source, widget type and pane ID, or selected time in seconds
 - **AND** Studio stops the worker on completion, error, timeout or extension deactivation
+
+### Requirement: Run commands from extensions
+
+Widgets, pages, background workers and commands SHALL be able to list commands and run them by ID, on web and desktop. An extension MUST find and run only its own commands, commands of other active extensions that declare `public: true`, and Studio's Open, Visualize and Export commands. Studio's other commands MUST stay unavailable, since some control the robot. Arguments and results MUST be JSON, null when omitted.
+
+#### Scenario: Run another extension's command
+
+- **GIVEN** extension A declares a command with `public: true` and extension B runs it with arguments
+- **THEN** the command receives the arguments
+- **AND** B receives its result
+- **AND** agents can't find or run it unless it also declares `mcp: true`
+
+#### Scenario: A command that fails
+
+- **WHEN** a command throws an error or its ID isn't available
+- **THEN** the caller's request is rejected with the reason
+
+#### Scenario: A command without public
+
+- **GIVEN** extension A declares a command with `mcp: true` or matching intents, but not `public: true`
+- **WHEN** extension B lists commands or runs that command by its ID
+- **THEN** the list omits it and the run is rejected
+
+### Requirement: Limit chains of commands
+
+A command MAY run other commands, directly or by intent. Studio MUST track each chain itself and reject a request to run a command that is already waiting in the same chain, before starting it. Separate requests for the same command MUST stay independent. Every command in a chain MUST be limited to the dashboard of the widget that started it. When a command finishes, fails, times out or is canceled, Studio MUST stop the commands it is still running.
+
+#### Scenario: Two commands run each other
+
+- **GIVEN** command A runs command B, and B asks to run A
+- **THEN** B's request is rejected without starting A again
+
+#### Scenario: Run a command twice
+
+- **WHEN** a command runs another command twice at the same time
+- **THEN** both runs finish with their own results
+
+#### Scenario: The dashboard changes during a chain
+
+- **GIVEN** a widget runs command A, and A runs command B
+- **WHEN** the user switches dashboards before B changes the dashboard
+- **THEN** B's change is rejected
+
+#### Scenario: Stop a chain
+
+- **GIVEN** command A is waiting for command B
+- **WHEN** A times out or its extension is disabled
+- **THEN** both commands stop
+
+### Requirement: Match commands to intents
+
+A command SHALL declare in the manifest which intents it handles, and for which kind of resource: an entry, source, dashboard, pane or page. Intents are `open`, `visualize`, `export` or an extension's own, ex. `example.scouting/compare`. An entry declaration MAY narrow the match by source types or decoded kinds, and by a name pattern where `*` stands for any characters. Studio MUST match from the manifest alone, without running extension code.
+
+#### Scenario: Check for a match
+
+- **WHEN** an extension asks whether an intent is available for a resource
+- **THEN** Studio answers without running a command or changing anything
+
+### Requirement: Choose a command for an intent
+
+Studio's own command SHALL take an intent before extensions' commands. Otherwise the only matching extension command SHALL take it. When several match, a user's action SHALL open a chooser in the command palette, and an extension's request MUST be rejected with the matching commands so it can pick one. Studio MUST NOT remember choices.
+
+#### Scenario: Several extensions match a request
+
+- **GIVEN** two public commands from different extensions handle `visualize` for raw entries
+- **WHEN** a third extension visualizes a raw entry
+- **THEN** its request is rejected with both commands' IDs and names
+- **WHEN** it repeats the request with one of the IDs
+- **THEN** that command runs with the intent and the resource
+
+### Requirement: Studio's intent commands
+
+Studio's own commands SHALL open any resource, visualize entries that a widget can show, and export live data or the original log embedded in an entry. Visualize SHALL add the entry to the dashboard in view the same way as Add to dashboard, in its usual widget or the type the caller picks. Studio MUST NOT create a dashboard or a temporary view for it. With no dashboard open or a locked one, the request MUST be rejected with the reason.
+
+#### Scenario: Visualize in a chosen widget
+
+- **GIVEN** a dashboard is open
+- **WHEN** an extension visualizes a number entry and picks a widget type
+- **THEN** the entry is added to the dashboard in that type of widget
+- **WHEN** it picks a type that can't show the entry
+- **THEN** the request is rejected and the dashboard doesn't change
+
+#### Scenario: A resource that isn't open
+
+- **GIVEN** an extension has a reference to an entry in a recording that isn't open
+- **THEN** only opening it is available
 
 ### Requirement: Customize extension shortcuts
 

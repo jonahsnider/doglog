@@ -171,39 +171,64 @@ export function resolveProcessors(
 
 export function startProcessors() {
 	const sources = new Map<DataSet, Runs>();
+	let candidates: Candidate[] = [];
+	let aliases: ReturnType<typeof orderAliases> = [];
+	let stopEntries: (() => void) | undefined;
+	let stopProcessors: (() => void) | undefined;
+
 	function refresh() {
-		const extensions = getExtensions().filter((extension) => extension.active);
-		const aliases = orderAliases(extensions.flatMap((extension) => Object.entries(extension.manifest.aliases ?? {})));
-		const candidates = extensions.flatMap((extension) =>
-			(extension.manifest.processors ?? []).map((processor) => ({ extension, processor })),
-		);
-		const active = candidates.length > 0 || aliases.length > 0;
-		if (sources.size === 0 && !active) {
-			return;
-		}
 		const visible = new Set(getVisibleEntries().map(({ data }) => data));
 		for (const [data, runs] of sources) {
-			if (!visible.has(data) || !active) {
+			if (!visible.has(data)) {
 				resolveProcessors(data, runs, []);
 				sources.delete(data);
 			}
 		}
-		if (active) {
-			for (const data of visible) {
-				sources.set(data, resolveProcessors(data, sources.get(data) ?? new Map(), candidates, processorHost, aliases));
-			}
+		for (const data of visible) {
+			sources.set(data, resolveProcessors(data, sources.get(data) ?? new Map(), candidates, processorHost, aliases));
 		}
 	}
-	watchExtensions(refresh);
-	subscribeVisibleEntries(refresh);
-	hiddenAnnotationGroups.subscribe(refresh);
-	activeFieldOverlays.subscribe(refresh);
-	subscribeData(() => {
+	function update() {
 		for (const runs of sources.values()) {
 			for (const run of runs.values()) {
 				run.update();
 			}
 		}
-	});
-	refresh();
+	}
+	function configure() {
+		const extensions = getExtensions().filter((extension) => extension.active);
+		aliases = orderAliases(extensions.flatMap((extension) => Object.entries(extension.manifest.aliases ?? {})));
+		candidates = extensions.flatMap((extension) =>
+			(extension.manifest.processors ?? []).map((processor) => ({ extension, processor })),
+		);
+		if (candidates.length > 0) {
+			stopProcessors ??= listen();
+		} else {
+			stopProcessors?.();
+			stopProcessors = undefined;
+		}
+		if (candidates.length > 0 || aliases.length > 0) {
+			stopEntries ??= subscribeVisibleEntries(refresh);
+			refresh();
+		} else {
+			stopEntries?.();
+			stopEntries = undefined;
+			for (const [data, runs] of sources) {
+				resolveProcessors(data, runs, []);
+			}
+			sources.clear();
+		}
+	}
+	function listen() {
+		const data = subscribeData(update);
+		const annotationChanges = hiddenAnnotationGroups.subscribe(refresh);
+		const overlayChanges = activeFieldOverlays.subscribe(refresh);
+		return () => {
+			data();
+			annotationChanges.unsubscribe();
+			overlayChanges.unsubscribe();
+		};
+	}
+	watchExtensions(configure);
+	configure();
 }

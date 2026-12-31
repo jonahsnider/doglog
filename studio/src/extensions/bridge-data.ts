@@ -1,5 +1,8 @@
 import { extensionOptions } from './options';
-import type { Entry, VisibleEntries } from '@/data/data-store';
+import { type Entry, getTimeRange, originalData, type VisibleEntries } from '@/data/data-store';
+import { getHoverTime } from '@/timeline/hover';
+import { getTimeline } from '@/timeline/timeline';
+import { getViewRange } from '@/widgets/graph/view';
 import type { WidgetProps } from '@/widgets/widget-type';
 import type { Catalog, Configuration, Frame, Source } from '../../../packages/extension-sdk/src/protocol';
 import type { ExtensionWidget } from './manifest';
@@ -25,6 +28,33 @@ export function catalogFor(visible: VisibleEntries, sources: readonly Source[]) 
 		}),
 	};
 	return { entries, catalog };
+}
+
+export function timeline(start: number, visible: VisibleEntries, catalog: Catalog): Frame['timeline'] {
+	const { time, playback, speed, playbackRate, live } = getTimeline();
+	const hover = getHoverTime();
+	const range = getTimeRange();
+	const view = getViewRange();
+	const seconds = (timestamp: number) => (timestamp - start) / micros;
+	// Alignment and live trimming can move a source's start without changing its catalog.
+	const sourceStarts: Record<string, number> = {};
+	for (let i = 0; i < visible.length; i++) {
+		const first = originalData(visible[i]!.data).start;
+		if (first !== undefined) {
+			sourceStarts[catalog.sources[i]!.id] = seconds(first);
+		}
+	}
+	return {
+		time: time === undefined ? undefined : seconds(time),
+		hover: hover === undefined ? undefined : seconds(hover),
+		range: range && { start: 0, end: seconds(range.end) },
+		visibleRange: view && { start: seconds(view.start), end: seconds(view.end) },
+		playback,
+		speed,
+		playbackRate,
+		live,
+		sourceStarts,
+	};
 }
 
 export function configuration(props: WidgetProps, widget: ExtensionWidget, sources: readonly Source[]): Configuration {

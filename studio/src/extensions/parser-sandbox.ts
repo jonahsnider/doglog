@@ -69,7 +69,7 @@ async function startSandbox(
 	const network = role !== 'log parser';
 	signal.throwIfAborted();
 	if (!supportsExtensions || !window.isSecureContext || !('sandbox' in HTMLIFrameElement.prototype)) {
-		throw new Error(`This platform cannot isolate ${role}s.`);
+		throw new Error(`Studio cannot run ${role}s here. Use the desktop app or doglog.studio.`);
 	}
 
 	const frame = document.createElement('iframe');
@@ -108,7 +108,7 @@ async function startSandbox(
 				window.removeEventListener('message', connect);
 				control = event.ports[0];
 				if (event.origin !== 'null' || !control) {
-					stop(new Error(`Studio could not isolate the ${role}.`));
+					stop(new Error(`Studio could not start the ${role} because the browser did not sandbox it.`));
 					return;
 				}
 				control.addEventListener(
@@ -116,7 +116,7 @@ async function startSandbox(
 					(result) => {
 						parser = result.ports[0];
 						if (!parser) {
-							stop(new Error(`Studio could not start an isolated ${role}.`));
+							stop(new Error(`Studio could not start the ${role}.`));
 							return;
 						}
 

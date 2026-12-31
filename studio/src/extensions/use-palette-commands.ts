@@ -3,7 +3,7 @@ import { type HotkeyChord, normalizeHotkey, validateHotkey, useHotkeyRegistratio
 import * as z from 'zod';
 import { createPersistedAtom } from '@/lib/persisted-store';
 import { supportsExtensions } from '@/embed/mode';
-import { useExtensions } from './manager';
+import { type Extension, useExtensions } from './manager';
 import { type CommandItem, extensionCommands } from './commands';
 export const preferences = createPersistedAtom(
 	'extensionShortcuts',
@@ -40,6 +40,17 @@ export function assignShortcuts(
 	return items.map((item) => ({ ...item, shortcut: assigned.get(item.id) }));
 }
 
+function paletteCommands(extensions: readonly Extension[]) {
+	return supportsExtensions ? extensionCommands(extensions, 'palette') : [];
+}
+
+/** Whether any extension command suggests a shortcut or has one the user picked, even if another command has taken it */
+export function hasShortcuts(extensions: readonly Extension[], saved: Readonly<Record<string, string | null>>) {
+	return paletteCommands(extensions).some(
+		(item) => chord(Object.hasOwn(saved, item.id) ? saved[item.id] : item.command.shortcut) !== undefined,
+	);
+}
+
 export function usePaletteCommands() {
 	const extensions = useExtensions();
 	const saved = useSelector(preferences);
@@ -51,6 +62,6 @@ export function usePaletteCommands() {
 				: [],
 		),
 	);
-	const items = assignShortcuts(supportsExtensions ? extensionCommands(extensions, 'palette') : [], saved, reserved);
+	const items = assignShortcuts(paletteCommands(extensions), saved, reserved);
 	return { items, reserved };
 }

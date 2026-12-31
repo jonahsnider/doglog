@@ -21,6 +21,7 @@ import { seekHotkeys } from '@/timeline/seek';
 import { alertDrawOrder, getAlertSpans, getCompressedSpans, getModePeriods } from '@/timeline/events';
 import { getActiveShifts } from '@/timeline/shifts';
 import { createTimeScale, shownDuration } from '@/timeline/scale';
+import { eventsNear } from '@/timeline/timeline-events';
 import { playheadStyles, scrubberMarker } from './playhead.stylex';
 const styles = stylex.create({
 	menu: { display: 'flex', flex: 1, height: '100%', minWidth: 0 },
@@ -165,19 +166,13 @@ export function Scrubber({
 			return <UnreadTooltip {...unread} after={unread.after + (range.origin - range.start)} />;
 		}
 		const slopPercent = (alertHoverSlop / at.width) * 100;
-		const from = scale.toTime(toPercent(hoverTime) - slopPercent);
-		const to = scale.toTime(toPercent(hoverTime) + slopPercent);
 		const gap = gaps.find((item) => item.start < hoverTime && hoverTime < item.end);
 		// Sections share their boundaries, the later one starts there
 		const period = gap ?? periods.findLast((item) => item.start <= hoverTime && hoverTime <= item.end);
 		const shift = shifts.findLast((item) => item.start <= hoverTime && hoverTime <= item.end);
-		const hovered = alerts
-			.filter((alert) => alert.start <= to && from <= alert.end)
-			.toSorted((a, b) => a.start - b.start);
-		const percent = (100 * at.x) / at.width;
-		const hoveredAnnotations = annotations.filter(
-			(item) => toPercent(item.start) <= percent + slopPercent && toPercent(item.end) >= percent - slopPercent,
-		);
+		const hovered = eventsNear(alerts, scale, toPercent(hoverTime), slopPercent).toSorted((a, b) => a.start - b.start);
+		// Clicking an annotation seeks to its start, so these follow the pointer even where the hovered time snaps
+		const hoveredAnnotations = eventsNear(annotations, scale, (100 * at.x) / at.width, slopPercent);
 		return period !== undefined || shift !== undefined || hovered.length > 0 || hoveredAnnotations.length > 0 ? (
 			<HoverTooltip
 				period={period}

@@ -35,6 +35,60 @@ function initializeCommand({ data: { bundle, port } }) {
 			send({ kind: 'storage', request, reply: port2 }, [port2]);
 		});
 	}
+	/** @param {import('../../../packages/extension-sdk/src/intents').CommandsRequest} request
+	 * @returns {Promise<any>}
+	 */
+	function commands(request) {
+		const { port1, port2 } = new MessageChannel();
+		return new Promise((resolve, reject) => {
+			/** @param {MessageEvent<import('../../../packages/extension-sdk/src/intents').CommandsReply>} event */
+			const receive = ({ data }) => {
+				port1.close();
+				if ('error' in data) {
+					const details = data.commands && { name: 'AmbiguousIntentError', commands: data.commands };
+					reject(Object.assign(new Error(data.error), details));
+				} else {
+					resolve(data.value);
+				}
+			};
+			port1.addEventListener('message', receive, { once: true });
+			port1.start();
+			send({ kind: 'commands', request, reply: port2 }, [port2]);
+		});
+	}
+	/** @param {import('../../../packages/extension-sdk/src/intents').CommandsRequest} request
+	 * @returns {Promise<boolean>}
+	 */
+	async function matches(request) {
+		/** @type {unknown} */
+		const found = await commands(request);
+		return Array.isArray(found) && found.length > 0;
+	}
+	/** @type {Context['intents']['run']} */
+	const runIntent = (intent, ref, options) => commands({ action: 'intent', intent, resource: ref, ...options });
+	/** @param {import('../../../packages/extension-sdk/src/resources').ResourceRequest} request
+	 * @returns {Promise<string|undefined>}
+	 */
+	function resource(request) {
+		const { port1, port2 } = new MessageChannel();
+		return new Promise((resolve, reject) => {
+			/** @param {MessageEvent<import('../../../packages/extension-sdk/src/resources').ResourceReply>} event */
+			const receive = ({ data }) => {
+				if ('opening' in data) {
+					return;
+				}
+				port1.close();
+				if ('error' in data) {
+					reject(new Error(data.error));
+				} else {
+					resolve(data.value);
+				}
+			};
+			port1.addEventListener('message', receive);
+			port1.start();
+			send({ kind: 'resource', request, reply: port2 }, [port2]);
+		});
+	}
 	/** @param {MessageEvent<Pick<Context,'entries'|'sources'|'timeline'|'trigger'>>} event */
 	async function invoke({ data }) {
 		const url = URL.createObjectURL(new Blob([bundle], { type: 'text/javascript' }));
@@ -54,6 +108,32 @@ function initializeCommand({ data: { bundle, port } }) {
 					async delete(key) {
 						await storage({ action: 'delete', key });
 					},
+				},
+				resources: {
+					async open(ref, options) {
+						await resource({ action: 'open', ref, ...options });
+					},
+					async link(ref, options) {
+						const link = await resource({ action: 'link', ref, ...options });
+						return link ?? '';
+					},
+					shareLink: (ref, options) => resource({ action: 'share', ref, ...options }),
+				},
+				commands: {
+					list: () => commands({ action: 'list' }),
+					run: (id, args) => commands({ action: 'run', id, args }),
+				},
+				intents: {
+					open: (ref, options) => runIntent('open', ref, options),
+					canOpen: (ref) => matches({ action: 'match', intent: 'open', resource: ref }),
+					visualize: (ref, options) => runIntent('visualize', ref, options),
+					canVisualize: (ref, options) =>
+						matches({ action: 'match', intent: 'visualize', resource: ref, widget: options?.widget }),
+					export: (ref, options) => runIntent('export', ref, options),
+					canExport: (ref) => matches({ action: 'match', intent: 'export', resource: ref }),
+					run: runIntent,
+					canRun: (intent, ref) => matches({ action: 'match', intent, resource: ref }),
+					commands: (intent, ref) => commands({ action: 'match', intent, resource: ref }),
 				},
 				seek(time) {
 					send({ kind: 'seek', time });

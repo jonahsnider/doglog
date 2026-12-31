@@ -1,14 +1,18 @@
 import { Line } from '@react-three/drei';
 import { useThree } from '@react-three/fiber';
 import { useEffect } from 'react';
-import { CanvasTexture, DoubleSide, Quaternion, Shape, Vector3 } from 'three';
-import { type Drawing, useFieldOverlays } from '@/widgets/field/overlays';
+import { CanvasTexture, ConeGeometry, DoubleSide, Quaternion, Shape, Vector3 } from 'three';
+import { type Drawing, hasOverlays, useFieldOverlays } from '@/widgets/field/overlays';
 import type { FieldCoordinates, FieldSize } from '@/widgets/field/geometry';
 import type { FieldPoint, FieldShape } from '../../../packages/extension-sdk/src/protocol';
-import { centerCoordinates, identity, floorOffset } from './field-poses';
+import { coordinatesMatrix, floorOffset } from './field-poses';
+import { areaFill, circleSegments, unitCircle, unitDot } from './field-shapes';
 import { OverlayModel } from './overlay-model';
 import { seeThrough } from './see-through';
 import { useThemeColor } from './theme';
+
+const arrowhead = new ConeGeometry(0.11, 0.24, 16);
+const arrowAxis = new Vector3(0, 1, 0);
 
 function xyz({ x, y, z }: FieldPoint) {
 	return new Vector3(x, y, z ?? floorOffset);
@@ -59,8 +63,7 @@ function geometry(shape: FieldShape, color: string, extensionId: string) {
 			);
 		case 'point':
 			return (
-				<mesh position={xyz(shape.center)}>
-					<sphereGeometry args={[shape.radius ?? 0.1, 16, 12]} />
+				<mesh geometry={unitDot} position={xyz(shape.center)} scale={2 * (shape.radius ?? 0.1)}>
 					<meshBasicMaterial {...material} />
 				</mesh>
 			);
@@ -68,12 +71,11 @@ function geometry(shape: FieldShape, color: string, extensionId: string) {
 			const radius = shape.radius ?? 0.5;
 			return (
 				<group position={xyz(shape.center)}>
-					<mesh>
-						<circleGeometry args={[radius, 64]} />
-						<meshBasicMaterial color={color} side={DoubleSide} transparent opacity={0.2 * opacity} depthWrite={false} />
+					<mesh geometry={unitCircle} scale={radius}>
+						<meshBasicMaterial {...areaFill(color, opacity)} />
 					</mesh>
 					<mesh>
-						<ringGeometry args={[Math.max(0, radius - 0.025), radius + 0.025, 64]} />
+						<ringGeometry args={[Math.max(0, radius - 0.025), radius + 0.025, circleSegments]} />
 						<meshBasicMaterial {...material} side={DoubleSide} />
 					</mesh>
 				</group>
@@ -89,10 +91,10 @@ function geometry(shape: FieldShape, color: string, extensionId: string) {
 					<Line points={[from, to]} lineWidth={4} {...material} />
 					{shape.type === 'arrow' && (
 						<mesh
+							geometry={arrowhead}
 							position={to.clone().addScaledVector(direction, -0.12)}
-							quaternion={new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), direction)}
+							quaternion={new Quaternion().setFromUnitVectors(arrowAxis, direction)}
 						>
-							<coneGeometry args={[0.11, 0.24, 16]} />
 							<meshBasicMaterial {...material} />
 						</mesh>
 					)}
@@ -116,7 +118,7 @@ function geometry(shape: FieldShape, color: string, extensionId: string) {
 					<Line points={[...points, start]} lineWidth={3} {...material} />
 					<mesh position-z={start.z}>
 						<shapeGeometry args={[polygon]} />
-						<meshBasicMaterial side={DoubleSide} color={color} transparent opacity={0.2 * opacity} depthWrite={false} />
+						<meshBasicMaterial {...areaFill(color, opacity)} />
 					</mesh>
 				</>
 			);
@@ -170,23 +172,23 @@ function OverlayShape({ drawing, accent, interactive }: { drawing: Drawing; acce
 	);
 }
 
-export function Overlays3d({
-	value,
-	time,
-	size,
-	coordinates,
-	interactive,
-}: {
+type OverlaysProps = {
 	value: string | undefined;
 	time: number | undefined;
 	size: FieldSize;
 	coordinates: FieldCoordinates;
 	interactive: boolean;
-}) {
+};
+
+export function Overlays3d(props: OverlaysProps) {
+	return hasOverlays(props.value) ? <SelectedOverlays {...props} /> : null;
+}
+
+function SelectedOverlays({ value, time, size, coordinates, interactive }: OverlaysProps) {
 	const drawings = useFieldOverlays(value, time);
 	const accent = useThemeColor('var(--color-accent)');
 	return (
-		<group matrix={coordinates === 'center' ? centerCoordinates(size) : identity} matrixAutoUpdate={false}>
+		<group matrix={coordinatesMatrix(coordinates, size)} matrixAutoUpdate={false}>
 			{drawings.map((drawing) => (
 				<OverlayShape key={drawing.key} drawing={drawing} accent={accent} interactive={interactive} />
 			))}

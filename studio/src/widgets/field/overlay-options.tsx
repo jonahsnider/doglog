@@ -30,7 +30,7 @@ export function OverlayOptions({
 						isReadOnly={disabled}
 						value={selected.has(key)}
 						onChange={(show) => {
-							const next = selection(values['overlays']);
+							const next = new Set(selected);
 							if (show) {
 								next.add(key);
 							} else {

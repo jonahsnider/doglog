@@ -12,7 +12,7 @@ import { startExtensions } from './extensions/manager';
 import { createStudioHistory } from './extensions/page-links';
 import { extensionsReady } from './extensions/pages';
 import { serveAgents } from './agent/desktop.ts';
-import { setAgentRouter } from './agent/dashboard-handlers.ts';
+import { setAppRouter } from './lib/app-router.ts';
 import { registerWebMcpTools } from './agent/webmcp.ts';
 import { watchPlaybackFps } from './desktop/power.ts';
 import { setUpAppMenu } from './desktop/app-menu.ts';
@@ -168,7 +168,7 @@ declare module '@tanstack/react-router' {
 }
 
 trackHistory(router);
-setAgentRouter(router);
+setAppRouter(router);
 if (supportsExtensions) {
 	startBackgrounds(router);
 }

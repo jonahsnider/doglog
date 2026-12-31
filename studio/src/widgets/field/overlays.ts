@@ -5,8 +5,28 @@ import { useTimeRange, useVisibleEntries } from '@/data/data-store';
 import { activeFieldOverlays, fieldOverlays, frameAt, type Overlay } from '@/extensions/field-overlays';
 import { seek } from '@/timeline/timeline';
 import type { FieldShape } from '../../../../packages/extension-sdk/src/protocol';
-export function selection(value: string | undefined): Set<string> {
-	return new Set<string>(value === undefined ? [] : fieldOverlayKeys(value));
+const nothing: ReadonlySet<string> = new Set();
+// Options can also come from synced dashboards. Don't retain every selection ever received.
+const selections = new Map<string, ReadonlySet<string>>();
+
+export function selection(value: string | undefined): ReadonlySet<string> {
+	if (value === undefined || value === '[]') {
+		return nothing;
+	}
+	let selected = selections.get(value);
+	if (!selected) {
+		selected = new Set(fieldOverlayKeys(value));
+		if (selections.size >= 64) {
+			selections.delete(selections.keys().next().value!);
+		}
+		selections.set(value, selected);
+	}
+	return selected;
+}
+
+/** Overlays are only mounted while some are selected, so other fields don't listen for data or theme changes */
+export function hasOverlays(value: string | undefined): boolean {
+	return selection(value).size > 0;
 }
 
 export function useOverlayDemand(value: string | undefined) {

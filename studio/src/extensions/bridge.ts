@@ -10,68 +10,43 @@ import {
 	subscribeVisibleEntries,
 	type VisibleEntries,
 } from '@/data/data-store';
-import { getSources, sourceData, sourceId, sourceList, subscribeSource, visibleSources } from '@/data/source-store';
+import { getSources, sourceData, sourceList, subscribeSource, visibleSources } from '@/data/source-store';
 import { createAnnotations } from '@/timeline/annotations';
-import { getHoverTime, subscribeHover } from '@/timeline/hover';
+import { subscribeHover } from '@/timeline/hover';
 import { getTimeline, subscribeTimeline } from '@/timeline/timeline';
-import { getViewRange, subscribeView } from '@/widgets/graph/view';
+import { subscribeView } from '@/widgets/graph/view';
 import type { WidgetProps } from '@/widgets/widget-type';
 import type { Frame, Placement } from '../../../packages/extension-sdk/src/protocol';
 import { createFieldOverlays } from './field-overlays';
 import { handleCommand } from './bridge-commands';
-import { catalogFor, configuration, micros, subscriptions } from './bridge-data';
+import { describeSource } from './source-refs';
+import { catalogFor, configuration, subscriptions, timeline } from './bridge-data';
+import { rendererDownloadError } from './renderer/protocol';
+import { appearance } from './theme-tokens';
 import type { ExtensionWidget } from './manifest';
 
-function appearance(element: HTMLElement): Frame['appearance'] {
-	const style = getComputedStyle(element);
-	const colors = Object.fromEntries(
-		[
-			'background-body',
-			'background-surface',
-			'background-card',
-			'text-primary',
-			'text-secondary',
-			'border',
-			'accent',
-			'warning',
-			'error',
-		].map((token) => {
-			const name = `--color-${token}`;
-			return [name, style.getPropertyValue(name)];
-		}),
-	);
-	return { theme: document.documentElement.classList.contains('dark') ? 'dark' : 'light', colors };
-}
-
-export function timeline(start: number): Frame['timeline'] {
-	const { time, playback, speed, playbackRate, live } = getTimeline();
-	const hover = getHoverTime();
-	const range = getTimeRange();
-	const view = getViewRange();
-	const seconds = (timestamp: number) => (timestamp - start) / micros;
-	return {
-		time: time === undefined ? undefined : seconds(time),
-		hover: hover === undefined ? undefined : seconds(hover),
-		range: range && { start: 0, end: seconds(range.end) },
-		visibleRange: view && { start: seconds(view.start), end: seconds(view.end) },
-		playback,
-		speed,
-		playbackRate,
-		live,
-	};
-}
+// The snapshot owns the index so closing a log releases its entries even when no bridges remain.
+const catalogs = new WeakMap<
+	VisibleEntries,
+	{ sources: ReturnType<typeof getSources>; index: ReturnType<typeof catalogFor> }
+>();
 
 export function buildCatalog(visible: VisibleEntries) {
-	const shown = visibleSources(getSources());
-	return catalogFor(
+	const sources = getSources();
+	const cached = catalogs.get(visible);
+	if (cached?.sources === sources) {
+		return cached.index;
+	}
+	const shown = visibleSources(sources);
+	const result = catalogFor(
 		visible,
 		visible.map(({ data }, index) => {
 			const match = shown.find((source) => sourceData(source) === originalData(data));
-			return match
-				? { id: sourceId(match), name: match.type === 'live' ? 'Live' : match.fileName, type: match.type }
-				: { id: String(index), name: '', type: 'log' };
+			return match ? describeSource(match) : { id: String(index), name: '', type: 'log' };
 		}),
 	);
+	catalogs.set(visible, { sources, index: result });
+	return result;
 }
 
 const noVariables = new Map<string, unknown>();
@@ -83,6 +58,8 @@ export function connectBridge(
 ) {
 	const extensionId = extension.manifest.id;
 	const data = subscriptions();
+	const renderers: { refresh: () => void; dispose: () => void }[] = [];
+	let stopRobots: (() => void) | undefined;
 	const annotations = createAnnotations(extension.manifest);
 	const overlays = createFieldOverlays(extensionId, (click) => port.postMessage({ type: 'fieldOverlayClick', click }));
 	let variables: ReadonlyMap<string, unknown> | undefined;
@@ -110,17 +87,25 @@ export function connectBridge(
 			return;
 		}
 		const start = getTimeRange()?.start ?? 0;
-		const frame: Frame = { type: 'frame', timeline: timeline(start), values: new Map(), histories: new Map() };
+		const entries = getVisibleEntries();
+		const changed = previous !== entries;
+		if (changed || !catalog) {
+			previous = entries;
+			catalog = buildCatalog(entries);
+		}
+		const frame: Frame = {
+			type: 'frame',
+			timeline: timeline(start, entries, catalog.catalog),
+			values: new Map(),
+			histories: new Map(),
+		};
 		const dashboardId = getDashboardId();
 		const nextVariables = dashboardId === undefined ? noVariables : getDashboardVariables(dashboardId);
 		if (variables !== nextVariables) {
 			variables = nextVariables;
 			frame.variables = variables;
 		}
-		const entries = getVisibleEntries();
-		if (!catalog || previous !== entries) {
-			previous = entries;
-			catalog = buildCatalog(entries);
+		if (changed) {
 			frame.catalog = catalog.catalog;
 			configChanged = true;
 		}
@@ -139,6 +124,9 @@ export function connectBridge(
 		}
 	}
 	function schedule() {
+		for (const renderer of renderers) {
+			renderer.refresh();
+		}
 		if (!disposed && visible && (!target || !document.hidden) && pending === undefined) {
 			pending = target ? requestAnimationFrame(flush) : window.setTimeout(flush, 16);
 		}
@@ -157,6 +145,14 @@ export function connectBridge(
 			navigateWithin(extension.manifest, placement.id, message.target);
 		}
 	}
+	async function attachRenderer(rendererPort: MessagePort) {
+		const { connectRenderer } = await import('./renderer/host');
+		if (disposed) {
+			rendererPort.close();
+			return;
+		}
+		renderers.push(connectRenderer(rendererPort, () => visible && !document.hidden));
+	}
 	function onMessage({
 		data: message,
 	}: MessageEvent<{
@@ -166,6 +162,7 @@ export function connectBridge(
 		target?: unknown;
 		request?: unknown;
 		reply?: unknown;
+		port?: unknown;
 	} | null>) {
 		if (message?.type === 'notify' || message?.type === 'openPage' || message?.type === 'navigate') {
 			void handlePageMessage(message).catch((error: unknown) =>
@@ -177,11 +174,49 @@ export function connectBridge(
 			void replyStorage(extensionId, message.request, message.reply);
 			return;
 		}
+		if (message?.type === 'resource') {
+			void import('./resource-links').then(({ replyResource }) =>
+				disposed ? undefined : replyResource(message.request, message.reply),
+			);
+			return;
+		}
+		if (message?.type === 'robots') {
+			void import('./robots').then(({ sendRobots }) => {
+				if (!disposed) {
+					stopRobots ??= sendRobots((robots) => port.postMessage({ type: 'robots', robots }));
+				}
+				return undefined;
+			});
+			return;
+		}
+		if (message?.type === 'robotModel') {
+			void import('./robots').then(({ replyRobotModel }) =>
+				disposed ? undefined : replyRobotModel(message.request, message.reply),
+			);
+			return;
+		}
+		if (message?.type === 'renderer') {
+			const { port: rendererPort } = message;
+			if (target && rendererPort instanceof MessagePort) {
+				void attachRenderer(rendererPort).catch((error: unknown) => {
+					rendererPort.postMessage({ error: rendererDownloadError }, []);
+					rendererPort.close();
+					reportDiagnostic(extension.key, target.getProps().paneId, 'error', String(error));
+				});
+			}
+			return;
+		}
 		const dashboardId = getDashboardId();
 		if (message?.type === 'dashboard') {
 			void import('./dashboard').then(({ replyDashboard }) => {
 				return disposed ? undefined : replyDashboard(message.request, message.reply, dashboardId);
 			});
+			return;
+		}
+		if (message?.type === 'commands') {
+			void import('./command-requests').then(({ replyCommands }) =>
+				disposed ? undefined : replyCommands(message.request, message.reply, { extensionId, dashboardId }),
+			);
 			return;
 		}
 		handleCommand(message, target?.getProps(), target?.widget, data, annotations, overlays, dashboardId);
@@ -231,6 +266,10 @@ export function connectBridge(
 			disposed = true;
 			annotations.dispose();
 			overlays.dispose();
+			stopRobots?.();
+			for (const renderer of renderers) {
+				renderer.dispose();
+			}
 			if (pending !== undefined) {
 				if (target) {
 					cancelAnimationFrame(pending);

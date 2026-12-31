@@ -3,7 +3,8 @@ import type { Hotkey } from '@tanstack/react-hotkeys';
 import FileIcon from 'lucide-react/icons/file';
 import LayoutDashboardIcon from 'lucide-react/icons/layout-dashboard';
 import { type ComponentType, createElement, type SVGProps } from 'react';
-import { type AppCommand, blockedByLock, canRunCommand, commands, runCommand } from '@/commands/app-commands';
+import { appCommands, type commands } from '@/commands/app-commands';
+import { type RegisteredCommand, runInteractive } from '@/commands/registry';
 import { dashboardShortcut } from '@/commands/commands';
 import { type Dashboard, getVisibleDashboards } from '@/dashboards/dashboards';
 import { dashboardName } from '@doglog/dashboards/dashboards/label';
@@ -34,7 +35,7 @@ export interface PaletteItem {
 	kind: 'Dashboard' | 'Page' | 'Widget' | 'Command' | 'Log';
 	/** Shown after the label, ex. an option's value */
 	detail?: string | undefined;
-	tooltip?: string;
+	tooltip?: string | undefined;
 	keywords?: readonly string[] | undefined;
 	shortcut?: Hotkey | undefined;
 	/** Chosen, it lists these instead of running, ex. an option's choices */
@@ -53,25 +54,30 @@ export interface PaletteItem {
 /** Undo and redo act on the focused text field, which would be the palette's search box */
 const notInPalette = new Set<string>(['commandPalette', 'undo', 'redo'] satisfies (keyof typeof commands)[]);
 
-/** The commands that can run right now, pages first */
-export function commandItems(router: RegisteredRouter): PaletteItem[] {
-	return Object.entries<AppCommand>(commands)
-		.filter(
-			([id, command]) => !notInPalette.has(id) && canRunCommand(router, command) && !blockedByLock(router, command),
-		)
-		.toSorted(([, a], [, b]) => Number(b.page === true) - Number(a.page === true))
-		.map(([id, command]) => {
-			const item: PaletteItem = {
-				id: `command:${id}`,
-				label: command.label,
-				icon: command.icon,
-				kind: command.page ? 'Page' : 'Command',
-				keywords: command.keywords,
-				shortcut: command.shortcut,
-			};
-			if (id === 'connectRemotely') {
+function registeredItem(command: RegisteredCommand): PaletteItem {
+	return {
+		id: `${command.manifest ? 'extension' : 'command'}:${command.id}`,
+		label: command.name,
+		icon: command.icon,
+		kind: command.page === true ? 'Page' : 'Command',
+		detail: command.manifest?.name,
+		tooltip: command.description,
+		keywords: command.keywords,
+		shortcut: command.shortcut,
+		run: () => runInteractive(command, { type: 'palette' }),
+	};
+}
+
+/** The commands that can run right now, pages first and extensions' last */
+export function commandItems(router: RegisteredRouter, extensionCommands: readonly RegisteredCommand[]): PaletteItem[] {
+	const items = appCommands(router)
+		.filter(({ id }) => !notInPalette.has(id))
+		.toSorted((a, b) => Number(b.page === true) - Number(a.page === true))
+		.map((command) => {
+			const item = registeredItem(command);
+			if (command.id === 'connectRemotely') {
 				item.items = () => relayChoices(router);
-			} else if (id === 'startSimulator') {
+			} else if (command.id === 'startSimulator') {
 				const project = runningSimulatorStore.get();
 				const running = project !== undefined;
 				item.label = running ? 'Restart simulator' : 'Start simulator';
@@ -82,16 +88,16 @@ export function commandItems(router: RegisteredRouter): PaletteItem[] {
 					item.items = simulatorProjectItems;
 					return item;
 				}
+				const { run } = item;
 				item.run = () => {
 					if (runningSimulatorStore.get() === project) {
-						runCommand(router, command);
+						run?.();
 					}
 				};
-			} else {
-				item.run = () => runCommand(router, command);
 			}
 			return item;
 		});
+	return [...items, ...extensionCommands.map((command) => registeredItem(command))];
 }
 
 export function themeItems(): PaletteItem[] {

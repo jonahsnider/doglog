@@ -88,7 +88,8 @@ export const hasNativeBackdrop = hasFrostedFrame && '__DOGLOG_NATIVE_BACKDROP__'
  */
 export const settingsStore = createPersistedAtom('settings', settingsSchema, settingsSchema.parse({}));
 
-const preferredUnitsStore = createAtom(() => cloudAccountStore.get()?.units ?? settingsStore.get().units);
+/** The account's units, or the setting's when signed out */
+export const preferredUnitsStore = createAtom(() => cloudAccountStore.get()?.units ?? settingsStore.get().units);
 
 export function usePreferredUnits() {
 	return useSelector(preferredUnitsStore);

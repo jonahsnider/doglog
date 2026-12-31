@@ -3,6 +3,21 @@ export type { Dashboard, DashboardRequest } from './dashboard.ts';
 import type { Catalog, Columns, Entry, NotifyOptions, PageTarget, Timeline } from './protocol.ts';
 export type { Entry, NotifyOptions, PageTarget, Source, Timeline } from './protocol.ts';
 
+import type { StudioCommands, StudioIntents } from './intents.ts';
+export type {
+	AmbiguousIntentError,
+	CommandInfo,
+	CustomIntent,
+	Intent,
+	IntentOptions,
+	RunIntentOptions,
+	StudioCommands,
+	StudioIntents,
+	VisualizeOptions,
+} from './intents.ts';
+import type { ResourceRef, StudioResources } from './resources.ts';
+export * from './resources.ts';
+
 import type { Json, ExtensionStorage } from './storage.ts';
 export type { Json, ExtensionStorage } from './storage.ts';
 
@@ -16,11 +31,19 @@ export type CommandTrigger =
 			/** Selected time in seconds from the start of the displayed timeline, the same clock as `seek` and `samples`. */
 			time: number;
 	  }
-	| { type: 'mcp'; args: Json };
+	| { type: 'mcp'; args: Json }
+	/** Run by its ID with `studio.commands`. */
+	| { type: 'command'; args: Json }
+	/** Picked for one of the intents it declares in the manifest. `args` is null unless the caller passed some. */
+	| { type: 'intent'; intent: string; resource: ResourceRef; args: Json };
 
 export interface CommandContext extends Catalog {
 	readonly trigger: CommandTrigger;
 	readonly storage: ExtensionStorage;
+	/** Opens and links to resources. Pass the context to `resolveResource` to find ones that are open. */
+	readonly resources: StudioResources;
+	readonly commands: StudioCommands;
+	readonly intents: StudioIntents;
 	readonly timeline: Timeline;
 	dashboard(request: DashboardRequest): Promise<Dashboard>;
 	samples(entry: Entry): Promise<Columns<unknown>>;

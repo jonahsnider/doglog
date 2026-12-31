@@ -1,5 +1,17 @@
 import { createAtom, type ReadonlyAtom } from '@tanstack/store';
-import { storage, dashboard, events, send, snapshot, watch } from './client.ts';
+import {
+	commands,
+	intents,
+	loadRobotModel,
+	resources,
+	robots,
+	storage,
+	dashboard,
+	events,
+	send,
+	snapshot,
+	watch,
+} from './client.ts';
 import { inRange, type Samples } from './history.ts';
 import type { FieldShape, NotifyOptions, PageTarget, TimelineAnnotation, TimeRange } from './protocol.ts';
 export { createAtom, type ReadonlyAtom } from '@tanstack/store';
@@ -21,12 +33,26 @@ export type {
 	TimelineAnnotation,
 	Option,
 } from './protocol.ts';
+import type { EntryResourceRef } from './resources.ts';
 export type * from './wpilib.ts';
 export type { Dashboard, DashboardLayout, DashboardRequest } from './dashboard.ts';
-export { dashboard, storage };
+export type { NodePath, PartLimits, PartMotion, RobotInfo, RobotModel, RobotPart, RobotTransform } from './robots.ts';
+export { commands, dashboard, intents, loadRobotModel, resources, storage };
+export * from './resources.ts';
 export type { ExtensionStorage, Json } from './storage.ts';
+export type {
+	AmbiguousIntentError,
+	CommandInfo,
+	CustomIntent,
+	Intent,
+	IntentOptions,
+	RunIntentOptions,
+	StudioCommands,
+	StudioIntents,
+	VisualizeOptions,
+} from './intents.ts';
 
-import { bindings, entries, resolve, type EntryRef, type SourceRef } from './selection.ts';
+import { bindings, entries, resolve, sourceId, type EntryRef, type SourceRef } from './selection.ts';
 type Snapshot = ReturnType<typeof snapshot.get>;
 export function setDashboardVariable(name: string, value: unknown, options?: { persist?: boolean }) {
 	send({ type: 'variable', name, json: JSON.stringify(value), persist: options?.persist ?? false });
@@ -41,7 +67,7 @@ export function setFieldOverlay(name: string, shapes: readonly FieldShape[]) {
 	send({ type: 'fieldOverlay', name, shapes });
 }
 export function setAnnotations(group: string, items: readonly TimelineAnnotation[], source?: SourceRef) {
-	const id = typeof source === 'string' ? source : (source?.id ?? snapshot.get().catalog.sources[0]?.id);
+	const id = sourceId(snapshot.get().catalog, source);
 	if (id !== undefined) send({ type: 'annotations', group, items, source: id });
 }
 export function setVisibleRange(range: TimeRange | undefined) {
@@ -109,13 +135,21 @@ export const studio = {
 	navigate,
 	placement: createAtom(() => snapshot.get().placement),
 	storage,
+	resources,
+	commands,
+	intents,
+	/** The robots from projects on this device and in the user's team. `undefined` until Studio reads them. */
+	robots,
+	/** Loads a robot's model, or the model of a part that has its own */
+	loadRobotModel,
 	dashboard,
 	dashboardVariable: <T = unknown>(name: string) =>
 		createAtom(() => snapshot.get().variables.get(name) as T | undefined),
 	setDashboardVariable,
 	sources: createAtom(() => catalogAtom.get().sources),
 	entries: (source?: SourceRef) => createAtom(() => entries({ catalog: catalogAtom.get() }, source)),
-	entry: (name: string, source?: SourceRef) => createAtom(() => resolve(snapshot.get(), name, source)),
+	entry: (entry: string | EntryResourceRef, source?: SourceRef) =>
+		createAtom(() => resolve(snapshot.get(), entry, source)),
 	binding: (name: string) => createAtom(() => selectedBindings(name)[0]),
 	bindings: (name: string) => createAtom(() => selectedBindings(name)),
 	value: <T = unknown>(entry: Selection) => observe(entry, 'value', (data, id) => data.values.get(id) as T | undefined),

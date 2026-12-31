@@ -1,6 +1,6 @@
 ---
 title: Extension reference
-description: The DogLog Studio extension manifest, package format, aliases, background workers, commands, data processors, log parsers, widgets, pages, and SDK.
+description: The DogLog Studio extension manifest, package format, aliases, background workers, commands, intents, data processors, log parsers, widgets, pages, and SDK.
 sidebar:
   label: Manifest and SDK
 ---
@@ -106,7 +106,7 @@ The initial snapshot includes all open `sources`, `liveConnected`, the active `d
 | `dashboardChanged`                  | `{ dashboardId }` with the newly active dashboard ID or `undefined`.        |
 | `playbackChanged`                   | `{ playback }` with `paused`, `playing` or `following`.                     |
 
-The background entry point exports the [reactive API](#reactive-api) and every SDK function below that isn't a React hook. Use `studio` to subscribe to visible data as it loads. The worker can control playback, read and edit dashboards, share dashboard variables, publish annotations and overlays, use private storage and make network requests. It has no DOM, widget bindings or widget settings. Both workers and widgets can call `studio.notify(message)` to show a [notification](#notifications).
+The background entry point exports the [reactive API](#reactive-api) and every SDK function below that isn't a React hook. Use `studio` to subscribe to visible data as it loads. The worker can [read robot configurations and models](#robots), control playback, read and edit dashboards, share dashboard variables, publish annotations and overlays, use private storage and make network requests. It has no DOM, widget bindings or widget settings. Both workers and widgets can call `studio.notify(message)` to show a [notification](#notifications).
 
 ### Commands
 
@@ -151,10 +151,38 @@ The context includes the visible `sources`, `entries`, `timeline`, and a `trigge
 | `widget`              | `dashboardId`, `paneId` and `widgetType`                          |
 | `timeline`            | `time` in seconds from the displayed timeline start               |
 | `mcp`                 | JSON `args` or `null`                                             |
+| `command`             | JSON `args` or `null`                                             |
+| `intent`              | `intent`, `resource` and JSON `args` or `null`                    |
 
 `samples(entry)` returns a promise for parallel `timestamps` and `values` arrays. `seek(time)` moves the timeline in seconds. `notify(message, options)` shows a [notification](#notifications) and `openPage(target)` opens one of the extension's [pages](#placement-and-navigation). `dashboard(request)` uses the [dashboard API](#dashboard-operations) and `storage` is the extension's [private storage](#private-extension-storage). Commands have 30 seconds to finish. Studio stops a command when its extension becomes unavailable.
 
-Only `mcp: true` exposes a command to the `extension_command_list` and `extension_command_run` [agent commands](/reference/ai-agent-commands). The command ID is `extensionId/commandId`. The return value must be JSON. Returning nothing gives the agent `null`. Set `contexts` to `[]` for an MCP-only command.
+Only `mcp: true` exposes a command to the `extension_command_list` and `extension_command_run` [agent commands](/reference/ai-agent-commands). The command ID is `extensionId/commandId`. The return value must be JSON. Returning nothing gives the agent `null`. Set `contexts` to `[]` for a command that only agents, other extensions or intents run.
+
+Only `public: true` lets other extensions find and run a command, by its ID or by intent. An extension can always run its own commands. `public`, `mcp` and `contexts` don't affect each other.
+
+#### Intents
+
+`intents` lists what a command can do to a resource. Studio uses it to offer the command in an entry's menu and to pick a command when an extension asks for an intent. [Handle and request intents](/studio/extensions/intents) shows both.
+
+```json
+{
+	"id": "heatmap",
+	"name": "Show heatmap",
+	"entrypoint": "heatmap.js",
+	"contexts": [],
+	"public": true,
+	"intents": [{ "intent": "visualize", "resource": "entry", "types": ["struct:Pose2d"], "name": "/Drive/*" }]
+}
+```
+
+| Field      | Meaning                                                                                                       |
+| ---------- | ------------------------------------------------------------------------------------------------------------- |
+| `intent`   | `open`, `visualize`, `export` or a custom `namespace/name`.                                                   |
+| `resource` | `entry`, `source`, `dashboard`, `pane` or `page`.                                                             |
+| `types`    | For entries only. Matches any listed source type, such as `struct:Pose2d`, or decoded kind, such as `number`. |
+| `name`     | For entries only. Matches the whole entry name. `*` stands for any characters, including `/`. Case-sensitive. |
+
+Leave out `types` and `name` to match every entry. Studio matches intents from the manifest and doesn't run the command to check. An entry of a type Studio can't decode, such as `raw`, can match, but `samples` returns no values for it.
 
 ### Data processors
 
@@ -296,6 +324,44 @@ Missing data and lookups before the first sample return `undefined`. A `Samples<
 
 The SDK exports TypeScript types for `Translation2d`, `Rotation2d`, `Pose2d`, `Transform2d`, their 3D counterparts, `Quaternion`, `ChassisSpeeds`, `SwerveModuleState`, and `SwerveModulePosition`. A module state stores speed in `speed` and the wheel angle in radians in `angle.value`. A 3D pose has `translation` and `rotation.q`, a quaternion with `w`, `x`, `y`, and `z` components.
 
+### Robots
+
+`useRobots()` returns the robots from projects on the device and in the team's Cloud, or `undefined` until Studio reads them. It updates when a project, a model or the user's last picked robot changes. Widgets, pages and background workers can use robots.
+
+| `RobotInfo` field | Meaning                                                                                                     |
+| ----------------- | ----------------------------------------------------------------------------------------------------------- |
+| `name`            | The robot's name, unique in Studio.                                                                         |
+| `revision`        | A number that changes when the robot's configuration or models do. Only meaningful in this window.          |
+| `isDefault`       | Whether the user picked it last, which Studio's widgets show when they aren't told which robot to show.     |
+| `dimensions`      | `length` and `width` in meters, with bumpers.                                                               |
+| `hasModel`        | Whether it has a model. Studio draws its drivebase for a robot without one.                                 |
+| `mount`           | Transform from the models' coordinates to the robot's.                                                      |
+| `parts`           | Moving parts, each a `RobotPart`.                                                                           |
+| `devices`         | Names of CAN devices, by bus, then by ID or model and ID.                                                   |
+| `error`           | Why Studio can't read the robot's configuration. The other fields have their defaults, except for the name. |
+
+| `RobotPart` field  | Meaning                                                                                                                          |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
+| `name`             | The part's name.                                                                                                                 |
+| `entry`            | Name of the entry that moves it.                                                                                                 |
+| `parent`           | Name of the part it rides on.                                                                                                    |
+| `origin`           | Transform of its pivot in the robot's coordinates, where the CAD placed it.                                                      |
+| `motion`           | How the entry moves it, a `PartMotion`.                                                                                          |
+| `nodes`, `exclude` | Names of its nodes in the robot's model, and of nodes inside them that it leaves out. `undefined` for a part with its own model. |
+
+A `PartMotion` with an `axis` moves the part along `x`, `y` or `z`, or turns it about `roll`, `pitch` or `yaw`. Clamp the entry's value to `min` and `max`, subtract `rest`, then multiply by `ratio`. The result is in `unit`. When `unit` is `undefined`, Studio uses the entry's unit, or meters or radians if it has none.
+
+Without an `axis`, the entry is a `Pose3d` of the part's pivot, in the robot's coordinates or relative to its parent's pivot. `min` and `max` limit it on each axis, in meters and degrees.
+
+`await loadRobotModel(name, part?)` loads the robot's model, or the model of a part that has its own. Studio reads the file on each call, or downloads it from the team's Cloud. The promise rejects if the robot or part has no model, or its file is missing, unreadable or not a binary glTF file.
+
+| `RobotModel` field | Meaning                                                                                                                                                                    |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `data`             | An `ArrayBuffer` with a GLB file, which can use Meshopt compression.                                                                                                       |
+| `nodes`            | Nodes to move out of the model, in order. Each has its `index` in the file and the name of its `part`, which is `undefined` for a node that goes back to the robot's body. |
+
+Transforms are arrays of 16 numbers in column-major order, like Three.js's `Matrix4.elements`. Robots use meters, with X forward, Y left and Z up. See [Use your team's robots](/studio/extensions/robots) for a complete example.
+
 ### Options and state
 
 - `useOption<T>(id)` returns `[value, setValue]` for a declared option. The value can be `undefined` before the widget connects. Passing `undefined` to the setter clears the override.
@@ -315,7 +381,7 @@ Log parsers and processors can't use this store.
 
 ### Dashboard operations
 
-Widgets and background workers call `dashboard(request)` or `studio.dashboard(request)`. Commands call `context.dashboard(request)`. Each call returns a promise for a dashboard snapshot with `id`, `name`, `locked`, `shared`, `focusedPaneId` and `layout`. Studio rejects invalid requests and edits that a lock prevents. The API operates on the dashboard in view. It cannot delete, share or unlock dashboards.
+Widgets and background workers call `dashboard(request)` or `studio.dashboard(request)`. Commands call `context.dashboard(request)`. Each call returns a promise for a dashboard snapshot with `id`, `name`, `locked`, `shared`, `focusedPaneId` and `layout`. Studio rejects invalid requests and edits that a lock prevents. The API operates on the dashboard in view, including shared dashboards. It cannot delete, share or unlock dashboards.
 
 | Action   | Parameters                                  | Effect                                                                                                                                      |
 | -------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -374,6 +440,71 @@ Commands and processors can't access variables. Dashboard formulas read them as 
 Paths start with `/`. Encode each dynamic segment with `encodeURIComponent` and pass query parameters in `query`. A query parameter can't repeat. Each call adds a step to the browser history unless it repeats the current address or sets `replace` to `true`. Studio rejects unknown pages, invalid paths and opening a page during a video export. Invalid calls from widgets and background workers appear in `extension_diagnostics`.
 
 `events.on('pageChanged', listener)` runs when the path or query changes while the page is open, including with Back and Forward. The event's `data` has the new `id`, `path` and `query`.
+
+### Resources
+
+[Save and share references](/studio/extensions/resources) shows how to use these. Every reference is JSON with a `type`.
+
+| Type        | Fields                                                           |
+| ----------- | ---------------------------------------------------------------- |
+| `source`    | `kind` and `id`. Recordings can also have `name` and `cloud`.    |
+| `entry`     | `source`, a source reference, and `name`.                        |
+| `dashboard` | `id`                                                             |
+| `pane`      | `dashboardId` and `id`                                           |
+| `page`      | `extension` and `page` IDs. `path` and `query` as in `openPage`. |
+
+A source's `kind` is `recording` or `session`. A recording's `id` comes from the log's contents. Its `name` is the file name when the reference was made, and `cloud` is its place in the team's storage. If another log replaces the file there, the reference no longer opens it. A session only resolves in the window it came from, until the source closes. Live data and logs Studio can't identify are always sessions, such as a log whose parser stops reading early.
+
+| Function                             | Result                                                                                        |
+| ------------------------------------ | --------------------------------------------------------------------------------------------- |
+| `sourceRef(source)`                  | Reference to a source.                                                                        |
+| `entryRef(entry)`                    | Reference to an entry of one source.                                                          |
+| `resolveResource(catalog, ref)`      | The visible source or entry, or `undefined`. Takes `{ sources, entries }` or command context. |
+| `sourceTime(timeline, source, time)` | A displayed time in seconds from the start of the source.                                     |
+| `resources.resolve(ref)`             | `resolveResource` with the current sources. Not in commands.                                  |
+| `resources.open(ref, { time })`      | Promise that resolves once Studio shows the resource.                                         |
+| `resources.link(ref, { time })`      | Promise for a link that opens it on this device. Rejects for sessions.                        |
+| `resources.shareLink(ref, { time })` | Promise for a link teammates can open, or `undefined`.                                        |
+
+`time` is in seconds from the start of the source and only applies to sources and entries. Functions and hooks that take a source or an entry also take a reference. Teammates can open logs in the team's storage, synced dashboards and their panes, and pages of the team's extensions.
+
+### Run commands
+
+Widgets, pages and background workers import `commands` or use `studio.commands`. Commands use `context.commands`.
+
+| Method           | Result                                                                                                |
+| ---------------- | ----------------------------------------------------------------------------------------------------- |
+| `list()`         | Promise for the `id`, `name` and `description` of each command the extension can run.                 |
+| `run(id, args?)` | Promise for the command's JSON result, or `null` if it returns nothing. Rejects if the command fails. |
+
+The list has the extension's own commands, other extensions' commands with `public: true`, and `studio.open`, `studio.visualize` and `studio.export`. Studio's three commands take `{ resource }` as their arguments, and `studio.visualize` also takes `widget`. An extension can't run Studio's other commands.
+
+Wait for the commands your command runs. When it finishes, fails or reaches its 30-second limit, Studio stops any that are still running. A command can't run one that is already waiting for it, including itself. In a chain that starts from a dashboard widget, every command can change only that dashboard, and only while it's visible.
+
+### Request intents
+
+Widgets, pages and background workers import `intents` or use `studio.intents`. Commands use `context.intents`. Each method takes a [resource reference](#resources), such as `entryRef(entry)`.
+
+| Method                                             | Result                                                                                       |
+| -------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `open(resource, { command })`                      | Promise that resolves once a command opens the resource.                                     |
+| `visualize(resource, { command, widget })`         | Promise that resolves once a command shows the entry.                                        |
+| `export(resource, { command })`                    | Promise that resolves once a command exports the resource.                                   |
+| `run(intent, resource, { command, widget, args })` | Same for any intent. Passes `args` to an extension's command.                                |
+| `canOpen`, `canVisualize`, `canExport`, `canRun`   | Promise for whether a command matches. They take the same resource, and `canRun` the intent. |
+| `commands(intent, resource)`                       | Promise for the matching commands, with Studio's own first.                                  |
+
+Requests resolve to the command's JSON result, or `null` for Studio's own commands. Studio's command takes an intent before extensions' commands.
+
+| Intent      | What Studio's command does                                                                                                                                 |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `open`      | Shows any resource.                                                                                                                                        |
+| `visualize` | Adds an entry to the dashboard in view, in its usual widget. `widget` picks another type, such as `graph` or `extensionId/widgetId`. Entries bind by name. |
+| `export`    | Saves live data, or the original log embedded in an entry.                                                                                                 |
+
+If only one extension command matches, Studio runs it. If several match, the request rejects with an error named `AmbiguousIntentError`. Its `commands` lists them, and passing one's `id` as `command` runs it.
+
+A request also rejects if nothing matches or the command fails, for example with a locked dashboard or no dashboard open. The `can` methods don't check for those. A resource that isn't open matches only `open`.
 
 ### Notifications
 
@@ -457,6 +588,8 @@ In widgets, the SDK forwards `console.warn`, `console.error`, uncaught errors, a
 The `studio` export exposes atoms for renderers outside React's render loop. `studio.sources`, `studio.timeline`, `studio.theme`, and `studio.placement` are atoms. `studio.entries(source?)`, `studio.entry(name, source?)`, `studio.binding(id)`, and `studio.bindings(id)` return atoms. Background workers have no bindings. The SDK also exports `createAtom` and the `ReadonlyAtom` type.
 
 `studio.value(entry)` and `studio.samples(entry, range?)` accept an entry, name, or atom that selects one. Their `dispose()` methods release the data subscription. The same timeline commands are available on `studio`.
+
+`studio.robots` is an atom with the same robots as [`useRobots()`](#robots). Studio starts reading them when it's first read. `studio.loadRobotModel` loads their models.
 
 ```js
 import { studio } from '@team581/doglog-studio-extension/widget';

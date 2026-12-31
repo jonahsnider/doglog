@@ -56,6 +56,11 @@ function setRange(range: TimeRange): void {
 	viewStore.set((view) => ({ ...view, range, data: getSourceData() }));
 }
 
+/** Show `range`, ex. one picked in an extension's frame. While following live data only its width is kept. */
+export function setViewRange(range: TimeRange): void {
+	viewStore.set({ range, liveWidth: range.end - range.start, data: getSourceData(), logRange: undefined });
+}
+
 // Seeking outside the range pans it to center the cursor, keeping the zoom. Playback moving the cursor past it doesn't.
 let shownSeekRevision = getTimeline().seekRevision;
 subscribeTimeline(() => {

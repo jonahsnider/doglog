@@ -1,4 +1,5 @@
 (?i)bootable
+Astryx
 CANcoder
 drivebase
 Esc
@@ -6,6 +7,7 @@ Esc
 iCloud
 LEDs?
 Lucide
+Meshopt
 Onshape
 rio
 roboRIO(?:'s)?

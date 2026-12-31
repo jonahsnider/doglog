@@ -1,7 +1,7 @@
 // Agent commands for the computed entries a dashboard defines, through the same functions the user's edits use
 import { AgentError } from '@doglog/dashboards/agent/agent-error';
 import type { Handlers } from '@doglog/dashboards/agent/commands';
-import { requireDashboard } from '@/agent/dashboard-handlers';
+import { requireDashboard } from '@/dashboards/operations';
 import { checkComputed, type ComputedInput, type ComputedProblem } from '@/computed/check';
 import { dashboardDraft, draftEntry, previewSamples } from '@/computed/preview';
 import { getComputedEntries, setComputedEntry } from '@/dashboards/computed';

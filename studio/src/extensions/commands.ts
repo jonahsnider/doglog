@@ -1,46 +1,81 @@
 import { replyStorage } from './storage';
+import type { HotkeyChord } from '@tanstack/react-hotkeys';
 import * as z from 'zod';
 import type { CommandTrigger, Json } from '../../../packages/extension-sdk/src/command';
+import PuzzleIcon from 'lucide-react/icons/puzzle';
+import {
+	type CommandCaller,
+	matchesIntent,
+	type RegisteredCommand,
+	type RegisteredTrigger,
+	runInteractive,
+} from '@/commands/registry';
 import type { MenuAction } from '@/components/app-context-menu';
-import { toastManager } from '@/components/toast';
 import { originalEntry } from '@/data/alias-entry';
 import { ProcessorEntry } from '@/data/processor-entry';
 import { type Entry, getTimeRange, getVisibleEntries } from '@/data/data-store';
 import { supportsExtensions } from '@/embed/mode';
 import { seek } from '@/timeline/timeline';
-import { historyDelta, micros } from './bridge-data';
+import { historyDelta, micros, timeline } from './bridge-data';
 import { reportDiagnostic } from './diagnostics';
 import { bundle } from './log-parsers';
 import { getExtensions, watchExtensions, type Extension } from './manager';
 import type { ExtensionCommand } from './manifest';
 
-export type CommandItem = { extension: Extension; command: ExtensionCommand; id: string };
+export type CommandItem = Omit<RegisteredCommand, 'handles' | 'shortcut'> &
+	Required<Pick<RegisteredCommand, 'handles'>> & {
+		shortcut?: HotkeyChord | undefined;
+		extension: Extension;
+		command: ExtensionCommand;
+	};
 type Surface = 'palette' | 'widget' | 'timeline' | 'entry' | 'mcp';
 
 function onSurface(command: ExtensionCommand, surface: Surface) {
 	return surface === 'mcp' ? command.mcp === true : (command.contexts ?? ['palette']).includes(surface);
 }
 
-export function extensionCommands(extensions: readonly Extension[], surface: Surface) {
+function register(extension: Extension, command: ExtensionCommand): CommandItem {
+	const { manifest } = extension;
+	return {
+		extension,
+		command,
+		id: `${manifest.id}/${command.id}`,
+		name: command.name,
+		description: command.description,
+		icon: PuzzleIcon,
+		manifest,
+		public: command.public === true,
+		handles: (intent, target, widget) =>
+			widget === undefined && (command.intents?.some((declared) => matchesIntent(declared, intent, target)) ?? false),
+		run: (trigger, caller) => invoke({ extension, command }, trigger, caller),
+	};
+}
+
+/** The commands of active extensions, only those on `surface` if it's set */
+export function extensionCommands(extensions: readonly Extension[], surface?: Surface) {
 	return extensions.flatMap((extension) =>
 		extension.active
 			? (extension.manifest.commands ?? [])
-					.filter((command) => onSurface(command, surface))
-					.map((command) => ({ extension, command, id: `${extension.manifest.id}/${command.id}` }))
+					.filter((command) => surface === undefined || onSurface(command, surface))
+					.map((command) => register(extension, command))
 			: [],
 	);
 }
 
-function available(surface: Surface) {
+export function availableCommands(surface?: Surface) {
 	return supportsExtensions ? extensionCommands(getExtensions(), surface) : [];
 }
 
 export function listExtensionCommands() {
-	return available('mcp').map(({ id, command }) => ({ id, name: command.name, description: command.description }));
+	return availableCommands('mcp').map(({ id, command }) => ({
+		id,
+		name: command.name,
+		description: command.description,
+	}));
 }
 
 export function runExtensionCommand(id: string, args?: unknown) {
-	const item = available('mcp').find((entry) => entry.id === id);
+	const item = availableCommands('mcp').find((entry) => entry.id === id);
 	if (!item) {
 		return Promise.reject(new Error('This extension command is unavailable to agents.'));
 	}
@@ -57,9 +92,31 @@ export async function commandSamples(entry: Entry, start: number, signal: AbortS
 	return { timestamps: delta?.timestamps ?? [], values: delta?.values ?? [] };
 }
 
-async function invoke({ extension, command }: CommandItem, trigger: CommandTrigger) {
+/** What the command gets, which has a reference in place of the resource */
+async function commandTrigger(trigger: RegisteredTrigger): Promise<CommandTrigger> {
+	if (trigger.type !== 'intent') {
+		return trigger;
+	}
+	const { type, intent, getRef, args } = trigger;
+	return { type, intent, resource: await getRef(), args: args ?? null };
+}
+
+async function invoke(
+	{ extension, command }: Pick<CommandItem, 'extension' | 'command'>,
+	request: RegisteredTrigger,
+	caller?: CommandCaller,
+) {
+	const id = `${extension.manifest.id}/${command.id}`;
+	const ancestors = [...(caller?.ancestors ?? []), id];
+	if (caller?.ancestors?.includes(id) === true) {
+		throw new Error(`Commands can't run each other in a loop: ${ancestors.join(' > ')}.`);
+	}
 	const controller = new AbortController();
-	const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(30000)]);
+	const signal = AbortSignal.any([
+		controller.signal,
+		AbortSignal.timeout(30000),
+		...(caller?.signal ? [caller.signal] : []),
+	]);
 	const check = () => {
 		if (!getExtensions().includes(extension) || !extension.active) {
 			controller.abort(new Error('The extension is no longer active.'));
@@ -69,17 +126,23 @@ async function invoke({ extension, command }: CommandItem, trigger: CommandTrigg
 	try {
 		check();
 		signal.throwIfAborted();
-		const [{ startCommandSandbox }, { buildCatalog, timeline }, { replyDashboard }, pages, bytes] = await Promise.all([
-			import('./parser-sandbox'),
-			import('./bridge'),
-			import('./dashboard'),
-			import('./open-page'),
-			bundle({ extension, parser: command }, signal),
-		]);
+		const [{ startCommandSandbox }, { buildCatalog }, { replyDashboard }, { replyCommands }, pages, bytes, trigger] =
+			await Promise.all([
+				import('./parser-sandbox'),
+				import('./bridge'),
+				import('./dashboard'),
+				import('./command-requests'),
+				import('./open-page'),
+				bundle({ extension, parser: command }, signal),
+				commandTrigger(request),
+			]);
+		// A command run by another one stays with the dashboard the chain started from
+		const dashboardId = caller ? caller.dashboardId : 'dashboardId' in request ? request.dashboardId : undefined;
 		const port = await startCommandSandbox(bytes, signal);
 		signal.throwIfAborted();
 		const start = getTimeRange()?.start ?? 0;
-		const { catalog, entries } = buildCatalog(getVisibleEntries());
+		const visible = getVisibleEntries();
+		const { catalog, entries } = buildCatalog(visible);
 		return await new Promise<Json>((resolve, reject) => {
 			signal.addEventListener(
 				'abort',
@@ -92,12 +155,21 @@ async function invoke({ extension, command }: CommandItem, trigger: CommandTrigg
 						case 'storage':
 							void replyStorage(extension.manifest.id, data['request'], data['reply']);
 							break;
-						case 'dashboard':
-							void replyDashboard(
-								data['request'],
-								data['reply'],
-								'dashboardId' in trigger ? trigger.dashboardId : undefined,
+						case 'resource':
+							void import('./resource-links').then(({ replyResource }) =>
+								replyResource(data['request'], data['reply']),
 							);
+							break;
+						case 'dashboard':
+							void replyDashboard(data['request'], data['reply'], dashboardId);
+							break;
+						case 'commands':
+							void replyCommands(data['request'], data['reply'], {
+								extensionId: extension.manifest.id,
+								dashboardId,
+								ancestors,
+								signal,
+							});
 							break;
 						case 'samples': {
 							const entry = entries.get(z.string().parse(data['id']));
@@ -135,28 +207,23 @@ async function invoke({ extension, command }: CommandItem, trigger: CommandTrigg
 				}
 			});
 			port.start();
-			port.postMessage({ ...catalog, timeline: timeline(start), trigger });
+			port.postMessage({ ...catalog, timeline: timeline(start, visible, catalog), trigger });
 		});
 	} catch (error) {
 		reportDiagnostic(extension.key, command.id, 'error', String(error));
 		throw error;
 	} finally {
 		stop();
-		controller.abort();
+		// Also stops commands it ran and didn't wait for
+		controller.abort(new Error('The command that ran this one has stopped.'));
 	}
 }
 
-export function runInteractiveCommand(item: CommandItem, trigger: Exclude<CommandTrigger, { type: 'mcp' }>) {
-	void invoke(item, trigger).catch((error: unknown) => {
-		toastManager.add({ type: 'error', title: `Couldn’t run ${item.command.name}`, description: String(error) });
-	});
-}
-
 export function commandMenu(trigger: Extract<CommandTrigger, { type: 'entry' | 'widget' | 'timeline' }>): MenuAction[] {
-	return available(trigger.type).map((item) => ({
+	return availableCommands(trigger.type).map((item) => ({
 		id: item.id,
-		label: item.command.name,
+		label: item.name,
 		description: item.extension.manifest.name,
-		onSelect: () => runInteractiveCommand(item, trigger),
+		onSelect: () => runInteractive(item, trigger),
 	}));
 }

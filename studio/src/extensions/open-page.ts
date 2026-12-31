@@ -1,5 +1,5 @@
 import * as z from 'zod';
-import { getRouter } from '@/agent/dashboard-handlers';
+import { getRouter } from '@/lib/app-router';
 import { toastManager } from '@/components/toast';
 import { isExportingVideo } from '@/desktop/video-export';
 import type { ExtensionManifest } from './manifest';

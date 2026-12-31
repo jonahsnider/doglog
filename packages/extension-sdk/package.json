@@ -20,6 +20,7 @@
 	"type": "module",
 	"exports": {
 		"./widget": "./src/widget.ts",
+		"./ui": "./src/ui.tsx",
 		"./background": "./src/background.ts",
 		"./parser": "./src/parser.ts",
 		"./processor": "./src/processor.ts",
@@ -29,6 +30,7 @@
 	"publishConfig": {
 		"exports": {
 			"./widget": "./dist/widget.mjs",
+			"./ui": "./dist/ui.mjs",
 			"./background": "./dist/background.mjs",
 			"./parser": "./dist/parser.mjs",
 			"./processor": "./dist/processor.mjs",

@@ -1,14 +1,23 @@
-import { expect, test } from 'vite-plus/test';
+import { expect, test, vi } from 'vite-plus/test';
 import { zipSync, strToU8 } from 'fflate';
 import { unpackExtension } from './manifest';
 import { DataSet } from '@/data/data-set';
 import { AliasEntry } from '@/data/alias-entry';
 import { createRun } from './processor-run';
 import { commandSamples, extensionCommands, runExtensionCommand } from './commands';
-import { assignShortcuts } from './use-palette-commands';
+import { assignShortcuts, hasShortcuts } from './use-palette-commands';
 import type { Extension } from './manager';
 
-await Promise.all([import('./dashboard'), import('./open-page'), import('./bridge'), import('./parser-sandbox')]);
+// oxlint-disable-next-line landmines/no-test-doubles -- No page address in the Node test environment.
+vi.stubGlobal('location', { origin: 'https://studio.test', pathname: '/' });
+await Promise.all([
+	import('./dashboard'),
+	import('./open-page'),
+	import('./bridge'),
+	import('./parser-sandbox'),
+	import('./command-requests'),
+	import('./resource-links'),
+]);
 
 const command = { id: 'inspect', name: 'Inspect', entrypoint: 'inspect.js', shortcut: 'Alt+Shift+I' };
 const manifest = {
@@ -48,6 +57,20 @@ test('registered shortcuts and saved choices take precedence over suggested keys
 		undefined,
 		key,
 	]);
+});
+
+test('shortcuts are only handled while an extension command suggests or was assigned one', () => {
+	const [suggested] = extension.manifest.commands!;
+	const quiet = {
+		...extension,
+		manifest: { ...extension.manifest, commands: [{ ...suggested!, shortcut: undefined }] },
+	};
+	expect(hasShortcuts([], { 'analysis/inspect': 'Alt+X' })).toBe(false);
+	expect(hasShortcuts([quiet], {})).toBe(false);
+	expect(hasShortcuts([quiet], { 'analysis/inspect': 'Alt+X' })).toBe(true);
+	expect(hasShortcuts([extension], {})).toBe(true);
+	expect(hasShortcuts([{ ...extension, active: false }], {})).toBe(false);
+	expect(hasShortcuts([extension], { 'analysis/inspect': null, 'analysis/second': null })).toBe(false);
 });
 
 test('one-shot command reads wait for cold processor chains, aliases and all input batches', async () => {

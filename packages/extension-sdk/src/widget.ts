@@ -3,25 +3,23 @@ import { useEffect, useMemo } from 'react';
 import { initialize, send, snapshot, watch } from './client.ts';
 import { inRange, type Samples } from './history.ts';
 import type { Option, TimeRange } from './protocol.ts';
-import { setDashboardVariable } from './reactive.ts';
-import { bindings, entries, resolve, type EntryRef, type SourceRef } from './selection.ts';
+import type { EntryResourceRef } from './resources.ts';
+import { studio, setDashboardVariable } from './reactive.ts';
+import { resolve, type EntryRef, type SourceRef } from './selection.ts';
 export * from './reactive.ts';
 if (typeof window !== 'undefined' && window.parent !== window) initialize();
 
 export function useSources() {
-	return useSelector(snapshot, (s) => s.catalog.sources);
+	return useSelector(studio.sources);
 }
 export function useEntries(source?: SourceRef) {
-	const catalog = useSelector(snapshot, (s) => s.catalog);
-	return useMemo(() => entries({ catalog }, source), [catalog, source]);
+	return useSelector(useMemo(() => studio.entries(source), [source]));
 }
-export function useEntry(name: string, source?: SourceRef) {
-	return useSelector(snapshot, (s) => resolve(s, name, source));
+export function useEntry(entry: string | EntryResourceRef, source?: SourceRef) {
+	return useSelector(snapshot, (s) => resolve(s, entry, source));
 }
 export function useBindings(name: string) {
-	const config = useSelector(snapshot, (s) => s.config);
-	const byId = useSelector(snapshot, (s) => s.byId);
-	return useMemo(() => bindings({ config, byId }, name), [config, byId, name]);
+	return useSelector(useMemo(() => studio.bindings(name), [name]));
 }
 export function useBinding(name: string) {
 	return useBindings(name)[0];
@@ -65,25 +63,29 @@ export function useWidgetState<T>(initial: T) {
 	const value = useSelector(snapshot, (s) => (s.state === undefined ? initial : (s.state as T)));
 	return [value, (next: T) => send({ type: 'state', json: JSON.stringify(next) })] as const;
 }
+/** The robots from projects on this device and in the user's team. `undefined` until Studio reads them. */
+export function useRobots() {
+	return useSelector(studio.robots);
+}
 /** Where Studio shows this widget. `undefined` until Studio connects. */
 export function usePlacement() {
-	return useSelector(snapshot, (s) => s.placement);
+	return useSelector(studio.placement);
 }
 export function useTheme() {
-	return useSelector(snapshot, (s) => s.theme);
+	return useSelector(studio.theme);
 }
 export function useTimeline() {
-	return useSelector(snapshot, (s) => s.timeline);
+	return useSelector(studio.timeline);
 }
 export function useCursorTime() {
-	return useSelector(snapshot, (s) => s.timeline.time);
+	return useSelector(studio.timeline, (timeline) => timeline.time);
 }
 export function useHoverTime() {
-	return useSelector(snapshot, (s) => s.timeline.hover);
+	return useSelector(studio.timeline, (timeline) => timeline.hover);
 }
 export function useVisibleRange() {
-	return useSelector(snapshot, (s) => s.timeline.visibleRange);
+	return useSelector(studio.timeline, (timeline) => timeline.visibleRange);
 }
 export function usePlaybackSpeed() {
-	return useSelector(snapshot, (s) => s.timeline.speed);
+	return useSelector(studio.timeline, (timeline) => timeline.speed);
 }

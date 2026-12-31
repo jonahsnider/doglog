@@ -1,6 +1,10 @@
 import { entrySource } from './entry-sources';
-import { commandMenu } from '@/extensions/commands';
-import { sourceId, getSource, getSources } from '@/data/source-store';
+import type { ResourceRef } from '../../../packages/extension-sdk/src/resources';
+import { availableCommands, commandMenu } from '@/extensions/commands';
+import { embeddedLogName, intentCommands } from '@/commands/intent-commands';
+import { type IntentRequest, type RegisteredCommand, runIntent, runInteractive } from '@/commands/registry';
+import { sourceId, getSources } from '@/data/source-store';
+import { sourceRef } from '@/extensions/source-refs';
 import { getExtensionWidgets } from '@/extensions/registration';
 import { addDashboardWidget } from '@/dashboards/add-widget';
 import { deviceTarget } from '@/data/device-names';
@@ -13,12 +17,10 @@ import { getFieldEntryParts } from '@/widgets/source-entries';
 import type { MenuAction, MenuEntry } from '@/components/app-context-menu';
 import { dropDashboardEntry } from '@/dashboards/entry-drop';
 import { getDashboard } from '@/dashboards/dashboards';
-import { toastManager } from '@/components/toast';
 import { deleteComputed, editComputed, newComputed } from '@/computed/editing';
 import { getComputedEntries } from '@/dashboards/computed';
 import { ComputedEntry } from '@/data/computed-entry';
 import { type Entry, getVisibleEntry } from '@/data/data-store';
-import { saveFileAs } from '@/data/export-live';
 import { formatValueForCopy } from '@/data/format-value';
 import { embeddedLogFormat } from '@/data/samples';
 import { droppedEntryName, type EntryDragData } from '@/entries/drag';
@@ -26,8 +28,8 @@ import { panes } from '@doglog/dashboards/panes/layout';
 import { getCursorTime } from '@/timeline/timeline';
 import { createWidget, boundEntryCount, entryLimit, widgetBindings } from '@doglog/dashboards/widgets/bindings';
 import { optionValues } from '@doglog/dashboards/widgets/options';
-import { defaultWidget, getWidgetType, liveTunable } from '@/widgets/registry';
-import { acceptsEntry, acceptsDrop, widgetTitle } from '@doglog/dashboards/widgets/widget-definition';
+import { getWidgetType, liveTunable } from '@/widgets/registry';
+import { acceptsDrop, widgetTitle } from '@doglog/dashboards/widgets/widget-definition';
 
 /** Copies the value at the cursor, read when chosen since rows don't re-render as the cursor moves */
 function copyValue(entry: Entry): void {
@@ -35,19 +37,6 @@ function copyValue(entry: Entry): void {
 	const value = time === undefined ? undefined : entry.samples.valueAt(time);
 	if (value !== undefined) {
 		void navigator.clipboard.writeText(formatValueForCopy(value));
-	}
-}
-
-/** Save the file of a log embedded in an entry, named after the open log and the entry, ex. `qual12_Hoot.hoot` */
-async function exportEmbeddedLog(entry: Entry, bytes: Uint8Array<ArrayBuffer>, format: string): Promise<void> {
-	const timeBase = getSource();
-	const logName = timeBase?.type === 'log' ? timeBase.fileName.replace(/\.[^.]*$/u, '') : undefined;
-	const entryName = entry.name.slice(entry.name.lastIndexOf('/') + 1);
-	const name = `${logName === undefined ? '' : `${logName}_`}${entryName}.${format}`;
-	try {
-		await saveFileAs(new Blob([bytes]), name, { name: `.${format} log`, extensions: [format] }, `Exported ${name}`);
-	} catch (error) {
-		toastManager.add({ type: 'error', title: `Couldn’t export ${name}`, description: String(error) });
 	}
 }
 
@@ -124,9 +113,70 @@ export function tuneFolderItems(dashboardId: string, path: string, group: EntryD
 	];
 }
 
+function entryRef(entry: Entry): ResourceRef {
+	const source = entrySource(entry, getSources());
+	if (!source) {
+		throw new Error('This entry’s source was closed or hidden.');
+	}
+	return { type: 'entry', source: sourceRef(source), name: entry.name };
+}
+
+function entryRequest(dashboardId: string, intent: string, entry: Entry, widget?: string): IntentRequest {
+	return {
+		type: 'intent',
+		intent,
+		target: { type: 'entry', entry },
+		getRef: () => entryRef(entry),
+		widget,
+		dashboardId,
+		interactive: true,
+	};
+}
+
+const studioIntents = Object.values(intentCommands);
+
+/** The commands that do an intent, Studio's own first */
+function intentMatches({ intent, target }: IntentRequest): RegisteredCommand[] {
+	return [...studioIntents, ...availableCommands()].filter((command) => command.handles(intent, target));
+}
+
+/** Shows an entry in its usual widget, or with an extension's command if Studio has no widget for it */
 export function addEntryAction(dashboardId: string, entry: Entry | undefined, editable: boolean) {
-	const widget = editable && entry ? defaultWidget(entry) : undefined;
-	return widget && (() => addDashboardWidget(dashboardId, widget));
+	if (!editable || !entry) {
+		return undefined;
+	}
+	const request = entryRequest(dashboardId, 'visualize', entry);
+	const matches = intentMatches(request);
+	return matches.length > 0 ? () => runIntent(matches, request, 'Visualize with') : undefined;
+}
+
+/** Extension commands for an entry that nothing else in its menu runs */
+function openWithItems(dashboardId: string, entry: Entry, field: Entry | undefined): MenuAction[] {
+	const shown = field ?? entry;
+	// Without a command of Studio's own, extensions' are behind the menu's Visualize and Export
+	const elsewhere = new Set([
+		...(intentCommands.visualize.handles('visualize', { type: 'entry', entry: shown }) ? [] : ['visualize']),
+		...(intentCommands.export.handles('export', { type: 'entry', entry }) ? [] : ['export']),
+	]);
+	return availableCommands().flatMap((item) => {
+		if (item.command.contexts?.includes('entry') === true) {
+			return [];
+		}
+		const requests = (item.command.intents ?? [])
+			.filter(({ intent }) => !elsewhere.has(intent))
+			.flatMap(({ intent }) => [entry, ...(field ? [field] : [])].map((one) => entryRequest(dashboardId, intent, one)));
+		const request = requests.find(({ intent, target }) => item.handles(intent, target));
+		return request
+			? [
+					{
+						id: item.id,
+						label: item.name,
+						description: item.extension.manifest.name,
+						onSelect: () => runInteractive(item, request),
+					},
+				]
+			: [];
+	});
 }
 
 /** Actions for an entry's row, none for groups */
@@ -145,21 +195,41 @@ export function entryMenuItems(
 		editable && supported ? widgetDestinationItems(dashboardId, { name: entry.name, field: field?.name }) : [];
 	const extensions = add
 		? getExtensionWidgets().flatMap((type) => {
-				const match = acceptsEntry(type, entry) ? entry : field && acceptsEntry(type, field) ? field : undefined;
+				const match = [entry, field].find(
+					(item) =>
+						item !== undefined &&
+						intentCommands.visualize.handles('visualize', { type: 'entry', entry: item }, type.id),
+				);
 				return match
-					? [{ label: type.name, onSelect: () => addDashboardWidget(dashboardId, createWidget(type, [match.name])) }]
+					? [
+							{
+								label: type.name,
+								onSelect: () =>
+									runInteractive(intentCommands.visualize, entryRequest(dashboardId, 'visualize', match, type.id)),
+							},
+						]
 					: [];
 			})
 		: [];
+	const openWith = openWithItems(dashboardId, entry, field);
+	const exportRequest = entryRequest(dashboardId, 'export', entry);
+	const exporters = intentMatches(exportRequest).filter(({ manifest }) => manifest);
 	const embeddedFormat = embeddedLogFormat(entry.type);
 	const source = entrySource(entry, getSources());
-	const { embeddedLog } = entry;
+	const exported = intentCommands.export.handles('export', exportRequest.target);
 	return [
 		...(editable
-			? [{ label: liveTunable(entry) ? 'Tune' : 'Add to dashboard', disabled: !add, onSelect: () => add?.() }]
+			? [
+					{
+						label: liveTunable(entry) ? 'Tune' : supported || !add ? 'Add to dashboard' : 'Visualize',
+						disabled: !add,
+						onSelect: () => add?.(),
+					},
+				]
 			: []),
 		...(extensions.length > 0 ? [{ label: 'Show in extension widget…', items: extensions }] : []),
 		...(destinations.length > 0 ? [{ label: 'Add to widget…', items: destinations }] : []),
+		...(openWith.length > 0 ? [{ label: 'Open with…', items: openWith }] : []),
 		{ label: 'Copy name', onSelect: () => void navigator.clipboard.writeText(entry.name) },
 		{ label: 'Copy value', disabled: !supported, onSelect: () => copyValue(entry) },
 		...(editable && entry instanceof ComputedEntry && !entry.defined && entry.formula !== undefined
@@ -179,10 +249,14 @@ export function entryMenuItems(
 			: [
 					{
 						label: 'Export original log',
-						disabled: !embeddedLog,
-						onSelect: () => void (embeddedLog && exportEmbeddedLog(entry, embeddedLog, embeddedFormat)),
+						disabled: !exported,
+						onSelect: () =>
+							runInteractive(intentCommands.export, exportRequest, `Couldn’t export ${embeddedLogName(entry)}`),
 					},
 				]),
+		...(exporters.length > 0 && !exported
+			? [{ label: 'Export', onSelect: () => runIntent(exporters, exportRequest, 'Export with') }]
+			: []),
 		'separator',
 	];
 }

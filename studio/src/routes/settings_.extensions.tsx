@@ -1,4 +1,4 @@
-import { attempt, confirmExtension, offerInstall, trust } from '@/extensions/confirmation';
+import { attempt, confirmExtension, offerInstall } from '@/extensions/confirmation';
 import { Button } from '@astryxdesign/core/Button';
 import { Code } from '@astryxdesign/core/Code';
 import { Divider } from '@astryxdesign/core/Divider';
@@ -110,7 +110,15 @@ function Extensions() {
 				onClick: () =>
 					confirmExtension({
 						title: `Publish ${name} ${version} to your team?`,
-						description: `${previous ? `This replaces ${previous.manifest.name} ${previous.manifest.version}. ` : ''}Everyone on your team will get this extension. ${trust}`,
+						description: previous ? (
+							<>
+								This replaces {`${previous.manifest.name} ${previous.manifest.version}`.trim()} for everyone on your
+								team. If the new version causes problems, you can install and publish the previous{' '}
+								<Code size="inherit">.doglogx</Code> file.
+							</>
+						) : (
+							'Everyone on your team will get this extension automatically on the web and desktop.'
+						),
 						label: 'Publish',
 						run: () =>
 							publishExtension(key, { membershipId: session.membershipId, revision: previous?.revision ?? null }),
@@ -240,10 +248,10 @@ function Extensions() {
 									return;
 								}
 								confirmExtension({
-									title: 'Trust this development server?',
+									title: 'Connect to this development server?',
 									description: (
 										<>
-											Studio will load code from <Code size="inherit">{address}</Code>. {trust}
+											Studio will load the extension from <Code size="inherit">{address}</Code> on this device.
 										</>
 									),
 									label: 'Connect',
@@ -258,7 +266,7 @@ function Extensions() {
 				</UtilityPageSection>
 				<Divider />
 				<UtilityPageSection
-					title="Safe mode"
+					title="Troubleshooting"
 					description={
 						<>
 							{STUDIO_DESKTOP ? 'Launch Studio with ' : 'Add '}

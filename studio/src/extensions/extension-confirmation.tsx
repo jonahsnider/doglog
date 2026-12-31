@@ -4,7 +4,7 @@ import { AlertDialog } from '@/components/dialog';
 import { useSelector } from '@tanstack/react-store';
 import { useState } from 'react';
 import { installExtension, useExtensions } from './manager';
-import { attempt, dismiss, queue, trust, type Confirmation } from './confirmation';
+import { attempt, dismiss, queue, type Confirmation } from './confirmation';
 
 export function ExtensionConfirmation() {
 	const request = useSelector(queue, (items) => items[0]);
@@ -26,13 +26,17 @@ function RequestDialog({ request }: { request: ReturnType<typeof queue.get>[numb
 			title: previous
 				? `Replace ${previous.manifest.name} ${previous.manifest.version} with ${name} ${version}?`
 				: `Install ${name} ${version}?`,
-			description: (
+			description: previous ? (
 				<>
-					Studio will install <Code size="inherit">{id}</Code> on this device. {trust}
+					This replaces the copy of <Code size="inherit">{id}</Code> on this device. If the new version causes problems,
+					you can reinstall the previous <Code size="inherit">.doglogx</Code> file.
+				</>
+			) : (
+				<>
+					Studio will install <Code size="inherit">{id}</Code> on this device.
 				</>
 			),
 			label: previous ? 'Replace' : 'Install',
-			destructive: Boolean(previous),
 			run: () => installExtension(bytes, Boolean(previous)),
 		};
 	} else {

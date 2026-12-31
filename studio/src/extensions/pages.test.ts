@@ -1,6 +1,6 @@
 import { createMemoryHistory, createRootRoute, createRoute, createRouter } from '@tanstack/react-router';
 import { afterEach, beforeEach, expect, test, vi } from 'vite-plus/test';
-import { setAgentRouter } from '@/agent/dashboard-handlers';
+import { setAppRouter } from '@/lib/app-router';
 import { toastManager } from '@/components/toast';
 import { isExportingVideo } from '@/desktop/video-export';
 import type { ExtensionManifest } from './manifest';
@@ -34,7 +34,7 @@ function startRouter(url: string) {
 		history: createMemoryHistory({ initialEntries: [url] }),
 	});
 	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Has the routes these pages use
-	setAgentRouter(router as unknown as Parameters<typeof setAgentRouter>[0]);
+	setAppRouter(router as unknown as Parameters<typeof setAppRouter>[0]);
 	return router;
 }
 

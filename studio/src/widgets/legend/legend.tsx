@@ -1,3 +1,4 @@
+import { elementAt } from '@/lib/overlay-root';
 import {
 	colorVars,
 	durationVars,
@@ -129,7 +130,7 @@ function LegendList({ items, vertical = false, dropRole, roles = true, distinctF
 
 	const dragAt = (from: WidgetBinding, event: PointerEvent) => {
 		const rect = gutter.current!.getBoundingClientRect();
-		const element = document.elementFromPoint(event.clientX, event.clientY);
+		const element = elementAt(gutter.current!, event.clientX, event.clientY);
 		const id =
 			element && list.current?.contains(element) === true
 				? element.closest<HTMLElement>('[data-binding-id]')?.dataset['bindingId']

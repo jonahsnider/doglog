@@ -101,6 +101,22 @@ const processor = z
 			item.fieldOverlays !== undefined,
 	);
 export type ExtensionProcessor = z.infer<typeof processor>;
+const intentName = z.union([
+	z.enum(['open', 'visualize', 'export']),
+	z.string().regex(/^[a-zA-Z0-9][\w.-]*\/[a-zA-Z0-9][\w.-]*$/u),
+]);
+const intent = z.discriminatedUnion('resource', [
+	z.strictObject({
+		intent: intentName,
+		resource: z.literal('entry'),
+		// Source types or decoded kinds, like a binding's type
+		types: z.array(name).min(1).optional(),
+		// Entry name, where `*` stands for any characters
+		name: name.optional(),
+	}),
+	z.strictObject({ intent: intentName, resource: z.enum(['source', 'dashboard', 'pane', 'page']) }),
+]);
+export type ExtensionIntent = z.infer<typeof intent>;
 const command = z
 	.strictObject({
 		id,
@@ -110,8 +126,14 @@ const command = z
 		contexts: z.array(z.enum(['palette', 'entry', 'widget', 'timeline'])).optional(),
 		shortcut: name.optional(),
 		mcp: z.boolean().optional(),
+		// Whether other extensions can find and run it
+		public: z.boolean().optional(),
+		intents: z.array(intent).min(1).optional(),
 	})
-	.refine((item) => item.contexts?.length !== 0 || item.mcp === true, 'Choose a command context or enable MCP.');
+	.refine(
+		(item) => item.contexts?.length !== 0 || item.mcp === true || item.public === true || item.intents !== undefined,
+		'Choose a command context, declare an intent, make the command public or enable MCP.',
+	);
 export type ExtensionCommand = z.infer<typeof command>;
 const entryPath = z.string().regex(/^(\/[^/]+)+$/u);
 const aliases = z

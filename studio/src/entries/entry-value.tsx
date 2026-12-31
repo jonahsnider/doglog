@@ -38,15 +38,31 @@ const styles = stylex.create({
 	preview: {
 		maxWidth: '66.666667%',
 	},
+	fullWidth: { maxWidth: '100%' },
 	muted: {
 		color: colorVars['--color-text-secondary'],
 	},
 });
 
 function EntryValue({ entry, field }: { entry: Entry; field: Entry | undefined }) {
+	return <EntryValueAt entry={entry} field={field} time={useCursorTime()} />;
+}
+
+/** An entry's value at `time` (µs), like the entry browser shows it */
+export function EntryValueAt({
+	entry,
+	field,
+	time,
+	isFullWidth = false,
+}: {
+	entry: Entry;
+	field?: Entry | undefined;
+	time: number | undefined;
+	/** Leaves room for all of it, instead of for the entry's name beside it */
+	isFullWidth?: boolean;
+}) {
 	// Samples and schemas change in place, which React Compiler can't see, so it would keep showing the first value
 	'use no memo';
-	const time = useCursorTime();
 	// Values at the cursor can change as samples arrive, ex. while a log loads
 	useDataVersion();
 	const schemas = getStructSchemas();
@@ -55,7 +71,7 @@ function EntryValue({ entry, field }: { entry: Entry; field: Entry | undefined }
 	const hex = colorPreview((field ?? entry).type, value, schemas);
 	if (hex !== undefined) {
 		return (
-			<span {...stylex.props(styles.value, styles.color)}>
+			<span {...stylex.props(styles.value, styles.color, isFullWidth && styles.fullWidth)}>
 				{hex}
 				<span aria-hidden {...stylex.props(styles.swatch(hex))} />
 			</span>
@@ -64,7 +80,14 @@ function EntryValue({ entry, field }: { entry: Entry; field: Entry | undefined }
 	const { text, count } = formatRowValue(value);
 
 	return (
-		<span {...stylex.props(styles.value, preview !== undefined && styles.preview, count && styles.muted)}>
+		<span
+			{...stylex.props(
+				styles.value,
+				preview !== undefined && styles.preview,
+				count && styles.muted,
+				isFullWidth && styles.fullWidth,
+			)}
+		>
 			{preview?.map(({ label, value: formatted }, index) => (
 				<Fragment key={label}>
 					{index > 0 ? ' ' : ''}

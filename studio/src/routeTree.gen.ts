@@ -14,6 +14,7 @@ import { Route as CloudRouteImport } from './routes/cloud'
 import { Route as ConnectAgentRouteImport } from './routes/connect-agent'
 import { Route as DesktopSignInRouteImport } from './routes/desktop-sign-in'
 import { Route as OpenRouteImport } from './routes/open'
+import { Route as ResourceRouteImport } from './routes/resource'
 import { Route as RobotEditorRouteImport } from './routes/robot-editor'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as DashboardsDashboardIdRouteImport } from './routes/dashboards.$dashboardId'
@@ -48,6 +49,11 @@ const DesktopSignInRoute = DesktopSignInRouteImport.update({
 const OpenRoute = OpenRouteImport.update({
   id: '/open',
   path: '/open',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ResourceRoute = ResourceRouteImport.update({
+  id: '/resource',
+  path: '/resource',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RobotEditorRoute = RobotEditorRouteImport.update({
@@ -108,6 +114,7 @@ export interface FileRoutesByFullPath {
   '/connect-agent': typeof ConnectAgentRoute
   '/desktop-sign-in': typeof DesktopSignInRoute
   '/open': typeof OpenRoute
+  '/resource': typeof ResourceRoute
   '/robot-editor': typeof RobotEditorRoute
   '/settings': typeof SettingsRoute
   '/dashboards/$dashboardId': typeof DashboardsDashboardIdRoute
@@ -125,6 +132,7 @@ export interface FileRoutesByTo {
   '/connect-agent': typeof ConnectAgentRoute
   '/desktop-sign-in': typeof DesktopSignInRoute
   '/open': typeof OpenRoute
+  '/resource': typeof ResourceRoute
   '/robot-editor': typeof RobotEditorRoute
   '/settings': typeof SettingsRoute
   '/dashboards/$dashboardId': typeof DashboardsDashboardIdRoute
@@ -143,6 +151,7 @@ export interface FileRoutesById {
   '/connect-agent': typeof ConnectAgentRoute
   '/desktop-sign-in': typeof DesktopSignInRoute
   '/open': typeof OpenRoute
+  '/resource': typeof ResourceRoute
   '/robot-editor': typeof RobotEditorRoute
   '/settings': typeof SettingsRoute
   '/dashboards/$dashboardId': typeof DashboardsDashboardIdRoute
@@ -162,6 +171,7 @@ export interface FileRouteTypes {
     | '/connect-agent'
     | '/desktop-sign-in'
     | '/open'
+    | '/resource'
     | '/robot-editor'
     | '/settings'
     | '/dashboards/$dashboardId'
@@ -179,6 +189,7 @@ export interface FileRouteTypes {
     | '/connect-agent'
     | '/desktop-sign-in'
     | '/open'
+    | '/resource'
     | '/robot-editor'
     | '/settings'
     | '/dashboards/$dashboardId'
@@ -196,6 +207,7 @@ export interface FileRouteTypes {
     | '/connect-agent'
     | '/desktop-sign-in'
     | '/open'
+    | '/resource'
     | '/robot-editor'
     | '/settings'
     | '/dashboards/$dashboardId'
@@ -214,6 +226,7 @@ export interface RootRouteChildren {
   ConnectAgentRoute: typeof ConnectAgentRoute
   DesktopSignInRoute: typeof DesktopSignInRoute
   OpenRoute: typeof OpenRoute
+  ResourceRoute: typeof ResourceRoute
   RobotEditorRoute: typeof RobotEditorRoute
   SettingsRoute: typeof SettingsRoute
   DashboardsDashboardIdRoute: typeof DashboardsDashboardIdRoute
@@ -261,6 +274,13 @@ declare module '@tanstack/react-router' {
       path: '/open'
       fullPath: '/open'
       preLoaderRoute: typeof OpenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/resource': {
+      id: '/resource'
+      path: '/resource'
+      fullPath: '/resource'
+      preLoaderRoute: typeof ResourceRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/robot-editor': {
@@ -342,6 +362,7 @@ const rootRouteChildren: RootRouteChildren = {
   ConnectAgentRoute: ConnectAgentRoute,
   DesktopSignInRoute: DesktopSignInRoute,
   OpenRoute: OpenRoute,
+  ResourceRoute: ResourceRoute,
   RobotEditorRoute: RobotEditorRoute,
   SettingsRoute: SettingsRoute,
   DashboardsDashboardIdRoute: DashboardsDashboardIdRoute,

@@ -1,7 +1,5 @@
 import { usePaletteCommands } from '@/extensions/use-palette-commands';
-import { runInteractiveCommand } from '@/extensions/commands';
 import { useExtensionPages } from '@/extensions/pages';
-import PuzzleIcon from 'lucide-react/icons/puzzle';
 import { Tooltip } from '@astryxdesign/core/Tooltip';
 import { Icon } from '@astryxdesign/core/Icon';
 import { CommandPalette, CommandPaletteInput, useCommandPaletteContext } from '@astryxdesign/core/CommandPalette';
@@ -194,19 +192,7 @@ function Palette({ startPage }: { startPage: Omit<Page, 'target'> | undefined })
 		if (page) {
 			return page.items();
 		}
-		const commandList = commandItems(router);
-		for (const item of extensionItems) {
-			commandList.push({
-				id: `extension:${item.id}`,
-				label: item.command.name,
-				kind: 'Command',
-				icon: PuzzleIcon,
-				detail: item.extension.manifest.name,
-				tooltip: item.command.description,
-				shortcut: item.shortcut,
-				run: () => runInteractiveCommand(item, { type: 'palette' }),
-			});
-		}
+		const commandList = commandItems(router, extensionItems);
 		const recent = recentLogItems(savedPaths, handles);
 		if (recent.length > 0) {
 			commandList.push({

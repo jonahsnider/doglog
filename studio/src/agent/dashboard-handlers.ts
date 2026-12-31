@@ -1,17 +1,11 @@
 // Agent commands for dashboards, through the same functions the user's edits use, so they're undoable, saved, and shared
-import type { RegisteredRouter } from '@tanstack/react-router';
 import { AgentError } from '@doglog/dashboards/agent/agent-error';
 import type { Handlers } from '@doglog/dashboards/agent/commands';
-import { describeLayout } from '@doglog/dashboards/agent/describe-layout';
-import { createInputLayout, tooManyPanes } from '@doglog/dashboards/agent/layouts';
+import { tooManyPanes } from '@doglog/dashboards/agent/layouts';
 import { currentDashboard } from '@/commands/dashboard-commands';
-import { showNewDashboard } from '@/commands/commands';
 import {
-	createDashboard,
-	type Dashboard,
 	deleteDashboard,
 	duplicateDashboards,
-	getDashboard,
 	getDashboards,
 	lockDashboards,
 	renameDashboard,
@@ -20,55 +14,13 @@ import { dashboardName } from '@doglog/dashboards/dashboards/label';
 import { requireUnlocked } from '@doglog/dashboards/dashboards/lock';
 import { splitDashboards } from '@/dashboards/panes';
 import { moveDashboardToSection } from '@/dashboards/sharing';
-import { flushData } from '@/data/data-store';
 import { getSource } from '@/data/source';
-import { canJoinLayouts, createPane, findPane } from '@doglog/dashboards/panes/layout';
+import { canJoinLayouts, findPane } from '@doglog/dashboards/panes/layout';
 import { saveCaptureImage } from '@/desktop/capture';
 import { canExportVideo, saveDashboardVideo } from '@/desktop/video-export';
-import { isMobileLayout } from '@/lib/mobile-layout';
-import { layoutContext } from '@/agent/layout-context';
 
-let router: RegisteredRouter | undefined;
-
-/** Lets commands show dashboards in this window, call once the router is created */
-export function setAgentRouter(appRouter: RegisteredRouter): void {
-	router = appRouter;
-}
-
-/** The router of this window, see `setAgentRouter()` */
-export function getRouter(): RegisteredRouter {
-	if (!router) {
-		throw new Error('Agent commands ran before the router was set');
-	}
-	return router;
-}
-
-export async function showDashboard(id: string): Promise<void> {
-	await getRouter().navigate({ to: '/dashboards/$dashboardId', params: { dashboardId: id } });
-}
-
-export function requireDashboard(id: string): Dashboard {
-	const dashboard = getDashboard(id);
-	if (!dashboard) {
-		throw new AgentError(`There's no dashboard \`${id}\`, see \`dashboard_list\`.`);
-	}
-	return dashboard;
-}
-
-/** A dashboard as `dashboard_get` returns it */
-export function describeDashboard(id: string) {
-	const dashboard = requireDashboard(id);
-	flushData();
-	const sourceOpen = getSource() !== undefined;
-	return {
-		id,
-		name: dashboardName(dashboard),
-		shared: dashboard.shared,
-		locked: dashboard.locked === true,
-		problems: sourceOpen ? undefined : ["No source is open, so bindings can't be checked against its entries."],
-		layout: describeLayout(dashboard.layout, layoutContext, sourceOpen, isMobileLayout()),
-	};
-}
+import { getRouter, showDashboard } from '@/lib/app-router';
+import { createAndShowDashboard, describeDashboard, requireDashboard } from '@/dashboards/operations';
 
 export const dashboardHandlers: Pick<
 	Handlers,
@@ -97,16 +49,7 @@ export const dashboardHandlers: Pick<
 
 	dashboard_get: ({ dashboardId }) => describeDashboard(dashboardId),
 
-	dashboard_create: async ({ name, layout }) => {
-		flushData();
-		const trimmed = name?.trim();
-		const { id } = createDashboard('top', {
-			name: trimmed === '' ? undefined : trimmed,
-			layout: layout ? createInputLayout(layout, layoutContext) : createPane(),
-		});
-		await showNewDashboard(getRouter(), id);
-		return describeDashboard(id);
-	},
+	dashboard_create: createAndShowDashboard,
 
 	dashboard_update: ({ dashboardId, name, locked, shared }) => {
 		const dashboard = requireDashboard(dashboardId);

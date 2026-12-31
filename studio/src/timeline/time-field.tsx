@@ -13,6 +13,7 @@ export function TimeField({
 	text,
 	start,
 	hasAutoFocus,
+	isDisabled,
 	onCommit,
 }: {
 	label: string;
@@ -20,6 +21,7 @@ export function TimeField({
 	/** The timeline's start, which typed times are relative to */
 	start: number;
 	hasAutoFocus?: boolean;
+	isDisabled?: boolean;
 	onCommit: (time: number | undefined) => void;
 }) {
 	const [value, setValue] = useState(text);
@@ -33,6 +35,7 @@ export function TimeField({
 			width="100%"
 			controlClassName="time-field"
 			hasAutoFocus={hasAutoFocus}
+			isDisabled={isDisabled}
 			hasSpellCheck={false}
 			value={value}
 			status={invalid ? { type: 'error', message: 'Enter a time in the log' } : undefined}

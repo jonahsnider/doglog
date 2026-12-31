@@ -1,3 +1,4 @@
+import { elementAt } from '@/lib/overlay-root';
 import { useOverlayDemand } from './overlays';
 import { borderVars, radiusVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
@@ -84,7 +85,7 @@ export function Field(props: WidgetProps) {
 	};
 	const pointerIn: PointerInField = (element) => {
 		const point = clientPoint.current;
-		return point && element.contains(document.elementFromPoint(point.clientX, point.clientY)) ? point : undefined;
+		return point && element.contains(elementAt(element, point.clientX, point.clientY)) ? point : undefined;
 	};
 	const view: View = props.options['view'] === '3d' ? '3d' : '2d';
 	const annotations = useAnnotations(hovered, view, fieldSeason(props.options['season']).year);

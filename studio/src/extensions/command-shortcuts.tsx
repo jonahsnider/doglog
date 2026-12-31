@@ -1,3 +1,4 @@
+import { useSelector } from '@tanstack/react-store';
 import { HStack } from '@astryxdesign/core/Layout';
 import { Button } from '@astryxdesign/core/Button';
 import { List, ListItem } from '@astryxdesign/core/List';
@@ -5,29 +6,30 @@ import { Heading } from '@astryxdesign/core/Text';
 import { type HotkeyChord, normalizeHotkey, useHotkeyRecorder, useHotkeys } from '@tanstack/react-hotkeys';
 import { Shortcut } from '@/components/shortcut';
 import { toastManager } from '@/components/toast';
-import { type CommandItem, runInteractiveCommand } from './commands';
+import { runInteractive } from '@/commands/registry';
+import type { CommandItem } from './commands';
+import { useExtensions } from './manager';
 
-import { preferences, meta, chord, usePaletteCommands } from './use-palette-commands';
-export function ExtensionShortcuts() {
+import { preferences, meta, chord, hasShortcuts, usePaletteCommands } from './use-palette-commands';
+function ActiveShortcuts() {
 	const { items } = usePaletteCommands();
 	useHotkeys(
 		items.flatMap((item) =>
-			item.shortcut
-				? [{ hotkey: item.shortcut, callback: () => runInteractiveCommand(item, { type: 'shortcut' }) }]
-				: [],
+			item.shortcut ? [{ hotkey: item.shortcut, callback: () => runInteractive(item, { type: 'shortcut' }) }] : [],
 		),
 		{ meta, requireReset: true, ignoreInputs: true, ignoreDefaultPrevented: true, conflictBehavior: 'allow' },
 	);
 	return null;
 }
 
-function Binding({
-	item,
-	reserved,
-}: {
-	item: CommandItem & { shortcut?: HotkeyChord };
-	reserved: ReadonlySet<string>;
-}) {
+/** Finding conflicts follows every hotkey in Studio, so it only starts once an extension command could have a shortcut */
+export function ExtensionShortcuts() {
+	const extensions = useExtensions();
+	const active = useSelector(preferences, (saved) => hasShortcuts(extensions, saved));
+	return active ? <ActiveShortcuts /> : null;
+}
+
+function Binding({ item, reserved }: { item: CommandItem; reserved: ReadonlySet<string> }) {
 	function save(key: HotkeyChord | null) {
 		preferences.set((previous) => ({ ...previous, [item.id]: key }));
 	}

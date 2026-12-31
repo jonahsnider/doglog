@@ -4,7 +4,7 @@ import { commands, platformCommands } from '@doglog/dashboards/agent/commands';
 import { createInputLayout } from '@doglog/dashboards/agent/layouts';
 import { updatePaneEdit } from '@doglog/dashboards/agent/layout-edits';
 import { describeLayout } from '@doglog/dashboards/agent/describe-layout';
-import { extensionWidgetType } from '@/agent/layout-context';
+import { extensionWidgetType } from '@/dashboards/layout-context';
 import { runAgentCommand } from '@/agent/registry';
 import { clearDiagnostics, reportDiagnostic } from '@/extensions/diagnostics';
 import type { Extension } from '@/extensions/manager';

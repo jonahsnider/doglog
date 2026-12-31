@@ -2,7 +2,9 @@
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { AgentError } from '@doglog/dashboards/agent/agent-error';
 import type { Handlers } from '@doglog/dashboards/agent/commands';
-import { dashboardHandlers, requireDashboard, showDashboard } from '@/agent/dashboard-handlers';
+import { dashboardHandlers } from '@/agent/dashboard-handlers';
+import { requireDashboard } from '@/dashboards/operations';
+import { showDashboard } from '@/lib/app-router';
 import { extensionHandlers } from '@/agent/extension-handlers';
 import { paneHandlers } from '@/agent/pane-handlers';
 import { computedHandlers } from '@/agent/computed-handlers';

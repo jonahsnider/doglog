@@ -80,6 +80,13 @@ export async function saveFileAs(
 	});
 }
 
+/** Let the user save the live session's recording, throwing an error if it can't be read or saved */
+export async function saveLiveData(): Promise<void> {
+	// Read first, so it has the data from when the user chose to export
+	const { file, name } = await readLiveRecording();
+	await saveFileAs(file, name, { name: 'WPILOG', extensions: ['wpilog'] }, 'Exported live data');
+}
+
 /** Let the user save the live session's recording as a WPILOG file, with a save dialog on desktop or as a download */
 export async function exportLive(): Promise<void> {
 	// Ex. the shortcut before the session connected
@@ -87,9 +94,7 @@ export async function exportLive(): Promise<void> {
 		return;
 	}
 	try {
-		// Read first, so it has the data from when the user chose to export
-		const { file, name } = await readLiveRecording();
-		await saveFileAs(file, name, { name: 'WPILOG', extensions: ['wpilog'] }, 'Exported live data');
+		await saveLiveData();
 	} catch (error) {
 		toastManager.add({ type: 'error', title: 'Couldn’t export live data', description: String(error) });
 	}

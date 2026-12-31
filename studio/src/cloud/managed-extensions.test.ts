@@ -30,7 +30,7 @@ test('a managed update keeps the working version and retries only transient fail
 	expect(future.issue).toContain('2099.1.0');
 	const corrupt = await prepareManagedUpdate(next, installed, fetchBytes);
 	expect(corrupt.installed).toBe(installed);
-	expect(corrupt.issue).toContain('integrity');
+	expect(corrupt.issue).toContain('damaged');
 	expect(corrupt.retry).toBeUndefined();
 	const offline = await prepareManagedUpdate(next, installed, () => Promise.reject(new Error('Offline')));
 	expect(offline.installed).toBe(installed);

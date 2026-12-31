@@ -1,6 +1,4 @@
-import type { AlertSpan } from './events';
-import { alertFills } from './colors';
-import type { AnnotationSpan } from './annotations';
+import { eventColor, eventKey, isAlert, type TimelineEvent } from './timeline-events';
 import { colorVars, radiusVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import { useIsPresent } from 'motion/react';
@@ -29,7 +27,9 @@ const styles = stylex.create({
 		boxShadow: `inset 0 0 0 1px ${colorVars['--color-border-emphasized']}`,
 		pointerEvents: 'none',
 	},
+	// Under the pointer, so it would take clicks from the annotations it crosses
 	hover: {
+		pointerEvents: 'none',
 		position: 'absolute',
 		insetBlock: 0,
 		width: 1,
@@ -95,16 +95,16 @@ export function EventMarks({
 	items,
 	toPercent,
 }: {
-	items: readonly (AnnotationSpan | AlertSpan)[];
+	items: readonly TimelineEvent[];
 	toPercent: (time: number) => number;
 }) {
 	return (
 		<>
 			{items.map((item) => {
-				const alert = 'level' in item;
+				const alert = isAlert(item);
 				return (
 					<div
-						key={alert ? `${item.start}:${item.level}:${item.text}` : item.id}
+						key={eventKey(item)}
 						data-annotation-start={alert ? undefined : item.start}
 						{...stylex.props(
 							styles.event,
@@ -114,7 +114,7 @@ export function EventMarks({
 						style={{
 							left: `${toPercent(item.start)}%`,
 							width: `max(0.375rem, ${toPercent(item.end) - toPercent(item.start)}%)`,
-							backgroundColor: alert ? alertFills[item.level] : (item.color ?? 'var(--color-accent)'),
+							backgroundColor: eventColor(item),
 						}}
 					/>
 				);

@@ -1,5 +1,18 @@
 {
 	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$defs": {
+		"intent": {
+			"type": "string",
+			"anyOf": [
+				{
+					"enum": ["open", "visualize", "export"]
+				},
+				{
+					"pattern": "^[a-zA-Z0-9][\\w.-]*/[a-zA-Z0-9][\\w.-]*$"
+				}
+			]
+		}
+	},
 	"type": "object",
 	"properties": {
 		"$schema": {
@@ -398,6 +411,56 @@
 					},
 					"mcp": {
 						"type": "boolean"
+					},
+					"public": {
+						"type": "boolean"
+					},
+					"intents": {
+						"minItems": 1,
+						"type": "array",
+						"items": {
+							"oneOf": [
+								{
+									"type": "object",
+									"properties": {
+										"intent": {
+											"$ref": "#/$defs/intent"
+										},
+										"resource": {
+											"type": "string",
+											"const": "entry"
+										},
+										"types": {
+											"minItems": 1,
+											"type": "array",
+											"items": {
+												"type": "string",
+												"minLength": 1
+											}
+										},
+										"name": {
+											"type": "string",
+											"minLength": 1
+										}
+									},
+									"required": ["intent", "resource"],
+									"additionalProperties": false
+								},
+								{
+									"type": "object",
+									"properties": {
+										"intent": {
+											"$ref": "#/$defs/intent"
+										},
+										"resource": {
+											"enum": ["source", "dashboard", "pane", "page"]
+										}
+									},
+									"required": ["intent", "resource"],
+									"additionalProperties": false
+								}
+							]
+						}
 					}
 				},
 				"required": ["id", "name", "entrypoint"],
@@ -417,6 +480,17 @@
 								"const": true
 							}
 						}
+					},
+					{
+						"required": ["public"],
+						"properties": {
+							"public": {
+								"const": true
+							}
+						}
+					},
+					{
+						"required": ["intents"]
 					}
 				]
 			}

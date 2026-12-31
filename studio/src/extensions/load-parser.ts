@@ -62,6 +62,7 @@ export function loadWithParsers(
 					callbacks.onWarning?.(`Only part of the recording was read. ${message}`);
 					reportDiagnostic(selected.key, selected.id, 'error', message);
 					callbacks.onLoaded(undefined, undefined, false);
+					callbacks.onRecordingId?.(undefined);
 					resolve();
 				} else {
 					reject(new Error(message));
