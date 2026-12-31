@@ -6,7 +6,11 @@ import { SceneBoundary } from '@/three/scene-boundary';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './index.css';
+import { startBackgrounds } from './extensions/background';
+import { startProcessors } from './extensions/processors';
 import { startExtensions } from './extensions/manager';
+import { createStudioHistory } from './extensions/page-links';
+import { extensionsReady } from './extensions/pages';
 import { serveAgents } from './agent/desktop.ts';
 import { setAgentRouter } from './agent/dashboard-handlers.ts';
 import { registerWebMcpTools } from './agent/webmcp.ts';
@@ -19,7 +23,7 @@ import { restoreLastPage, trackLastPage } from './last-page.ts';
 import { openCloudLink, resumeCloudLink } from './cloud/cloud-link';
 import { handleOpenedLinks } from './lib/studio-links.ts';
 import { startEmbed } from './embed/host.ts';
-import { embedded, iosCloud } from './embed/mode.ts';
+import { embedded, iosCloud, supportsExtensions } from './embed/mode.ts';
 import { handleDroppedLogPaths, handleLaunchedLogFiles, handleOpenedLogFiles } from './data/open-log.tsx';
 import { setupLogPriority } from './data/setup-log-priority.ts';
 import { restoreLive } from './data/restore-live.ts';
@@ -81,7 +85,12 @@ if (!embedded && !iosCloud) {
 	syncMediaSession();
 	startSharing();
 	if (!STUDIO_SYSTEMCORE) {
-		void startExtensions().catch(Sentry.captureException);
+		if (supportsExtensions) {
+			startProcessors();
+		}
+		void startExtensions()
+			.catch(Sentry.captureException)
+			.finally(() => extensionsReady.set(true));
 		void runUploads();
 		startRestoringSelections();
 		startSimulatorControls();
@@ -148,7 +157,8 @@ if (reopensLastPage) {
 // An embed's page stays at `/embed` so reloading it is still an embed
 const router = createRouter({
 	routeTree,
-	...((embedded || iosCloud) && { history: createMemoryHistory({ initialEntries: [iosCloud ? '/cloud' : '/'] }) }),
+	history:
+		embedded || iosCloud ? createMemoryHistory({ initialEntries: [iosCloud ? '/cloud' : '/'] }) : createStudioHistory(),
 });
 
 declare module '@tanstack/react-router' {
@@ -159,6 +169,9 @@ declare module '@tanstack/react-router' {
 
 trackHistory(router);
 setAgentRouter(router);
+if (supportsExtensions) {
+	startBackgrounds(router);
+}
 setupLogPriority(router);
 if (STUDIO_NATIVE) {
 	void handleOpenedLinks(router);

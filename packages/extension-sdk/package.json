@@ -1,7 +1,7 @@
 {
 	"name": "@team581/doglog-studio-extension",
 	"version": "1.0.0",
-	"description": "Build widgets and log parsers for DogLog Studio",
+	"description": "Build widgets, pages, background workers, commands, data processors and log parsers for DogLog Studio",
 	"homepage": "https://doglog.dev/studio/extensions",
 	"license": "MIT",
 	"author": {
@@ -20,13 +20,19 @@
 	"type": "module",
 	"exports": {
 		"./widget": "./src/widget.ts",
+		"./background": "./src/background.ts",
 		"./parser": "./src/parser.ts",
+		"./processor": "./src/processor.ts",
+		"./command": "./src/command.ts",
 		"./package.json": "./package.json"
 	},
 	"publishConfig": {
 		"exports": {
 			"./widget": "./dist/widget.mjs",
+			"./background": "./dist/background.mjs",
 			"./parser": "./dist/parser.mjs",
+			"./processor": "./dist/processor.mjs",
+			"./command": "./dist/command.mjs",
 			"./package.json": "./package.json"
 		},
 		"access": "public"
@@ -39,7 +45,8 @@
 		"test": "vp test run"
 	},
 	"dependencies": {
-		"@tanstack/store": "0.11.3"
+		"@tanstack/store": "0.11.3",
+		"emittery": "2.2.0"
 	},
 	"devDependencies": {
 		"@tanstack/react-store": "0.11.4",

@@ -1,3 +1,4 @@
+import { useOverlayDemand } from './overlays';
 import { borderVars, radiusVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import { useHotkeys } from '@tanstack/react-hotkeys';
@@ -75,6 +76,7 @@ function useShownView(view: View, paneId: string) {
  * down. The 2D view is over the 3D one, so its opacity fades both ways.
  */
 export function Field(props: WidgetProps) {
+	useOverlayDemand(props.options['overlays']);
 	const [hovered, setHovered] = useState(false);
 	const clientPoint = useRef<ClientPoint>(undefined);
 	const trackPointer = ({ clientX, clientY }: PointerEvent) => {

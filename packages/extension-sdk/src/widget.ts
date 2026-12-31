@@ -1,32 +1,13 @@
 import { useSelector } from '@tanstack/react-store';
-import { createAtom, type ReadonlyAtom } from '@tanstack/store';
 import { useEffect, useMemo } from 'react';
 import { initialize, send, snapshot, watch } from './client.ts';
 import { inRange, type Samples } from './history.ts';
-import type { Entry, Option, Source, TimeRange } from './protocol.ts';
-export { createAtom, type ReadonlyAtom } from '@tanstack/store';
-export type { Samples } from './history.ts';
-export type { Entry, Source, TimeRange, Theme, Timeline, Option } from './protocol.ts';
-export type * from './wpilib.ts';
-
+import type { Option, TimeRange } from './protocol.ts';
+import { setDashboardVariable } from './reactive.ts';
+import { bindings, entries, resolve, type EntryRef, type SourceRef } from './selection.ts';
+export * from './reactive.ts';
 if (typeof window !== 'undefined' && window.parent !== window) initialize();
 
-type Snapshot = ReturnType<typeof snapshot.get>;
-type SourceRef = Source | string;
-type EntryRef = Entry | string | undefined;
-function entries({ catalog }: Pick<Snapshot, 'catalog'>, source?: SourceRef) {
-	const id = typeof source === 'string' ? source : (source?.id ?? catalog.sources[0]?.id);
-	return catalog.entries.filter((entry) => entry.source.id === id);
-}
-function resolve(data: Snapshot, entry: EntryRef, source?: SourceRef) {
-	if (typeof entry !== 'string') return entry;
-	const id = typeof source === 'string' ? source : (source?.id ?? data.catalog.sources[0]?.id);
-	return id === undefined ? undefined : data.bySource.get(id)?.get(entry);
-}
-function bindings(data: Pick<Snapshot, 'config' | 'byId'>, name: string) {
-	const ids = Object.hasOwn(data.config.bindings, name) ? data.config.bindings[name] : undefined;
-	return ids?.flatMap((id) => data.byId.get(id) ?? []) ?? [];
-}
 export function useSources() {
 	return useSelector(snapshot, (s) => s.catalog.sources);
 }
@@ -76,9 +57,17 @@ export function useOption<T extends Option = Option>(id: string) {
 	);
 	return [value, (next: T | undefined) => send({ type: 'option', id, value: next })] as const;
 }
+export function useDashboardVariable<T = unknown>(name: string, options?: { persist?: boolean }) {
+	const value = useSelector(snapshot, (s) => s.variables.get(name) as T | undefined);
+	return [value, (next: T | undefined) => setDashboardVariable(name, next, options)] as const;
+}
 export function useWidgetState<T>(initial: T) {
 	const value = useSelector(snapshot, (s) => (s.state === undefined ? initial : (s.state as T)));
 	return [value, (next: T) => send({ type: 'state', json: JSON.stringify(next) })] as const;
+}
+/** Where Studio shows this widget. `undefined` until Studio connects. */
+export function usePlacement() {
+	return useSelector(snapshot, (s) => s.placement);
 }
 export function useTheme() {
 	return useSelector(snapshot, (s) => s.theme);
@@ -98,84 +87,3 @@ export function useVisibleRange() {
 export function usePlaybackSpeed() {
 	return useSelector(snapshot, (s) => s.timeline.speed);
 }
-
-export function seek(time: number) {
-	send({ type: 'seek', time });
-}
-export function setHoverTime(time: number | undefined) {
-	send({ type: 'hover', time });
-}
-export function setVisibleRange(range: TimeRange | undefined) {
-	send({ type: 'view', range });
-}
-export function setPlaybackSpeed(speed: number) {
-	send({ type: 'speed', speed });
-}
-export function play() {
-	send({ type: 'play' });
-}
-export function pause() {
-	send({ type: 'pause' });
-}
-export function goLive() {
-	send({ type: 'follow' });
-}
-
-type Selection = EntryRef | ReadonlyAtom<EntryRef>;
-function observe<T>(entry: Selection, channel: 'value' | 'samples', read: (data: Snapshot, id: string) => T) {
-	let current: string | undefined;
-	let disposed = false;
-	let release: (() => void) | undefined;
-	const atom = createAtom(() => {
-		if (disposed) return undefined;
-		const data = snapshot.get();
-		const ref = typeof entry === 'object' && 'get' in entry ? entry.get() : entry;
-		const id = resolve(data, ref)?.id;
-		if (current !== id) {
-			current = id;
-			release?.();
-			release = watch(channel, id);
-		}
-		return id === undefined ? undefined : read(data, id);
-	});
-	return Object.assign(atom, {
-		dispose: () => {
-			disposed = true;
-			release?.();
-			release = undefined;
-			current = undefined;
-		},
-	});
-}
-const catalogAtom = createAtom(() => snapshot.get().catalog);
-const configAtom = createAtom(() => snapshot.get().config);
-const entriesById = createAtom(() => snapshot.get().byId);
-function selectedBindings(name: string) {
-	return bindings({ config: configAtom.get(), byId: entriesById.get() }, name);
-}
-export const studio = {
-	sources: createAtom(() => catalogAtom.get().sources),
-	entries: (source?: SourceRef) => createAtom(() => entries({ catalog: catalogAtom.get() }, source)),
-	entry: (name: string, source?: SourceRef) => createAtom(() => resolve(snapshot.get(), name, source)),
-	binding: (name: string) => createAtom(() => selectedBindings(name)[0]),
-	bindings: (name: string) => createAtom(() => selectedBindings(name)),
-	value: <T = unknown>(entry: Selection) => observe(entry, 'value', (data, id) => data.values.get(id) as T | undefined),
-	samples: <T = unknown>(entry: Selection, range?: TimeRange) => {
-		const samples = observe(entry, 'samples', (data, id) => data.histories.get(id) as Samples<T> | undefined);
-		return range
-			? Object.assign(
-					createAtom(() => inRange(samples.get(), range)),
-					{ dispose: samples.dispose },
-				)
-			: samples;
-	},
-	timeline: createAtom(() => snapshot.get().timeline),
-	theme: createAtom(() => snapshot.get().theme),
-	seek,
-	setHoverTime,
-	setVisibleRange,
-	setPlaybackSpeed,
-	play,
-	pause,
-	goLive,
-};

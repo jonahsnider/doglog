@@ -1,3 +1,6 @@
+import type { AlertSpan } from './events';
+import { alertFills } from './colors';
+import type { AnnotationSpan } from './annotations';
 import { colorVars, radiusVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import { useIsPresent } from 'motion/react';
@@ -8,6 +11,15 @@ import { useBarTime } from '@/timeline/timeline';
 import { useZoomedRange } from '@/widgets/graph/view';
 
 const styles = stylex.create({
+	event: {
+		position: 'absolute',
+		top: 0,
+		height: 6,
+		borderRadius: radiusVars['--radius-full'],
+	},
+
+	annotation: { top: 'var(--annotation-offset, 0px)' },
+	point: { translate: '-50% 0' },
 	playhead: { position: 'absolute', inset: 0, pointerEvents: 'none' },
 	zoomed: {
 		position: 'absolute',
@@ -75,6 +87,38 @@ export function GraphMarks({ scale, hoverTime }: { scale: TimeScale; hoverTime: 
 				/>
 			)}
 			<VideoRange scale={scale} />
+		</>
+	);
+}
+
+export function EventMarks({
+	items,
+	toPercent,
+}: {
+	items: readonly (AnnotationSpan | AlertSpan)[];
+	toPercent: (time: number) => number;
+}) {
+	return (
+		<>
+			{items.map((item) => {
+				const alert = 'level' in item;
+				return (
+					<div
+						key={alert ? `${item.start}:${item.level}:${item.text}` : item.id}
+						data-annotation-start={alert ? undefined : item.start}
+						{...stylex.props(
+							styles.event,
+							!alert && styles.annotation,
+							!alert && item.start === item.end && styles.point,
+						)}
+						style={{
+							left: `${toPercent(item.start)}%`,
+							width: `max(0.375rem, ${toPercent(item.end) - toPercent(item.start)}%)`,
+							backgroundColor: alert ? alertFills[item.level] : (item.color ?? 'var(--color-accent)'),
+						}}
+					/>
+				);
+			})}
 		</>
 	);
 }

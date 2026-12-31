@@ -12,7 +12,7 @@ import {
 	updatePaneEdit,
 } from '@doglog/dashboards/agent/layout-edits';
 import { updateDashboard } from '@/dashboards/dashboards';
-import { closeDashboardPane, moveDashboardPane, splitDirectionFor, updateLayout } from '@/dashboards/panes';
+import { closeDashboardPane, moveDashboardPane, splitDirectionFor } from '@/dashboards/panes';
 import { flushData } from '@/data/data-store';
 import { layoutContext } from '@/agent/layout-context';
 
@@ -25,7 +25,12 @@ export const paneHandlers: Pick<
 		flushData();
 		let paneId = '';
 		updateDashboard(input.dashboardId, (dashboard) => {
-			const created = createPaneEdit(dashboard.layout, input, layoutContext, splitDirectionFor(input.paneId));
+			const created = createPaneEdit(
+				dashboard.layout,
+				input,
+				layoutContext,
+				input.direction ?? splitDirectionFor(input.paneId),
+			);
 			paneId = created.paneId;
 			return { ...dashboard, layout: created.layout, focusedPaneId: created.paneId };
 		});
@@ -35,7 +40,10 @@ export const paneHandlers: Pick<
 	pane_update: (input) => {
 		requireDashboard(input.dashboardId);
 		flushData();
-		updateLayout(input.dashboardId, (layout) => updatePaneEdit(layout, input, layoutContext));
+		updateDashboard(input.dashboardId, (dashboard) => ({
+			...dashboard,
+			layout: updatePaneEdit(dashboard.layout, input, layoutContext),
+		}));
 		return describeDashboard(input.dashboardId);
 	},
 
@@ -66,13 +74,19 @@ export const paneHandlers: Pick<
 	binding_update: (input) => {
 		requireDashboard(input.dashboardId);
 		flushData();
-		updateLayout(input.dashboardId, (layout) => updateBindingEdit(layout, input, layoutContext));
+		updateDashboard(input.dashboardId, (dashboard) => ({
+			...dashboard,
+			layout: updateBindingEdit(dashboard.layout, input, layoutContext),
+		}));
 		return describeDashboard(input.dashboardId);
 	},
 
 	binding_delete: (input) => {
 		requireDashboard(input.dashboardId);
-		updateLayout(input.dashboardId, (layout) => deleteBindingEdit(layout, input));
+		updateDashboard(input.dashboardId, (dashboard) => ({
+			...dashboard,
+			layout: deleteBindingEdit(dashboard.layout, input),
+		}));
 		return describeDashboard(input.dashboardId);
 	},
 };

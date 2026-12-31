@@ -1,3 +1,4 @@
+import { ExtensionShortcutList } from '@/extensions/command-shortcuts';
 import { Dialog, DialogHeader } from '@/components/dialog';
 import { Grid } from '@astryxdesign/core/Grid';
 import { HStack, Layout, LayoutContent, VStack } from '@astryxdesign/core/Layout';
@@ -265,6 +266,7 @@ export function KeyboardShortcutsDialog() {
 												))}
 											</List>
 										))}
+									{column === 'app' && <ExtensionShortcutList />}
 								</VStack>
 							))}
 						</Grid>

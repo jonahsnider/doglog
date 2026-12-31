@@ -1,9 +1,12 @@
 // oxlint-disable max-lines -- Moving and copying data sets for other windows is kept with the data they change
+import { formulaVariables } from './formula-variables';
 import type { LogVideo } from '@/data/log-video';
 import { formulaType, getEntryKind, protobufMessage } from '@doglog/dashboards/data/entry-kind';
 import type { ProtobufValue } from 'wpilog-parser';
 import type { StructDeclaration } from 'wpilib-struct';
 import { structFieldUnit } from '@team581/log-formula';
+import { AliasEntry } from './alias-entry';
+import { ProcessorEntry } from './processor-entry';
 import { ComputedEntry } from '@/data/computed-entry';
 import type { Entry, TimeRange } from '@/data/data-store';
 import { type FieldKey, FieldEntry, protobufFieldType, structFieldType } from '@/data/field-entry';
@@ -19,6 +22,10 @@ import {
 	trimOldest,
 	type Value,
 } from '@/data/samples';
+
+function extensionEntry(entry: Entry | undefined) {
+	return entry instanceof AliasEntry || entry instanceof ProcessorEntry;
+}
 
 /** The fields found so far in a protobuf entry's values, and the fields found in each of them */
 type FoundFields = Map<FieldKey, FoundFields>;
@@ -76,6 +83,7 @@ export class DataSet {
 	// Protobuf entries, how many of their samples were checked, and the fields found in them
 	private readonly protobufs = new Map<Entry, { checked: number; fields: FoundFields }>();
 	// Computed entries the viewed dashboard defines, see `setDefinedFormulas()`
+	variables: ReadonlyMap<string, Entry> = new Map();
 	private readonly defined = new Map<string, ComputedEntry>();
 	private entriesChanged = false;
 	private dataChanged = false;
@@ -91,8 +99,8 @@ export class DataSet {
 	/** Add an entry, or replace it with an empty entry if its type changed. Updates the entry's metadata when `metadata` is given. */
 	addEntry(name: string, loggedType: string, initialSamples?: Samples, metadata?: Record<string, unknown>): Entry {
 		let existing = this.entries.get(name);
-		// A logged entry replaces one the dashboard defines
-		if (existing instanceof ComputedEntry && existing.defined) {
+		// A logged entry replaces one the dashboard or an extension defines
+		if (extensionEntry(existing) || (existing instanceof ComputedEntry && existing.defined)) {
 			this.defined.delete(name);
 			existing = undefined;
 		}
@@ -143,7 +151,9 @@ export class DataSet {
 	 */
 	setDefinedFormulas(
 		formulas: ReadonlyMap<string, { readonly formula: string; readonly unit?: string | undefined }>,
+		variables: ReadonlyMap<string, unknown> = new Map(),
 	): void {
+		this.variables = formulaVariables(this, variables);
 		let changed = false;
 		for (const [name, entry] of this.defined) {
 			const definition = formulas.get(name);
@@ -158,7 +168,7 @@ export class DataSet {
 			}
 		}
 		for (const [name, { formula, unit }] of formulas) {
-			if (!this.entries.has(name)) {
+			if (!this.entries.has(name) || extensionEntry(this.entries.get(name))) {
 				const samples = createSamples('string');
 				samples.push(0, formula);
 				const entry = new ComputedEntry(name, samples, unit === undefined ? {} : { unit }, this, true);
@@ -193,6 +203,9 @@ export class DataSet {
 
 	/** Replace an entry's metadata, ex. when NT4 topic properties change */
 	setMetadata(entry: Entry, metadata: Record<string, unknown>): void {
+		if (extensionEntry(entry)) {
+			return;
+		}
 		entry.metadata = metadata;
 		// Widgets re-render on data changes, metadata can change how they show values
 		this.changed();
@@ -331,6 +344,7 @@ export class DataSet {
 		// The other window adds its dashboard's computed entries itself
 		const logged = [...this.entries.values()].filter(
 			(entry) =>
+				!extensionEntry(entry) &&
 				!(entry instanceof FieldEntry) &&
 				entry.kind !== 'mechanism2d' &&
 				!(entry instanceof ComputedEntry && entry.defined),
@@ -383,9 +397,12 @@ export class DataSet {
 
 	/** Copy the displayed history for replay while the live data set keeps receiving and dropping samples. */
 	copyForReplay(): DataSet {
-		const replay = new DataSet(() => {}, this.structSchemas);
+		const replay = new DataSet(this.scheduleFlush, this.structSchemas);
+		replay.start = this.start;
+		replay.end = this.end;
 		const histories = new Map<Samples, Samples>();
-		const list = this.snapshot.list.map((entry) => {
+		const recorded = this.snapshot.list.filter((entry) => !extensionEntry(entry));
+		const list = recorded.map((entry) => {
 			let copy: Entry;
 			if (entry instanceof FieldEntry) {
 				// Roots sort before their fields, which stay lazy and read the copied samples.
@@ -412,7 +429,20 @@ export class DataSet {
 		return replay;
 	}
 
-	private changed(): void {
+	setExtensionEntries(previous: readonly Entry[], next: readonly Entry[]): void {
+		for (const entry of previous) {
+			if (this.entries.get(entry.name) === entry) {
+				this.entries.delete(entry.name);
+			}
+		}
+		for (const entry of next) {
+			this.entries.set(entry.name, entry);
+		}
+		this.entriesChanged = true;
+		this.changed();
+	}
+
+	changed(): void {
 		this.dataChanged = true;
 		this.scheduleFlush(this);
 	}
@@ -423,7 +453,8 @@ export class DataSet {
 	private uniqueSamples(): Samples[] {
 		// Formulas the dashboard defines aren't history
 		const logged = [...this.entries.values()].filter(
-			(entry) => !(entry instanceof FieldEntry) && !(entry instanceof ComputedEntry && entry.defined),
+			(entry) =>
+				!extensionEntry(entry) && !(entry instanceof FieldEntry) && !(entry instanceof ComputedEntry && entry.defined),
 		);
 		return [...new Set(logged.map((entry) => (entry instanceof ComputedEntry ? entry.formulas : entry.samples)))];
 	}
@@ -455,7 +486,7 @@ export class DataSet {
 				type === 'Mechanism2d' &&
 				name !== '' &&
 				this.entries.get(typeEntry.name) === typeEntry &&
-				!this.entries.has(name)
+				(!this.entries.has(name) || extensionEntry(this.entries.get(name)))
 			) {
 				// Shares the `.type` entry's samples, so it has a value from when the mechanism was first logged
 				this.entries.set(name, {
@@ -530,7 +561,7 @@ export class DataSet {
 			parent instanceof FieldEntry
 				? new FieldEntry(parent.root, [...parent.path, key], type, unit)
 				: new FieldEntry(parent, [key], type, unit);
-		if (this.entries.has(field.name)) {
+		if (this.entries.has(field.name) && !extensionEntry(this.entries.get(field.name))) {
 			return;
 		}
 		this.entries.set(field.name, field);
@@ -562,7 +593,7 @@ export class DataSet {
 					found.set(key, fields);
 					const entry = new FieldEntry(root, [...path], type);
 					// A logged entry with the same name stays
-					if (!this.entries.has(entry.name)) {
+					if (!this.entries.has(entry.name) || extensionEntry(this.entries.get(entry.name))) {
 						this.entries.set(entry.name, entry);
 						this.entriesChanged = true;
 					}

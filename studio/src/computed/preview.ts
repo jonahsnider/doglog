@@ -1,5 +1,5 @@
 import { ComputedEntry } from '@/data/computed-entry';
-import type { DataSet } from '@/data/data-set';
+import { DataSet } from '@/data/data-set';
 import type { TimeRange } from '@/data/data-store';
 import { readModePeriods } from '@/data/robot-modes';
 import { createSamples, findEntry, type Value } from '@/data/samples';
@@ -41,6 +41,30 @@ export function previewTimes(data: DataSet, live: boolean): number[] {
 		}
 		return spans.at(-1)!.end;
 	});
+}
+
+// Agent requests can target a different dashboard. Share the source histories but evaluate
+// formulas against the requested dashboard without changing the displayed one.
+export function dashboardDraft(
+	data: DataSet,
+	definitions: Parameters<DataSet['setDefinedFormulas']>[0],
+	variables: ReadonlyMap<string, unknown>,
+) {
+	const draft = new DataSet(() => {});
+	draft.start = data.start;
+	draft.end = data.end;
+	draft.gaps.push(...data.gaps);
+	for (const [name, entry] of data.entries) {
+		if (entry instanceof ComputedEntry) {
+			if (!entry.defined) {
+				draft.entries.set(name, new ComputedEntry(name, entry.formulas, entry.logged, draft));
+			}
+		} else {
+			draft.entries.set(name, entry);
+		}
+	}
+	draft.setDefinedFormulas(definitions, variables);
+	return draft;
 }
 
 /** A computed entry for a formula that isn't saved yet, calculated from `data`'s entries */

@@ -3,8 +3,10 @@ import { AgentError } from '@doglog/dashboards/agent/agent-error';
 import type { Handlers } from '@doglog/dashboards/agent/commands';
 import { requireDashboard } from '@/agent/dashboard-handlers';
 import { checkComputed, type ComputedInput, type ComputedProblem } from '@/computed/check';
-import { draftEntry, previewSamples } from '@/computed/preview';
+import { dashboardDraft, draftEntry, previewSamples } from '@/computed/preview';
 import { getComputedEntries, setComputedEntry } from '@/dashboards/computed';
+import { getDashboardVariables } from '@/dashboards/variables';
+import { formulaEntries } from '@/data/formula-variables';
 import { flushData } from '@/data/data-store';
 import { getSources } from '@/data/source';
 import { sourceData, sourceId, visibleSources } from '@/data/source-store';
@@ -12,7 +14,7 @@ import { sourceData, sourceId, visibleSources } from '@/data/source-store';
 const describeProblem = ({ code, message, from, to, text }: ComputedProblem) => ({ code, message, from, to, text });
 
 /** A computed entry checked against every visible source, see `computed_check` */
-function checkInSources(input: ComputedInput) {
+function checkInSources(dashboardId: string, input: ComputedInput) {
 	flushData();
 	const sources = visibleSources(getSources()).flatMap((source) => {
 		const data = sourceData(source);
@@ -20,10 +22,11 @@ function checkInSources(input: ComputedInput) {
 	});
 	// Problems with the formula itself are the same in every source, problems with its inputs aren't
 	const results = sources.map(({ source, data }) => {
-		const result = checkComputed(data.entries, input);
+		const draft = dashboardDraft(data, getComputedEntries(dashboardId), getDashboardVariables(dashboardId));
+		const result = checkComputed(formulaEntries(draft), input);
 		const samples =
 			result.errors.length === 0
-				? previewSamples(draftEntry(data, input.name, input.formula, input.unit), data, source.type === 'live')
+				? previewSamples(draftEntry(draft, input.name, input.formula, input.unit), data, source.type === 'live')
 				: [];
 		return {
 			source: { id: sourceId(source), name: source.type === 'live' ? source.host : source.fileName },
@@ -64,12 +67,12 @@ export const computedHandlers: Pick<Handlers, 'computed_list' | 'computed_check'
 
 		computed_check: ({ dashboardId, ...input }) => {
 			requireDashboard(dashboardId);
-			return checkInSources(input);
+			return checkInSources(dashboardId, input);
 		},
 
 		computed_set: ({ dashboardId, ...input }) => {
 			requireDashboard(dashboardId);
-			const check = checkInSources(input);
+			const check = checkInSources(dashboardId, input);
 			if (check.errors.length > 0) {
 				throw new AgentError(
 					`The computed entry wasn't saved:\n${check.errors

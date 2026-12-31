@@ -23,6 +23,7 @@ import { Route as LogsSplatRouteImport } from './routes/logs.$'
 import { Route as RunsSplatRouteImport } from './routes/runs.$'
 import { Route as SettingsExtensionsRouteImport } from './routes/settings_.extensions'
 import { Route as SharedDashboardIdRouteImport } from './routes/shared.$dashboardId'
+import { Route as ExtensionsExtensionIdPageIdSplatRouteImport } from './routes/extensions.$extensionId.$pageId.$'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -94,6 +95,12 @@ const SharedDashboardIdRoute = SharedDashboardIdRouteImport.update({
   path: '/shared/$dashboardId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ExtensionsExtensionIdPageIdSplatRoute =
+  ExtensionsExtensionIdPageIdSplatRouteImport.update({
+    id: '/extensions/$extensionId/$pageId/$',
+    path: '/extensions/$extensionId/$pageId/$',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -110,6 +117,7 @@ export interface FileRoutesByFullPath {
   '/settings/extensions': typeof SettingsExtensionsRoute
   '/shared/$dashboardId': typeof SharedDashboardIdRoute
   '/logs/': typeof LogsIndexRoute
+  '/extensions/$extensionId/$pageId/$': typeof ExtensionsExtensionIdPageIdSplatRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -126,6 +134,7 @@ export interface FileRoutesByTo {
   '/settings/extensions': typeof SettingsExtensionsRoute
   '/shared/$dashboardId': typeof SharedDashboardIdRoute
   '/logs': typeof LogsIndexRoute
+  '/extensions/$extensionId/$pageId/$': typeof ExtensionsExtensionIdPageIdSplatRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -143,6 +152,7 @@ export interface FileRoutesById {
   '/settings_/extensions': typeof SettingsExtensionsRoute
   '/shared/$dashboardId': typeof SharedDashboardIdRoute
   '/logs/': typeof LogsIndexRoute
+  '/extensions/$extensionId/$pageId/$': typeof ExtensionsExtensionIdPageIdSplatRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -161,6 +171,7 @@ export interface FileRouteTypes {
     | '/settings/extensions'
     | '/shared/$dashboardId'
     | '/logs/'
+    | '/extensions/$extensionId/$pageId/$'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -177,6 +188,7 @@ export interface FileRouteTypes {
     | '/settings/extensions'
     | '/shared/$dashboardId'
     | '/logs'
+    | '/extensions/$extensionId/$pageId/$'
   id:
     | '__root__'
     | '/'
@@ -193,6 +205,7 @@ export interface FileRouteTypes {
     | '/settings_/extensions'
     | '/shared/$dashboardId'
     | '/logs/'
+    | '/extensions/$extensionId/$pageId/$'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -210,6 +223,7 @@ export interface RootRouteChildren {
   SettingsExtensionsRoute: typeof SettingsExtensionsRoute
   SharedDashboardIdRoute: typeof SharedDashboardIdRoute
   LogsIndexRoute: typeof LogsIndexRoute
+  ExtensionsExtensionIdPageIdSplatRoute: typeof ExtensionsExtensionIdPageIdSplatRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -312,6 +326,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SharedDashboardIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/extensions/$extensionId/$pageId/$': {
+      id: '/extensions/$extensionId/$pageId/$'
+      path: '/extensions/$extensionId/$pageId/$'
+      fullPath: '/extensions/$extensionId/$pageId/$'
+      preLoaderRoute: typeof ExtensionsExtensionIdPageIdSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -330,6 +351,7 @@ const rootRouteChildren: RootRouteChildren = {
   SettingsExtensionsRoute: SettingsExtensionsRoute,
   SharedDashboardIdRoute: SharedDashboardIdRoute,
   LogsIndexRoute: LogsIndexRoute,
+  ExtensionsExtensionIdPageIdSplatRoute: ExtensionsExtensionIdPageIdSplatRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

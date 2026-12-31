@@ -81,3 +81,26 @@ test('only HTTPS and loopback servers can supply development manifests', () => {
 		expect(() => developmentUrl(url)).toThrow('HTTPS');
 	}
 });
+
+test('a background-only extension must include its worker bundle', () => {
+	const background = { entrypoint: './worker.js' };
+	const files = { 'manifest.json': strToU8(JSON.stringify({ ...metadata, background })) };
+	expect(() => unpackExtension(zipSync(files))).toThrow('missing "./worker.js"');
+	expect(unpackExtension(zipSync({ ...files, 'worker.js': strToU8('export default {}') })).manifest.background).toEqual(
+		background,
+	);
+	expect(manifestSchema.safeParse({ ...metadata, background: { entrypoint: '../escape.js' } }).success).toBe(false);
+});
+test('pages show a widget from the same extension, and a page-only widget has a page', () => {
+	const page = { id: 'review', name: 'Drive review', icon: 'chart-no-axes-combined', widget: 'wheel' };
+	const hidden = { ...widget, pageOnly: true };
+	expect(manifestSchema.parse({ ...manifest, widgets: [hidden], pages: [page] }).pages).toEqual([page]);
+	for (const invalid of [
+		{ pages: [{ ...page, widget: 'other' }] },
+		{ pages: [{ ...page, id: 'wheel' }] },
+		{ pages: [{ ...page, icon: './icon.svg' }] },
+		{ widgets: [hidden] },
+	]) {
+		expect(manifestSchema.safeParse({ ...manifest, ...invalid }).success).toBe(false);
+	}
+});

@@ -4,6 +4,15 @@
 import * as z from 'zod';
 import type { EntryKind } from '../data/entry-kind.ts';
 
+const overlayKeys = z.array(z.string().regex(/^[\w.-]+:.+/u));
+export function fieldOverlayKeys(value: string): string[] | undefined {
+	try {
+		return overlayKeys.safeParse(JSON.parse(value)).data;
+	} catch {
+		return undefined;
+	}
+}
+
 export type BindableKind = Exclude<EntryKind, 'unsupported'>;
 
 /** Every bindable kind but Mechanism2d, which only the robot and field widgets can draw */
@@ -244,6 +253,15 @@ export const widgetOptions = {
 			label: 'Field of view',
 			description: "The 3D camera's vertical field of view in whole degrees from 30 to 90.",
 			default: '45',
+		},
+		overlays: {
+			format: 'custom',
+			id: 'overlays',
+			label: 'Field overlays',
+			description:
+				'A JSON array of extension overlays shown on this field. Each key is the extension ID, a colon and the overlay name.',
+			schema: z.string().refine((value) => fieldOverlayKeys(value) !== undefined),
+			default: '[]',
 		},
 		robot: {
 			format: 'custom',

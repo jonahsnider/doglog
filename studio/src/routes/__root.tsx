@@ -1,3 +1,5 @@
+import { ExtensionShortcuts } from '@/extensions/command-shortcuts';
+import { useExtensionPage } from '@/extensions/pages';
 import { LinkProvider } from '@astryxdesign/core/Link';
 import * as stylex from '@stylexjs/stylex';
 import { Outlet, createRootRoute, useMatches, redirect } from '@tanstack/react-router';
@@ -237,6 +239,17 @@ function RootLayout() {
 	// would mount the new page in the old page's frame, then lay it out again
 	const route = useMatches({ select: (matches) => matches.at(-1)?.routeId });
 	const dashboard = route === '/dashboards/$dashboardId';
+	const extensionPage = useExtensionPage(
+		useMatches({
+			select: (matches) => {
+				const match = matches.at(-1);
+				return match?.routeId === '/extensions/$extensionId/$pageId/$'
+					? `${match.params.extensionId}/${match.params.pageId}`
+					: undefined;
+			},
+		}),
+	);
+	const timeline = dashboard || extensionPage?.page.timeline === true;
 	const sidebarLayout = useSidebarLayout(dashboard);
 	const exporting = useVideoExport() !== undefined;
 	const mobile = useMobileLayout();
@@ -247,6 +260,7 @@ function RootLayout() {
 		<LinkProvider component={RouterLink}>
 			<QueryClientProvider client={queryClient}>
 				<Cloud>
+					<ExtensionShortcuts />
 					{/* Wraps the whole app, so dashboards and panes can be dragged between the sidebar and the main area */}
 					<DragProvider>
 						<div
@@ -263,13 +277,14 @@ function RootLayout() {
 										styles.main,
 										!dashboard && styles.page,
 										mobile && (dashboard ? styles.mobilePanes : styles.mobilePage),
+										timeline && styles.aboveTimeline,
 									)}
 								>
 									<Outlet />
 								</main>
 							</div>
 							{/* Slides out while video export mode slides in its own timeline, see `PanesColumn` */}
-							{dashboard && <BottomBar hidden={exporting} />}
+							{timeline && <BottomBar hidden={exporting} />}
 						</div>
 					</DragProvider>
 					<AppDialogs />

@@ -499,3 +499,13 @@ In the web app, the AI agents setting SHALL start on Remote MCP, and CLI and Loc
 - **GIVEN** a user in the web app on a computer
 - **WHEN** they choose Local MCP under AI agents in Settings
 - **THEN** it says Studio's MCP server needs the desktop app, with a button to download it
+
+### Requirement: Extension commands for agents
+
+Studio SHALL offer `extension_command_list` and `extension_command_run` on web and desktop. Only active extensions' commands that explicitly enable agent access SHALL be available. Studio MUST check availability again when running a command. Arguments and results MUST be JSON values.
+
+#### Scenario: Extension changes after discovery
+
+- **GIVEN** an agent listed an extension command
+- **WHEN** the active extension no longer exposes that command
+- **THEN** Studio rejects the invocation without starting its handler

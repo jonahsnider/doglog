@@ -4,6 +4,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { openCloudLink } from '@/cloud/cloud-link';
 import { toastManager } from '@/components/toast';
+import { toRouterLink } from '@/extensions/page-links';
 
 declare global {
 	interface Navigator {
@@ -61,7 +62,7 @@ export async function handleOpenedLinks(router: RegisteredRouter): Promise<void>
 		if (page !== null && page.startsWith('doglog://cloud')) {
 			await openCloudLink(router, page);
 		} else if (page !== null) {
-			await router.navigate({ href: page });
+			await router.navigate({ href: toRouterLink(page) });
 		}
 	};
 	await listen('link-opened', () => void openTakenLink());

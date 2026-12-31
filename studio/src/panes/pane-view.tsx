@@ -1,4 +1,5 @@
 // oxlint-disable max-lines -- A pane's surface, header, and menu share its state and actions
+import { commandMenu } from '@/extensions/commands';
 import { EntryName } from '@/entries/entry-name';
 import { Card } from '@astryxdesign/core/Card';
 import { Text } from '@astryxdesign/core/Text';
@@ -290,7 +291,10 @@ export function PaneView({
 				)
 			: [];
 		const boundIds = new Set(bindings.map((binding) => binding.id));
-		const { actions = [], contextual = [] } = widgetMenuItems(pane.id, targetBinding, target, point);
+		const { actions = [], contextual: local = [] } = widgetMenuItems(pane.id, targetBinding, target, point);
+		const contextual = widget
+			? [...local, ...commandMenu({ type: 'widget', dashboardId, paneId: pane.id, widgetType: widget.type })]
+			: local;
 		const reveal: MenuEntry[] = [];
 		const canReveal = nativeLayout ? canBrowseNativeEntries() : entryBrowser;
 		if (canReveal && targetBinding && getVisibleEntry(targetBinding.name)) {

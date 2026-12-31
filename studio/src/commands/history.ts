@@ -6,6 +6,7 @@ import { type Dashboard, getDashboards, useDashboards } from '@/dashboards/dashb
 export type HistoryStep = -1 | 1;
 
 interface History {
+	/** Includes the search on extension pages, whose authors can keep any part of what's shown there */
 	pathnames: (string | undefined)[];
 	index: number;
 }
@@ -24,7 +25,9 @@ export function trackHistory(router: RegisteredRouter): void {
 		const index = location.state.__TSR_index;
 		historyStore.set(({ pathnames }) => {
 			const next = push ? pathnames.slice(0, index) : [...pathnames];
-			next[index] = location.pathname;
+			next[index] = location.pathname.startsWith('/extensions/')
+				? location.pathname + location.search
+				: location.pathname;
 			return { pathnames: next, index };
 		});
 	};

@@ -33,6 +33,7 @@ import {
 	type Extension,
 } from '@/extensions/manager';
 import { developmentUrl } from '@/extensions/manifest';
+import { ExtensionPageSettings } from '@/extensions/page-settings';
 
 export const Route = createFileRoute('/settings_/extensions')({
 	beforeLoad: () => (supportsExtensions ? undefined : redirect({ to: '/', replace: true })),
@@ -143,7 +144,7 @@ function Extensions() {
 					title="Installed"
 					description={
 						<>
-							Install a <Code size="inherit">.doglogx</Code> file to add widgets or log formats.
+							Install a <Code size="inherit">.doglogx</Code> file to add widgets, pages, or log formats.
 						</>
 					}
 				>
@@ -198,6 +199,7 @@ function Extensions() {
 						/>
 					</SettingsGroup>
 				</UtilityPageSection>
+				<ExtensionPageSettings />
 				<Divider />
 				<UtilityPageSection
 					title="Development"

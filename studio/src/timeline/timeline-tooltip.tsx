@@ -10,6 +10,7 @@ import { alertFills, modeFills, modeLabels } from '@/timeline/colors';
 import { formatRoughDuration, formatTime } from '@/timeline/timeline';
 import type { TimeRange } from '@/data/data-store';
 import type { UnreadEnd } from '@/data/log-source';
+import type { AnnotationSpan } from '@/timeline/annotations';
 import type { AlertSpan, ModePeriod } from '@/timeline/events';
 import type { MatchShift } from '@/timeline/shifts';
 import './timeline-tooltip.css';
@@ -87,7 +88,8 @@ const styles = stylex.create({
 	// WebKit doesn't paint a popover anchored to a box with no width
 	anchor: {
 		position: 'absolute',
-		insetBlock: 0,
+		top: 'var(--annotation-offset, 0px)',
+		bottom: 0,
 		width: 1,
 		pointerEvents: 'none',
 	},
@@ -149,17 +151,21 @@ function TooltipItem({
 				</div>
 				<span {...stylex.props(styles.time)}>
 					<Muted>
-						{to - from >= minProgressDuration
-							? `${formatTime(Math.min(Math.max(hoverTime, from), to), from)} / ${length}`
-							: length}
+						{to === from
+							? formatTime(from, start)
+							: to - from >= minProgressDuration
+								? `${formatTime(Math.min(Math.max(hoverTime, from), to), from)} / ${length}`
+								: length}
 					</Muted>
 				</span>
 			</div>
-			<div {...stylex.props(styles.range)}>
-				<Muted block>
-					{formatTime(from, start)} – {formatTime(to, start)}
-				</Muted>
-			</div>
+			{to !== from && (
+				<div {...stylex.props(styles.range)}>
+					<Muted block>
+						{formatTime(from, start)} – {formatTime(to, start)}
+					</Muted>
+				</div>
+			)}
 		</div>
 	);
 }
@@ -170,6 +176,7 @@ export function HoverTooltip({
 	shift,
 	compressed,
 	alerts,
+	annotations,
 	hoverTime,
 	start,
 }: {
@@ -179,12 +186,14 @@ export function HoverTooltip({
 	/** Whether the hovered time is in a compressed span */
 	compressed: boolean;
 	alerts: readonly AlertSpan[];
+	annotations?: readonly AnnotationSpan[];
 	hoverTime: number;
 	start: number;
 }) {
+	const events = annotations === undefined ? alerts : [...annotations, ...alerts];
 	return (
 		<div {...stylex.props(styles.content, styles.items)}>
-			<SourceName />
+			{(period !== undefined || shift !== undefined || alerts.length > 0) && <SourceName />}
 			{period && (
 				<TooltipItem
 					// Disabled and disconnected spans are uncolored, so use the same gray as the graph readout.
@@ -207,23 +216,32 @@ export function HoverTooltip({
 					start={start}
 				/>
 			)}
-			{alerts.length > 0 && (
+			{events.length > 0 && (
 				<ul {...stylex.props(styles.alerts, (period ?? shift) !== undefined && styles.separated)}>
-					{alerts.slice(0, maxListedAlerts).map((alert) => (
-						<li key={`${alert.start}:${alert.level}:${alert.text}`}>
-							<TooltipItem
-								color={alertFills[alert.level]}
-								label={<span {...stylex.props(styles.alertName)}>{alert.text}</span>}
-								from={alert.start}
-								to={alert.end}
-								hoverTime={hoverTime}
-								start={start}
-							/>
-						</li>
-					))}
-					{alerts.length > maxListedAlerts && (
+					{events.slice(0, maxListedAlerts).map((item) => {
+						const alert = 'level' in item;
+						return (
+							<li key={alert ? `${item.start}:${item.level}:${item.text}` : item.id}>
+								<TooltipItem
+									color={alert ? alertFills[item.level] : (item.color ?? 'var(--color-accent)')}
+									label={<span {...stylex.props(styles.alertName)}>{alert ? item.text : item.label}</span>}
+									from={item.start}
+									to={item.end}
+									hoverTime={hoverTime}
+									start={start}
+								/>
+								{!alert && (
+									<div {...stylex.props(styles.range)}>
+										{item.description !== undefined && <Muted block>{item.description}</Muted>}
+										{item.source !== undefined && <Muted block>{item.source}</Muted>}
+									</div>
+								)}
+							</li>
+						);
+					})}
+					{events.length > maxListedAlerts && (
 						<li>
-							<Muted>{alerts.length - maxListedAlerts} more</Muted>
+							<Muted>{events.length - maxListedAlerts} more</Muted>
 						</li>
 					)}
 				</ul>

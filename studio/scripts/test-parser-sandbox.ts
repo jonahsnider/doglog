@@ -4,17 +4,20 @@ import { resolve } from 'node:path';
 import { chromium, webkit, type Worker } from 'playwright-core';
 import { build } from 'vite';
 
-const output = await build({
-	configFile: false,
-	resolve: { alias: { '@': resolve('src') } },
-	define: { STUDIO_SYSTEMCORE: 'false', STUDIO_EMBED: 'false' },
-	build: {
-		write: false,
-		lib: { entry: 'src/extensions/parser-sandbox.ts', name: 'sandbox', formats: ['iife'] },
-	},
-});
-assert.ok(Array.isArray(output));
-const script = output[0]!.output[0].code;
+async function buildScript(entry: string, name: string) {
+	const output = await build({
+		configFile: false,
+		resolve: { alias: { '@': resolve('src') } },
+		define: { STUDIO_SYSTEMCORE: 'false', STUDIO_EMBED: 'false' },
+		build: {
+			write: false,
+			lib: { entry, name, formats: ['iife'] },
+		},
+	});
+	assert.ok(Array.isArray(output));
+	return output[0]!.output[0].code;
+}
+const script = await buildScript('src/extensions/parser-sandbox.ts', 'sandbox');
 
 const useWebkit = process.argv.includes('--webkit');
 const browser = useWebkit
@@ -203,6 +206,97 @@ try {
 		assert.match(error, /limit|Invalid entry name|Too many/u);
 	}
 	assert.deepEqual(requests, ['https://studio.test/']);
+	await page.route('https://processor.test/**', async (route) => {
+		await route.fulfill({ headers: { 'Access-Control-Allow-Origin': '*' }, body: '42' });
+	});
+	const processed = await page.evaluate(`(async () => {
+		const controller = new AbortController();
+		const source = new TextEncoder().encode(\`
+			let total = 0;
+			export default { async process(sample, emit, overlay) {
+				if (self.origin !== 'null' || 'caches' in self) throw Error('Storage exposed');
+				total += sample.value;
+ overlay('Path', []);
+				if (total > 2) emit('Events', {start: sample.time, label: 'Threshold'});
+				return {total, remote: Number(await (await fetch('https://processor.test/data')).text())};
+			}}
+		\`);
+		const port = await sandbox.startProcessorSandbox(source, controller.signal);
+		try {
+			return await new Promise((resolve, reject) => {
+				const timeout = setTimeout(() => reject(new Error('No processor response')), 5000);
+				port.onmessage = ({data}) => {
+					if (data.kind === 'ready') port.postMessage([{time: 0, value: 1}, {time: 1, value: 2}]);
+					else {
+						clearTimeout(timeout);
+						if (data.kind === 'error') reject(new Error(data.message));
+						else resolve(data);
+					}
+				};
+			});
+		} finally {controller.abort();}
+	})()`);
+	assert.deepEqual(processed, {
+		kind: 'results',
+		results: [
+			{ total: 1, remote: 42 },
+			{ total: 3, remote: 42 },
+		],
+		overlays: [
+			{ name: 'Path', time: 0, shapes: [] },
+			{ name: 'Path', time: 1, shapes: [] },
+		],
+		annotations: [{ group: 'Events', annotation: { start: 1, label: 'Threshold' } }],
+	});
+	await page.addScriptTag({ content: await buildScript('src/extensions/storage.ts', 'extensionStorage') });
+	await page.addScriptTag({
+		content: await buildScript('../packages/extension-sdk/src/background.ts', 'backgroundSdk'),
+	});
+	const stored = await page.evaluate(`(async () => {
+		async function run(id, body) {
+			const controller = new AbortController();
+			const source = new TextEncoder().encode('export default {async run({storage}) {' + body + '}}');
+			const port = await sandbox.startCommandSandbox(source, controller.signal);
+			try {
+				return await new Promise((resolve, reject) => {
+					const timeout = setTimeout(() => reject(new Error('No command response')), 5000);
+					port.onmessage = ({data}) => {
+						if (data.kind === 'storage') {
+							void extensionStorage.replyStorage(id, data.request, data.reply);
+							return;
+						}
+						clearTimeout(timeout);
+						if (data.kind === 'error') reject(new Error(data.message));
+						else resolve(data.value);
+					};
+					port.postMessage({});
+				});
+			} finally {controller.abort();}
+		}
+		const read = "return (await storage.get('prefs')) ?? 'missing';";
+		await run('one', "await storage.set('prefs', {levels: [0, false, null]});");
+		const other = await run('two', read);
+		const invalid = await run('one', "try {await storage.set('prefs', NaN);} catch {return 'rejected';}");
+		const {port1,port2}=new MessageChannel();
+		port1.onmessage=({data})=>{
+			if (data.type === 'storage') void extensionStorage.replyStorage('one',data.request,data.reply);
+		};
+		const badWrite=backgroundSdk.storage.set('invalid',()=>{}).catch(error=>error.name);
+		const pending=backgroundSdk.studio.storage.get('prefs');
+		backgroundSdk.defineBackground(()=>{}).start(port2);
+		const own=await pending;
+		await backgroundSdk.storage.delete('prefs');
+		port1.close();
+		port2.close();
+		return {other, invalid, badWrite:await badWrite, own, removed: await run('one', read)};
+	})()`);
+	assert.deepEqual(stored, {
+		other: 'missing',
+		invalid: 'rejected',
+		badWrite: 'DataCloneError',
+		own: { levels: [0, false, null] },
+		removed: 'missing',
+	});
 	await page.addScriptTag({
 		content: `const policy = document.createElement('meta');
 	policy.httpEquiv = 'Content-Security-Policy';

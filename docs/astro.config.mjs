@@ -106,6 +106,7 @@ export default defineConfig({
 							label: 'Studio extensions',
 							items: [
 								'studio/extensions',
+								'studio/extensions/pages',
 								'studio/extensions/log-parsers',
 								'studio/extensions/publishing',
 								'studio/extensions/reference',

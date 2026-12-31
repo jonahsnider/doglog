@@ -1,3 +1,6 @@
+import { entrySource } from './entry-sources';
+import { commandMenu } from '@/extensions/commands';
+import { sourceId, getSource, getSources } from '@/data/source-store';
 import { getExtensionWidgets } from '@/extensions/registration';
 import { addDashboardWidget } from '@/dashboards/add-widget';
 import { deviceTarget } from '@/data/device-names';
@@ -18,7 +21,6 @@ import { type Entry, getVisibleEntry } from '@/data/data-store';
 import { saveFileAs } from '@/data/export-live';
 import { formatValueForCopy } from '@/data/format-value';
 import { embeddedLogFormat } from '@/data/samples';
-import { getSource } from '@/data/source-store';
 import { droppedEntryName, type EntryDragData } from '@/entries/drag';
 import { panes } from '@doglog/dashboards/panes/layout';
 import { getCursorTime } from '@/timeline/timeline';
@@ -150,6 +152,7 @@ export function entryMenuItems(
 			})
 		: [];
 	const embeddedFormat = embeddedLogFormat(entry.type);
+	const source = entrySource(entry, getSources());
 	const { embeddedLog } = entry;
 	return [
 		...(editable
@@ -170,6 +173,7 @@ export function entryMenuItems(
 		...(editable && entry instanceof ComputedEntry && entry.defined
 			? ['separator' as const, ...computedMenuItems(dashboardId, entry.name)]
 			: []),
+		...commandMenu({ type: 'entry', dashboardId, name: entry.name, source: source && sourceId(source) }),
 		...(embeddedFormat === undefined
 			? []
 			: [

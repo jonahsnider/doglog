@@ -5,6 +5,7 @@ Esc
 [Gg]amepads?
 iCloud
 LEDs?
+Lucide
 Onshape
 rio
 roboRIO(?:'s)?

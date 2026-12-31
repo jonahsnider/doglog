@@ -9,6 +9,8 @@ import {
 import GaugeIcon from 'lucide-react/icons/gauge';
 import SlidersHorizontalIcon from 'lucide-react/icons/sliders-horizontal';
 import * as stylex from '@stylexjs/stylex';
+import { useSelector } from '@tanstack/react-store';
+import { annotationGroups, hiddenAnnotationGroups } from '@/timeline/annotations';
 import { updateSettings, useSettings } from '@/settings';
 import { playbackSpeeds, setSpeed } from '@/timeline/timeline';
 
@@ -27,6 +29,9 @@ export function TimelineOptions({
 	speed: number | undefined;
 	onOpenChange: (open: boolean) => void;
 }) {
+	const groups = useSelector(annotationGroups);
+	const hidden = useSelector(hiddenAnnotationGroups);
+	const toggles = new Map(groups.map((group) => [group.key, group]));
 	const { timelineAlerts, timelineCompress, timelineShifts } = useSettings();
 	return (
 		<DropdownMenu
@@ -73,6 +78,27 @@ export function TimelineOptions({
 				value={timelineCompress}
 				onChange={(checked) => updateSettings({ timelineCompress: checked })}
 			/>
+			{toggles.size > 0 && (
+				<DropdownMenuSubMenu label="Annotations">
+					{Array.from(toggles.values(), ({ key, group, extensionName }) => (
+						<DropdownMenuCheckboxItem
+							key={key}
+							label={group}
+							description={extensionName}
+							value={!hidden.has(key)}
+							onChange={(checked) => {
+								const next = new Set(hidden);
+								if (checked) {
+									next.delete(key);
+								} else {
+									next.add(key);
+								}
+								hiddenAnnotationGroups.set(next);
+							}}
+						/>
+					))}
+				</DropdownMenuSubMenu>
+			)}
 		</DropdownMenu>
 	);
 }

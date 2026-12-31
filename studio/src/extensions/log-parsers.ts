@@ -53,7 +53,10 @@ function candidates(name: string): Candidate[] {
 	);
 }
 
-async function bundle({ extension, parser }: Candidate, signal: AbortSignal) {
+export async function bundle(
+	{ extension, parser }: { extension: Extension; parser: Pick<ExtensionLogParser, 'entrypoint' | 'name'> },
+	signal: AbortSignal,
+) {
 	const path = parser.entrypoint.replace(/^\.\//u, '');
 	if (extension.source !== 'development') {
 		return extensionFiles(extension.key)[path]!;
@@ -70,7 +73,7 @@ async function bundle({ extension, parser }: Candidate, signal: AbortSignal) {
 	return new Uint8Array(await response.arrayBuffer());
 }
 
-function reply(port: MessagePort, signal: AbortSignal) {
+export function reply(port: MessagePort, signal: AbortSignal) {
 	return new Promise<Record<string, unknown>>((resolve, reject) => {
 		const cleanup = () => {
 			port.removeEventListener('message', receive);
@@ -89,7 +92,7 @@ function reply(port: MessagePort, signal: AbortSignal) {
 			cleanup();
 			if (!data || data['kind'] === 'error') {
 				const error = new Error(
-					typeof data?.['message'] === 'string' ? data['message'].slice(0, 4096) : 'Invalid parser response.',
+					typeof data?.['message'] === 'string' ? data['message'].slice(0, 4096) : 'Invalid extension response.',
 				);
 				error.stack = typeof data?.['stack'] === 'string' ? data['stack'].slice(0, 4096) : '';
 				reject(error);

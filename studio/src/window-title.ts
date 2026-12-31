@@ -6,6 +6,7 @@ import { useDashboards } from '@/dashboards/dashboards';
 import type { DashboardContents } from '@doglog/dashboards/dashboards/doc';
 import { dashboardName, hasWidgets } from '@doglog/dashboards/dashboards/label';
 import { logFileExtension } from '@/data/log-source';
+import { useExtensionPages } from '@/extensions/pages';
 import { sourceName, useSource } from '@/data/source';
 import { sourcesStore, visibleSources } from '@/data/source-store';
 
@@ -24,6 +25,12 @@ function titledDashboardName(dashboard: DashboardContents): string | undefined {
 function usePageTitle() {
 	const matchRoute = useMatchRoute();
 	const dashboards = useDashboards();
+	const extensionPages = useExtensionPages();
+	const extensionPage = matchRoute({ to: '/extensions/$extensionId/$pageId/$' });
+	if (extensionPage !== false) {
+		const id = `${extensionPage.extensionId}/${extensionPage.pageId}`;
+		return extensionPages.find((item) => item.id === id)?.page.name;
+	}
 	const match = matchRoute({ to: '/dashboards/$dashboardId' });
 	if (match !== false) {
 		const dashboard = dashboards.find(({ id }) => id === match.dashboardId);

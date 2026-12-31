@@ -17,6 +17,7 @@ import { TooltipLabel } from '@/components/tooltip-label';
 import { AppSidebarFooter } from '@/sidebar/app-sidebar-footer';
 import { ShortcutHint } from '@/sidebar/shortcut-hint';
 import { SidebarDashboards } from '@/sidebar/sidebar-dashboards';
+import { SidebarExtensionPages } from '@/sidebar/sidebar-extension-pages';
 import {
 	SidebarContent,
 	SidebarFooter,
@@ -88,6 +89,7 @@ export function SidebarItems({
 						<SidebarMenuItem>
 							<CloudButton active={pathname === '/cloud'} />
 						</SidebarMenuItem>
+						<SidebarExtensionPages />
 					</SidebarMenu>
 				</SidebarGroup>
 				<SidebarDashboards />

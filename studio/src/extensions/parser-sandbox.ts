@@ -1,9 +1,12 @@
+import backgroundBootstrap from './background-bootstrap.js?raw';
 import { supportsExtensions } from '@/embed/mode';
+import commandBootstrap from './command-bootstrap.js?raw';
+import processorBootstrap from './processor-bootstrap.js?raw';
 import bootstrap from './parser-bootstrap.js?raw';
 import host from './parser-frame.js?raw';
 
 // Check the frame's policy inside the actual worker before sending it any third-party code.
-const probe = `
+const probe = (network: boolean) => `
 if (self.origin !== 'null') {
 	throw new Error('Parser isolation unavailable');
 }
@@ -23,7 +26,7 @@ try {
 	if (error.name !== 'SecurityError') throw error;
 }
 const checks = await Promise.allSettled([
-	fetch('data:,probe'),
+	${network ? '' : "fetch('data:,probe'),"}
 	import('data:text/javascript,'),
 	(async () => caches.keys())(),
 	(async () => navigator.storage.getDirectory())(),
@@ -43,10 +46,30 @@ try {
 }
 `;
 
-export async function startParserSandbox(bundle: Uint8Array, signal: AbortSignal): Promise<MessagePort> {
+export function startParserSandbox(bundle: Uint8Array, signal: AbortSignal) {
+	return startSandbox(bundle, signal, 'log parser', bootstrap);
+}
+
+export function startProcessorSandbox(bundle: Uint8Array, signal: AbortSignal) {
+	return startSandbox(bundle, signal, 'processor', processorBootstrap);
+}
+
+export function startCommandSandbox(bundle: Uint8Array, signal: AbortSignal) {
+	return startSandbox(bundle, signal, 'command', commandBootstrap);
+}
+export function startBackgroundSandbox(bundle: Uint8Array, signal: AbortSignal) {
+	return startSandbox(bundle, signal, 'background worker', backgroundBootstrap);
+}
+async function startSandbox(
+	bundle: Uint8Array,
+	signal: AbortSignal,
+	role: string,
+	source: string,
+): Promise<MessagePort> {
+	const network = role !== 'log parser';
 	signal.throwIfAborted();
 	if (!supportsExtensions || !window.isSecureContext || !('sandbox' in HTMLIFrameElement.prototype)) {
-		throw new Error('This platform cannot isolate log parsers.');
+		throw new Error(`This platform cannot isolate ${role}s.`);
 	}
 
 	const frame = document.createElement('iframe');
@@ -54,7 +77,7 @@ export async function startParserSandbox(bundle: Uint8Array, signal: AbortSignal
 	frame.sandbox.add('allow-scripts');
 	const token = crypto.randomUUID();
 	frame.srcdoc = `<!doctype html>
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-${token}' blob: 'wasm-unsafe-eval'; worker-src data: blob:; connect-src 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-${token}' blob: 'wasm-unsafe-eval'; worker-src data: blob:; connect-src ${network ? 'https: http: wss: ws:' : "'none'"}; base-uri 'none'">
 <script nonce="${token}" type="module">const token = "${token}";${host}</script>`;
 
 	let timeout: number | undefined;
@@ -62,7 +85,7 @@ export async function startParserSandbox(bundle: Uint8Array, signal: AbortSignal
 		return await new Promise<MessagePort>((resolve, reject) => {
 			let control: MessagePort | undefined;
 			let parser: MessagePort | undefined;
-			timeout = window.setTimeout(() => stop(new Error('The log parser took too long to start.')), 10000);
+			timeout = window.setTimeout(() => stop(new Error(`The ${role} took too long to start.`)), 10000);
 
 			function stop(reason: Error) {
 				window.removeEventListener('message', connect);
@@ -85,7 +108,7 @@ export async function startParserSandbox(bundle: Uint8Array, signal: AbortSignal
 				window.removeEventListener('message', connect);
 				control = event.ports[0];
 				if (event.origin !== 'null' || !control) {
-					stop(new Error('Studio could not isolate the log parser.'));
+					stop(new Error(`Studio could not isolate the ${role}.`));
 					return;
 				}
 				control.addEventListener(
@@ -93,7 +116,7 @@ export async function startParserSandbox(bundle: Uint8Array, signal: AbortSignal
 					(result) => {
 						parser = result.ports[0];
 						if (!parser) {
-							stop(new Error('Studio could not start an isolated log parser.'));
+							stop(new Error(`Studio could not start an isolated ${role}.`));
 							return;
 						}
 
@@ -103,7 +126,7 @@ export async function startParserSandbox(bundle: Uint8Array, signal: AbortSignal
 				);
 				control.start();
 				const bytes = new Uint8Array(bundle);
-				control.postMessage({ source: `${bootstrap}\n${probe}`, bundle: bytes }, [bytes.buffer]);
+				control.postMessage({ source: `${source}\n${probe(network)}`, bundle: bytes }, [bytes.buffer]);
 			}
 
 			signal.addEventListener('abort', abort);

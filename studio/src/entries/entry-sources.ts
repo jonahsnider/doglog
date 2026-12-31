@@ -1,6 +1,6 @@
 import { useSelector } from '@tanstack/react-store';
 import { createContext, useMemo } from 'react';
-import { type Entry, type getVisibleEntries, useEntries, useVisibleEntries } from '@/data/data-store';
+import { type Entry, getVisibleEntries, originalData, useEntries, useVisibleEntries } from '@/data/data-store';
 import { type getSources, sourceData, sourcesStore, visibleSources } from '@/data/source-store';
 import { shortSourceLabel } from '@/sidebar/source-labels';
 
@@ -69,3 +69,11 @@ export function useMergedEntries(): MergedEntries {
 
 /** Short names of the sources that have each entry only some visible sources have, see `useMergedEntries()` */
 export const PartialEntriesContext = createContext(noPartial);
+
+/** The source of the actual row selected in the merged entry browser. */
+export function entrySource(entry: Entry, sources: ReturnType<typeof getSources>) {
+	const owner = getVisibleEntries().find(
+		({ map, data }) => map.get(entry.name) === entry || data.logCatalog?.get(entry.name) === entry,
+	)?.data;
+	return owner && visibleSources(sources).find((item) => sourceData(item) === originalData(owner));
+}

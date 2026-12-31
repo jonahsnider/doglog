@@ -8,7 +8,7 @@ Teams can open their own recorded telemetry in Studio. A parser reads one file a
 
 ### Requirement: Contribute parsers
 
-Web and desktop Studio SHALL accept any combination of widgets and log parsers with at least one contribution. Each `logParsers` item MUST declare an extension-scoped unique `id`, a display `name`, one or more dotted filename suffixes in `extensions` and a relative JavaScript `entrypoint`. The bundle MUST be self-contained, including any WebAssembly bytes. Existing extension distribution and development rules SHALL apply.
+Web and desktop Studio SHALL accept any combination of widgets, data processors and log parsers with at least one contribution. Each `logParsers` item MUST declare an extension-scoped unique `id`, a display `name`, one or more dotted filename suffixes in `extensions` and a relative JavaScript `entrypoint`. The bundle MUST be self-contained, including any WebAssembly bytes. Existing extension distribution and development rules SHALL apply.
 
 #### Scenario: Install a parser without a widget
 

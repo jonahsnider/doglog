@@ -1,3 +1,4 @@
+import { OverlayOptions } from '@/widgets/field/overlay-options';
 import { ValueControl } from './value-control';
 import { Icon } from '@astryxdesign/core/Icon';
 import { IconButton } from '@astryxdesign/core/IconButton';
@@ -112,6 +113,7 @@ export function WidgetOptions({ paneId, type, widget, bindings, onOptionChange, 
 								<ValueControl key={option.id} option={option} value={value} disabled={disabled} onChange={onChange} />
 							);
 						})}
+						{type.id === 'field' && <OverlayOptions values={values} setOption={onOptionChange} disabled={disabled} />}
 					</VStack>
 				)
 			}

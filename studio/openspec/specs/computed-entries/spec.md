@@ -380,3 +380,26 @@ Users SHALL be able to delete a computed entry from its editor, where Delete is 
 
 - **WHEN** the user deletes `/Drive/Speed`, then edits a pane, then presses Undo in the toast
 - **THEN** `/Drive/Speed` is back with its formula, and the pane keeps the edit
+
+### Requirement: Dashboard variables as formula inputs
+
+Dashboard formulas on web and desktop SHALL accept a finite number, boolean or string from the current dashboard at `/Variables/<name>`. The formula editor, previews and agent checks MUST resolve these inputs consistently. The current value SHALL apply to the entire source. Variables MUST NOT add recorded entries or change formulas logged by robot code. Native phone apps and public embeds do not run the extensions that supply these inputs.
+
+#### Scenario: Adjust a target
+
+- **GIVEN** a dashboard formula subtracts measured speed from `Variables.targetRPM`
+- **WHEN** a widget changes the target
+- **THEN** the graph recalculates the error for the whole history of each visible source
+- **AND** formulas that do not depend on the target keep their cached samples
+
+#### Scenario: Compare a mode
+
+- **GIVEN** a dashboard uses `Variables.enabled && Variables.mode == "auto"`
+- **WHEN** the mode changes from "auto" to "teleop" while enabled
+- **THEN** the result changes from true to false
+
+#### Scenario: A variable shares a name with a log entry
+
+- **GIVEN** a variable named `target` and a logged entry at `/Variables/target`
+- **THEN** the logged entry takes precedence
+- **AND** in another source without that entry, a missing or unsupported variable behaves as a missing input

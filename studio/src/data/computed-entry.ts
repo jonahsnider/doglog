@@ -11,6 +11,7 @@ import {
 	type Series,
 	type ValueType,
 } from '@team581/log-formula';
+import { originalEntry } from './alias-entry';
 import type { DataSet } from '@/data/data-set';
 import type { Entry } from '@/data/data-store';
 import { type EntryKind, formulaType } from '@doglog/dashboards/data/entry-kind';
@@ -23,7 +24,8 @@ import { inferUnit } from '@doglog/dashboards/data/units';
  */
 export function findShownEntry(entries: ReadonlyMap<string, Entry>, name: string): Entry | undefined {
 	const entry = findEntry(entries, name);
-	return entry instanceof ComputedEntry && entry.problem !== undefined ? undefined : entry;
+	const original = originalEntry(entry);
+	return original instanceof ComputedEntry && original.problem !== undefined ? undefined : entry;
 }
 
 /**
@@ -146,7 +148,7 @@ export class ComputedEntry implements Entry {
 	readonly formulas: Samples;
 	/** The formula entry's own metadata, see `metadata` */
 	logged: Readonly<Record<string, unknown>>;
-	private readonly data: Pick<DataSet, 'entries' | 'gaps'>;
+	private readonly data: Pick<DataSet, 'entries' | 'gaps' | 'variables'>;
 	private output: Samples = new NumberSamples();
 	private readonly booleans = new Map<string, BooleanNumbers>();
 	private readonly strings = new Map<string, Strings>();
@@ -167,7 +169,7 @@ export class ComputedEntry implements Entry {
 		name: string,
 		formulas: Samples,
 		metadata: Readonly<Record<string, unknown>>,
-		data: Pick<DataSet, 'entries' | 'gaps'>,
+		data: Pick<DataSet, 'entries' | 'gaps' | 'variables'>,
 		defined = false,
 	) {
 		this.name = name;
@@ -220,6 +222,8 @@ export class ComputedEntry implements Entry {
 		if (compiled !== this.evaluated) {
 			this.evaluated = compiled;
 			this.rewrites.clear();
+			this.strings.clear();
+			this.booleans.clear();
 			this.restart();
 			if (this.output instanceof NumberSamples === (compiled.type !== 'number')) {
 				this.output = createSamples(compiled.type);
@@ -276,7 +280,7 @@ export class ComputedEntry implements Entry {
 		if (samples instanceof NumberSamples) {
 			return samples.numbers;
 		}
-		const kind = findInput(this.data.entries, this.name, path)?.kind;
+		const kind = this.input(path)?.kind;
 		if (kind === 'string') {
 			let strings = this.strings.get(path);
 			if (strings?.rewrites !== samples.rewrites || strings.values.length > samples.length) {
@@ -313,6 +317,15 @@ export class ComputedEntry implements Entry {
 		this.copied = 0;
 	}
 
+	private input(path: string) {
+		const variable = this.defined ? this.data.variables.get(path) : undefined;
+		return originalEntry(
+			variable === undefined
+				? findInput(this.data.entries, this.name, path)
+				: (findEntry(this.data.entries, path) ?? variable),
+		);
+	}
+
 	private parse(): Parsed {
 		const text = this.formula;
 		if (this.parsed !== undefined && this.parsed.text === text) {
@@ -336,7 +349,7 @@ export class ComputedEntry implements Entry {
 		const seen = new Set<ComputedEntry>();
 		const visit = (entry: ComputedEntry): boolean =>
 			entry.parse().paths.some((path) => {
-				const input = findInput(this.data.entries, entry.name, path);
+				const input = entry.input(path);
 				if (input === this) {
 					return true;
 				}
@@ -352,7 +365,7 @@ export class ComputedEntry implements Entry {
 	/** Check the latest formula, again when it or what it uses changed */
 	private compile(): Compiled {
 		const parsed = this.parse();
-		const inputs = parsed.paths.map((path) => findInput(this.data.entries, this.name, path));
+		const inputs = parsed.paths.map((path) => this.input(path));
 		// Checked first, reading the units of computed inputs compiles them
 		const cyclic = this.dependsOnItself();
 		const key = cyclic
@@ -386,10 +399,10 @@ export class ComputedEntry implements Entry {
 
 		const plan = check(parsed.formula, {
 			units: (path) => {
-				const input = findInput(this.data.entries, this.name, path);
+				const input = this.input(path);
 				return input && inferUnit(input);
 			},
-			types: (path) => formulaInputType(findInput(this.data.entries, this.name, path)),
+			types: (path) => formulaInputType(this.input(path)),
 			unit: unitMetadata(this.logged),
 		});
 		const [error] = plan.errors;

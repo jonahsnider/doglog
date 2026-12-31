@@ -8,6 +8,7 @@ import { minify } from 'html-minifier-next';
 import { readdirSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { tanstackRouter } from '@tanstack/router-plugin/vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
@@ -52,6 +53,41 @@ function projectSchemaPlugin(): Plugin {
 		},
 		generateBundle() {
 			this.emitFile({ type: 'asset', fileName: 'doglog.schema.json', source: projectJsonSchema });
+		},
+	};
+}
+
+const lucideIcons = 'virtual:lucide-icons';
+
+/**
+ * The shapes of every Lucide icon by name, for icons that are only known at runtime, ex. an extension's pages. One
+ * module, since importing each icon by name would split the build into over a thousand files.
+ */
+function lucideIconsPlugin(): Plugin {
+	return {
+		name: 'doglog-lucide-icons',
+		resolveId: (id) => (id === lucideIcons ? `\0${lucideIcons}` : undefined),
+		async load(id) {
+			if (id !== `\0${lucideIcons}`) {
+				return undefined;
+			}
+			const folder = path.join(import.meta.dirname, 'node_modules/lucide-react/dist/esm/icons');
+			const files = readdirSync(folder).filter((file) => file.endsWith('.mjs') && file !== 'index.mjs');
+			const icons = await Promise.all(
+				files.map(async (file) => {
+					const source = await readFile(path.join(folder, file), 'utf8');
+					// Renamed icons keep a file under their old name that exports the new one
+					const target = /^export \{ default \} from '\.\/(.+)';$/mu.exec(source)?.[1] ?? file;
+					// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Lucide's own format
+					const { __iconData } = (await import(pathToFileURL(path.join(folder, target)).href)) as {
+						__iconData: { node: [string, Record<string, string>][] };
+					};
+					// Without the React keys, which their order can replace
+					const shapes = __iconData.node.map(([tag, { key: _key, ...attributes }]) => [tag, attributes]);
+					return [file.slice(0, -'.mjs'.length), shapes] as const;
+				}),
+			);
+			return `export default JSON.parse(${JSON.stringify(JSON.stringify(Object.fromEntries(icons)))})`;
 		},
 	};
 }
@@ -523,6 +559,7 @@ export default defineConfig({
 		}),
 		// Imports SVGs as React components with `?react`, ex. brand logos drawn in the text color like Lucide's icons
 		svgr(),
+		lucideIconsPlugin(),
 		// The full app's build publishes these
 		!isEmbed && projectSchemaPlugin(),
 		!isEmbed && !isSystemcore && linkPreviewPlugin(),

@@ -88,6 +88,7 @@ let endsAtTimeBase = false;
 let timeRange: SourcesRange | undefined;
 const changedSets = new Set<DataSet>();
 let flushScheduled = false;
+const backgroundListeners = new Set<() => void>();
 
 // Only changes when entries are added or removed, not when samples are added
 const entriesStore = createAtom(active.snapshot);
@@ -153,27 +154,36 @@ function scheduleFlush(data: DataSet): void {
 	changedSets.add(data);
 	if (!flushScheduled) {
 		flushScheduled = true;
-		requestAnimationFrame(flush);
+		if (backgroundListeners.size > 0 && document.hidden) {
+			window.setTimeout(flush, 16);
+		} else {
+			requestAnimationFrame(flush);
+		}
 	}
 }
 
 // The viewed dashboard's computed entries, added to every shown source
+let dashboardVariables: ReadonlyMap<string, unknown> = new Map();
 let definedFormulas: Parameters<DataSet['setDefinedFormulas']>[0] = new Map();
 
 /** Calculate the viewed dashboard's computed entries in every shown source, including ones shown later */
-export function setDefinedFormulas(formulas: Parameters<DataSet['setDefinedFormulas']>[0]): void {
+export function setDefinedFormulas(
+	formulas: Parameters<DataSet['setDefinedFormulas']>[0],
+	variables: ReadonlyMap<string, unknown> = new Map(),
+): void {
 	// Most dashboards define none, so switching between them doesn't draw every widget again
-	if (formulas.size === 0 && definedFormulas.size === 0) {
+	if (formulas.size === 0 && definedFormulas.size === 0 && variables.size === 0 && dashboardVariables.size === 0) {
 		return;
 	}
 	definedFormulas = formulas;
+	dashboardVariables = variables;
 	showData(active);
 }
 
 function showData(data: DataSet): void {
 	active = data;
 	for (const other of active === sourceData ? visible : [active]) {
-		other.setDefinedFormulas(definedFormulas);
+		other.setDefinedFormulas(definedFormulas, dashboardVariables);
 		other.publish();
 		changedSets.delete(other);
 	}
@@ -202,6 +212,11 @@ export function setActiveData(data: DataSet | undefined): void {
 /** The time base, the top visible source, also used to keep the same graph view when replaying its history */
 export function getSourceData(): DataSet {
 	return sourceData;
+}
+
+/** Live replay shows a snapshot, but keeps the original source identity. */
+export function originalData(data: DataSet): DataSet {
+	return data === active ? sourceData : data;
 }
 
 /** Every visible source, the time base first. Only the time base while replaying live history. */
@@ -272,11 +287,26 @@ export function getDisconnectedTimes(): readonly TimeRange[] {
  * changes. Useful for widgets that draw outside React, ex. on a canvas.
  * @public
  */
-export function subscribeData(listener: () => void): () => void {
+export function subscribeData(listener: () => void, background = false): () => void {
 	dataListeners.add(listener);
+	if (background) {
+		backgroundListeners.add(listener);
+		document.addEventListener('visibilitychange', flushHidden);
+		flushHidden();
+	}
 	return () => {
 		dataListeners.delete(listener);
+		if (backgroundListeners.delete(listener) && backgroundListeners.size === 0) {
+			document.removeEventListener('visibilitychange', flushHidden);
+		}
 	};
+}
+
+// Animation frames pause when a tab goes into the background, including frames already queued.
+function flushHidden() {
+	if (document.hidden) {
+		flushData();
+	}
 }
 
 /** All entries of the time base, sorted by name. Doesn't change when samples are added. @public */
@@ -303,6 +333,11 @@ export function useVisibleEntries(names?: readonly string[]): VisibleEntries {
 					);
 				})),
 	});
+}
+
+/** Also fires for newly announced entries with no samples yet. */
+export function subscribeVisibleEntries(listener: () => void) {
+	return visibleEntriesStore.subscribe(listener).unsubscribe;
 }
 
 /** The entries of each visible source, the time base first */

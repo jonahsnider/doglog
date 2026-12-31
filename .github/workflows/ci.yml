@@ -130,7 +130,11 @@ jobs:
           - name: Extension SDK checks, tests and build
             if: needs.changes.outputs.extension_sdk == 'true'
             working-directory: packages/extension-sdk
-            run: pnpm check && pnpm test && pnpm build
+            run: |
+              pnpm check
+              pnpm test
+              pnpm build
+              pnpm exec tsc --ignoreConfig --noEmit --strict --skipLibCheck false --module nodenext --target esnext dist/*.d.mts
           - name: dashboards lint, formatting and types
             if: needs.changes.outputs.dashboards == 'true'
             working-directory: packages/dashboards

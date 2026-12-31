@@ -3,17 +3,20 @@ import * as stylex from '@stylexjs/stylex';
 import { mountDesktopSite } from './desktop-site';
 import { Icon } from '@astryxdesign/core/Icon';
 import BlocksIcon from 'lucide-react/icons/blocks';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { DashboardIdContext } from '@/dashboards/panes';
+import { use, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { WidgetProps } from '@/widgets/widget-type';
 import { WidgetEmpty } from '@/widgets/widget-empty';
 import { connectBridge } from './bridge';
 import { reportDiagnostic } from './diagnostics';
+import { PlacementContext } from './placement';
 import { extensionFiles, type Extension } from './manager';
 import type { ExtensionWidget } from './manifest';
+import type { Placement } from '../../../packages/extension-sdk/src/protocol';
 
 const styles = stylex.create({ frame: { display: 'block', width: '100%', height: '100%', borderWidth: 0 } });
 
-type Props = WidgetProps & { extension: Extension; widget: ExtensionWidget };
+type Props = WidgetProps & { placement: Placement; extension: Extension; widget: ExtensionWidget };
 
 async function mount(frame: HTMLIFrameElement, extension: Extension, widget: ExtensionWidget, signal: AbortSignal) {
 	if (extension.url !== undefined) {
@@ -36,6 +39,7 @@ async function mount(frame: HTMLIFrameElement, extension: Extension, widget: Ext
 }
 
 function startFrame(
+	dashboardId: string | undefined,
 	frame: HTMLIFrameElement,
 	getProps: () => Props,
 	bridge: { current: ReturnType<typeof connectBridge> | undefined },
@@ -81,7 +85,7 @@ function startFrame(
 
 				window.clearInterval(retry);
 				window.clearTimeout(timeout);
-				bridge.current = connectBridge(port1, () => getProps(), frame, widget);
+				bridge.current = connectBridge(port1, extension, () => dashboardId, { getProps, element: frame, widget });
 			} else if (
 				data.type === 'diagnostic' &&
 				'level' in data &&
@@ -121,8 +125,12 @@ function startFrame(
 		stop();
 	};
 }
-export function ExtensionFrame(props: Props) {
-	const { widget } = props;
+export function ExtensionFrame(widgetProps: Omit<Props, 'placement'>) {
+	const { name: pageName, ...placement } = use(PlacementContext);
+	const contextId = use(DashboardIdContext);
+	const dashboardId = placement.type === 'page' ? undefined : contextId;
+	const props: Props = { ...widgetProps, placement };
+	const name = pageName ?? props.widget.name;
 	const current = useRef(props);
 	const bridge = useRef<ReturnType<typeof connectBridge> | undefined>(undefined);
 	const ref = useRef<HTMLIFrameElement>(null);
@@ -136,19 +144,22 @@ export function ExtensionFrame(props: Props) {
 		if (!frame || failure !== undefined) {
 			return undefined;
 		}
-		return startFrame(frame, () => current.current, bridge, setFailure);
-	}, [failure]);
+		return startFrame(dashboardId, frame, () => current.current, bridge, setFailure);
+	}, [dashboardId, failure]);
 	if (failure !== undefined) {
 		return (
-			<WidgetEmpty icon={<Icon icon={BlocksIcon} />} title={`Could not run ${widget.name}`} description={failure}>
-				<Button label="Reload widget" onClick={() => setFailure(undefined)} />
+			<WidgetEmpty icon={<Icon icon={BlocksIcon} />} title={`Could not run ${name}`} description={failure}>
+				<Button
+					label={placement.type === 'page' ? 'Reload page' : 'Reload widget'}
+					onClick={() => setFailure(undefined)}
+				/>
 			</WidgetEmpty>
 		);
 	}
 	return (
 		<iframe
 			{...stylex.props(styles.frame)}
-			title={widget.name}
+			title={name}
 			data-capture-pending=""
 			sandbox="allow-scripts"
 			referrerPolicy="no-referrer"

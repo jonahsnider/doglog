@@ -2,7 +2,7 @@ import { relayChoices } from '@/relay/destinations';
 import type { Hotkey } from '@tanstack/react-hotkeys';
 import FileIcon from 'lucide-react/icons/file';
 import LayoutDashboardIcon from 'lucide-react/icons/layout-dashboard';
-import type { ComponentType, SVGProps } from 'react';
+import { type ComponentType, createElement, type SVGProps } from 'react';
 import { type AppCommand, blockedByLock, canRunCommand, commands, runCommand } from '@/commands/app-commands';
 import { dashboardShortcut } from '@/commands/commands';
 import { type Dashboard, getVisibleDashboards } from '@/dashboards/dashboards';
@@ -12,6 +12,8 @@ import { recentLogLabels, type useRecentLogHandles } from '@/data/recent-logs';
 import type { RegisteredRouter } from '@tanstack/react-router';
 import PaletteIcon from 'lucide-react/icons/palette';
 import SunMoonIcon from 'lucide-react/icons/sun-moon';
+import { PageIcon } from '@/extensions/page-icon';
+import type { PageItem } from '@/extensions/pages';
 import { settingsStore, updateSettings } from '@/settings';
 import RotateCwIcon from 'lucide-react/icons/rotate-cw';
 import { runningSimulatorStore, simulatorProjectItems, simulatorProjects } from '@/simulator/start-simulator';
@@ -145,6 +147,17 @@ export function dashboardItems(router: RegisteredRouter, dashboards: readonly Da
 		keywords: ['dashboard'],
 		shortcut: dashboardShortcut(visible.indexOf(dashboard)),
 		run: () => void router.navigate({ to: '/dashboards/$dashboardId', params: { dashboardId: dashboard.id } }),
+	}));
+}
+
+export function extensionPageItems(router: RegisteredRouter, pages: readonly PageItem[]): PaletteItem[] {
+	return pages.map((item) => ({
+		id: `extension-page:${item.id}`,
+		label: item.page.name,
+		icon: (props) => createElement(PageIcon, { ...props, item }),
+		kind: 'Page',
+		detail: item.extension.manifest.name,
+		run: () => void router.navigate({ to: item.href }),
 	}));
 }
 

@@ -11,6 +11,13 @@ test('automatic handshake accepts the parent port and flushes early diagnostics 
 	try {
 		const { studio, seek } = await import('./widget.ts');
 		console.warn('before ready');
+		studio.setFieldOverlay('Shots', []);
+		const shapes = [{ type: 'point' as const, center: { x: 2, y: 1 }, id: 'first' }];
+		studio.setFieldOverlay('Shots', shapes);
+		const clicks: unknown[] = [];
+		const stop = studio.events.on('fieldOverlayClick', ({ data }) => {
+			clicks.push(data);
+		});
 		const entry = {
 			id: 'speed',
 			name: '/speed',
@@ -30,6 +37,9 @@ test('automatic handshake accepts the parent port and flushes early diagnostics 
 		}
 		connect(child);
 		connect(parent);
+		port1.postMessage({ type: 'fieldOverlayClick', click: { name: 'Shots', id: 'first' } });
+		await vi.waitFor(() => expect(clicks).toEqual([{ name: 'Shots', id: 'first' }]));
+		stop();
 		console.error('after ready');
 		child.dispatchEvent(Object.assign(new Event('unhandledrejection'), { reason: 'crashed' }));
 		seek(1.25);
@@ -39,6 +49,7 @@ test('automatic handshake accepts the parent port and flushes early diagnostics 
 			expect(messages).toEqual([
 				{ type: 'ready', protocol: 1 },
 				{ type: 'diagnostic', level: 'warn', message: 'before ready' },
+				{ type: 'fieldOverlay', name: 'Shots', shapes },
 				{ type: 'watch', channel: 'value', id: 'speed', active: true },
 				{ type: 'diagnostic', level: 'error', message: 'after ready' },
 				{ type: 'diagnostic', level: 'fatal', message: 'crashed' },

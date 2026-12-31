@@ -82,3 +82,11 @@ test('extension widgets validate options and roles against the active manifest e
 		widget: { options: { limit: '5' } },
 	});
 });
+
+test('agents cannot invoke an unavailable extension command', async () => {
+	const { result } = await runAgentCommand('extension_command_list', {});
+	expect(result).toEqual({ commands: [] });
+	await expect(runAgentCommand('extension_command_run', { id: 'missing/test', args: { shot: 1 } })).rejects.toThrow(
+		'unavailable to agents',
+	);
+});
