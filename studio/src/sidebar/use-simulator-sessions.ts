@@ -76,9 +76,7 @@ export function useSimulatorRow(
 				[{ transform: 'translateY(calc((var(--size-element-md) - 48px) / 2))' }, { transform: 'none' }],
 				timing,
 			);
-		row
-			.querySelector('[data-source-labels] > :nth-child(2)')
-			?.animate([{ opacity: 0 }, { opacity: 0, offset: 0.45 }, { opacity: 1 }], timing);
+		row.querySelector('[data-source-labels] > :nth-child(2)')?.animate([{ opacity: 0 }, { opacity: 1 }], timing);
 	});
 
 	const simulatorRow = sessions.watching
