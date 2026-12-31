@@ -445,8 +445,13 @@ private struct StudioWindow: View {
             connect(robot.host)
           }
         }
-      } else if renderer.live?.status != "connecting" {
-        add(.file, "Save live data as WPILOG", "square.and.arrow.down", keywords: ["export"]) { saveRecording() }
+      } else if renderer.live?.status != "connecting" && !renderer.savingRecording {
+        add(.file, "Save compressed WPILOG", "square.and.arrow.down", .init("s"), keywords: ["export"]) {
+          saveRecording(compressed: true)
+        }
+        add(.file, "Save uncompressed WPILOG", "square.and.arrow.down", keywords: ["export"]) {
+          saveRecording(compressed: false)
+        }
       }
       add(.file, "Open from URL…", "link", .init("o", modifiers: [.command, .shift]), keywords: ["log"]) {
         enteringURL = true
@@ -566,9 +571,11 @@ private struct StudioWindow: View {
     return items
   }
 
-  private func saveRecording() {
+  private func saveRecording(compressed: Bool) {
     Task {
-      do { savedRecording = try await renderer.saveRecording() } catch { self.error = error.localizedDescription }
+      do { savedRecording = try await renderer.saveRecording(compressed: compressed) } catch {
+        self.error = error.localizedDescription
+      }
     }
   }
 

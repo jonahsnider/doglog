@@ -402,10 +402,10 @@ class Logs(val context: Context) {
                 }
         }
 
-    suspend fun receive(page: Renderer, log: JSONObject? = null): LogSource {
+    suspend fun receive(page: Renderer, log: JSONObject? = null, compressed: Boolean = true): LogSource {
         val recording = log == null
         try {
-            val info = log ?: page.call("exportRecording") as JSONObject
+            val info = log ?: page.call("exportRecording", compressed) as JSONObject
             val size =
                 if (recording) info.getLong("size")
                 else (page.call("download", info.getString("id")) as Number).toLong()

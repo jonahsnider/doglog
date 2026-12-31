@@ -175,8 +175,8 @@ export function startRenderer(commands: Commands) {
 				flushData();
 				return snapshot();
 			},
-			async exportRecording() {
-				const { file, name } = await readLiveRecording();
+			async exportRecording(compressed: boolean) {
+				const { file, name } = await readLiveRecording(compressed);
 				exporting = file;
 				return { name, size: file.size };
 			},

@@ -1,3 +1,4 @@
+import menuCommands from '@/commands/menu-commands.json';
 import { sessionEntries } from '@/simulator/start-simulator';
 import { sessionName } from '@/simulator/session';
 import { remoteId } from '@/relay/state';
@@ -41,7 +42,15 @@ export function liveItems(
 	const items: MenuEntry[] = [];
 	if (canExportLive()) {
 		items.push(
-			{ label: 'Export as WPILOG', shortcut: exportLiveShortcut, onSelect: () => void exportLive() },
+			{
+				label: menuCommands.exportLive.label + (STUDIO_DESKTOP ? '…' : ''),
+				shortcut: exportLiveShortcut,
+				onSelect: () => void exportLive(),
+			},
+			{
+				label: menuCommands.exportLiveUncompressed.label + (STUDIO_DESKTOP ? '…' : ''),
+				onSelect: () => void exportLive(false),
+			},
 			'separator',
 		);
 	}

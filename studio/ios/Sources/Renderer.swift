@@ -179,6 +179,7 @@ final class Renderer: NSObject, WKNavigationDelegate {
   private var startup = Startup.idle
   private(set) var ready = false
   private(set) var busy = false
+  private(set) var savingRecording = false
   private var changingVisibility = false
   var loading: Bool { busy && !changingVisibility }
   private var options: [String: Any] = [:]
@@ -496,13 +497,20 @@ final class Renderer: NSObject, WKNavigationDelegate {
       ], in: nil, contentWorld: .page)
   }
 
-  func saveRecording() async throws -> URL {
-    // Read an immutable snapshot in chunks so WebKit doesn't bridge the entire recording in one message.
-    defer { view.evaluateJavaScript("window.studio.endExport()", completionHandler: nil) }
+  func saveRecording(compressed: Bool) async throws -> URL? {
+    // WebKit holds one snapshot until the last chunk has been read.
+    guard !savingRecording else { return nil }
+    savingRecording = true
+    defer {
+      view.evaluateJavaScript("window.studio.endExport()", completionHandler: nil)
+      savingRecording = false
+    }
     let result = try await view.callAsyncJavaScript(
-      "return await window.studio.exportRecording()", arguments: [:], in: nil, contentWorld: .page)
+      "return await window.studio.exportRecording(compressed)", arguments: ["compressed": compressed], in: nil,
+      contentWorld: .page)
     guard let info = result as? [String: Any], let name = info["name"] as? String,
-      name.wholeMatch(of: /WPILIB_[0-9]{8}_[0-9]{6}\.wpilog/) != nil, let size = info["size"] as? Int, size > 0
+      name.wholeMatch(of: /WPILIB_[0-9]{8}_[0-9]{6}\.wpilog(?:\.zst)?/) != nil, let size = info["size"] as? Int,
+      size > 0
     else { throw URLError(.cannotParseResponse) }
     return try await LogFile.receive(
       name: name, size: size, view: view, command: "return await window.studio.recordingChunk(offset, length)",

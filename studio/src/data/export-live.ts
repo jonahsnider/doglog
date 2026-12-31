@@ -16,7 +16,7 @@ export function canExportLive(): boolean {
 }
 
 /** The live session's recording, and a file name for it from when the session started like WPILib's */
-export async function readLiveRecording(): Promise<{ file: Blob; name: string }> {
+export async function readLiveRecording(compressed = false): Promise<{ file: Blob; name: string }> {
 	const recording = getLiveRecording();
 	if (recording?.startedAt === undefined) {
 		throw new Error("There's no live data to export.");
@@ -28,7 +28,24 @@ export async function readLiveRecording(): Promise<{ file: Blob; name: string }>
 		.replaceAll('-', '')
 		.replaceAll(':', '')
 		.split('T');
-	return { file: await recording.read(), name: `WPILIB_${day}_${time}.wpilog` };
+	const file = await recording.read();
+	const name = `WPILIB_${day}_${time}.wpilog`;
+	return compressed ? { file: await compress(file), name: `${name}.zst` } : { file, name };
+}
+
+function compress(file: Blob): Promise<Blob> {
+	const worker = new Worker(new URL('./compress-recording-worker.ts', import.meta.url), { type: 'module' });
+	return new Promise<Blob>((resolve, reject) => {
+		worker.addEventListener('message', ({ data }: MessageEvent<Blob | string>) => {
+			if (typeof data === 'string') {
+				reject(new Error(data));
+			} else {
+				resolve(data);
+			}
+		});
+		worker.addEventListener('error', (event) => reject(new Error(event.message)));
+		worker.postMessage(file, []);
+	}).finally(() => worker.terminate());
 }
 
 /** A header's value, which only takes ASCII */
@@ -69,6 +86,10 @@ export async function saveFileAs(
 	if (path === null) {
 		return;
 	}
+	await saveToPath(file, path, savedTitle);
+}
+
+async function saveToPath(file: Blob, path: string, savedTitle: string) {
 	await saveAgentFile(file, path);
 	toastManager.add({
 		type: 'success',
@@ -81,21 +102,34 @@ export async function saveFileAs(
 }
 
 /** Let the user save the live session's recording, throwing an error if it can't be read or saved */
-export async function saveLiveData(): Promise<void> {
-	// Read first, so it has the data from when the user chose to export
-	const { file, name } = await readLiveRecording();
-	await saveFileAs(file, name, { name: 'WPILOG', extensions: ['wpilog'] }, 'Exported live data');
+export async function saveLiveData(compressed = false): Promise<void> {
+	// Snapshot before opening the dialog so incoming samples don't change the export.
+	const { file, name } = await readLiveRecording(!STUDIO_DESKTOP && compressed);
+	if (!STUDIO_DESKTOP) {
+		downloadFile(file, name);
+		return;
+	}
+	const extension = compressed ? 'wpilog.zst' : 'wpilog';
+	const filters = [{ name: compressed ? 'Compressed WPILOG' : 'WPILOG', extensions: [extension] }];
+	let path = await save({ defaultPath: compressed ? `${name}.zst` : name, filters });
+	// Some native dialogs drop the compound extension when the user renames the file.
+	// Confirm the corrected path so the system checks it for overwrites.
+	while (path !== null && !path.toLowerCase().endsWith(`.${extension}`)) {
+		const stem = path.replace(/\.(?:wpilog(?:\.zst)?|zst)$/iu, '');
+		path = await save({ defaultPath: `${stem}.${extension}`, filters }); // oxlint-disable-line no-await-in-loop -- Each dialog needs the previous selection.
+	}
+	if (path !== null) {
+		await saveToPath(compressed ? await compress(file) : file, path, 'Saved live data');
+	}
 }
 
-/** Let the user save the live session's recording as a WPILOG file, with a save dialog on desktop or as a download */
-export async function exportLive(): Promise<void> {
-	// Ex. the shortcut before the session connected
+export async function exportLive(compressed = true): Promise<void> {
 	if (!canExportLive()) {
 		return;
 	}
 	try {
-		await saveLiveData();
+		await saveLiveData(compressed);
 	} catch (error) {
-		toastManager.add({ type: 'error', title: 'Couldn’t export live data', description: String(error) });
+		toastManager.add({ type: 'error', title: 'Couldn’t save live data', description: String(error) });
 	}
 }
