@@ -141,7 +141,7 @@
 		"@astryxdesign/build": "0.7.36",
 		"@astryxdesign/cli": "0.7.36",
 		"@babel/core": "8.1.9",
-		"@cloudflare/workers-types": "5.20261227.1",
+		"@cloudflare/workers-types": "5.20261229.1",
 		"@codspeed/vitest-plugin": "6.1.1",
 		"@fission-ai/openspec": "2.5.0",
 		"@fontsource-variable/ibm-plex-sans": "6.0.2",
