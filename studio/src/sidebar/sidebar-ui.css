@@ -526,7 +526,9 @@
 }
 
 [data-expanded-row] {
-	transition: opacity calc(var(--duration-fast) * var(--motion-scale)) var(--ease-standard);
+	transition:
+		opacity calc(var(--duration-fast) * var(--motion-scale)) var(--ease-standard),
+		translate calc(var(--duration-fast-max) * var(--motion-scale)) var(--ease-move);
 
 	/* Fade without removing their space until the sidebar switches to the rail layout */
 	:is([data-animation='collapse'], [data-animation='unpeek']) & {
@@ -554,9 +556,12 @@
 			opacity: 0;
 		}
 
-		/* Move the update into Settings' spot without shifting the dashboard list. */
+		/* Move the update into Settings' spot, and Settings down with it, without shifting the dashboard list. */
 		&:not([data-icon-only]) [data-footer-actions]:not(:has([data-active])) > :has([data-update-ready]) {
-			translate: 0 calc(100% + var(--spacing-1));
+			&,
+			& + [data-expanded-row] {
+				translate: 0 calc(100% + var(--spacing-1));
+			}
 		}
 	}
 }
@@ -571,6 +576,7 @@
 [data-animation] [data-footer-actions] > :has([data-update-ready]) + [data-expanded-row] {
 	transition:
 		opacity calc(var(--duration-fast) * var(--motion-scale)) var(--ease-standard),
+		translate calc(var(--duration-fast-max) * var(--motion-scale)) var(--ease-move),
 		margin-block-end calc(var(--duration-fast-max) * var(--motion-scale)) var(--ease-move);
 
 	[data-icon-only] & {
