@@ -15,12 +15,12 @@ import { openLogPath, openRecentLogHandle } from '@/data/open-log';
 import { recentLogLabels, useRecentLogHandles, useRecentLogs } from '@/data/recent-logs';
 import { SidebarMenuButton } from '@/sidebar/sidebar-ui';
 import { loadingCloudRuns, useCloudRuns } from '@/storage/cloud-runs';
-import { canReach, useListing } from '@/storage/listing';
+import { canReach, useListing, listingFailed } from '@/storage/listing';
 import { openRun } from '@/storage/open-run';
 import { cloudRuns, mergeRuns, recentRunLogs } from '@/storage/runs';
 import { useTeamStorage } from '@/storage/team-storage';
 import { RunBadge, RunLabel } from '@/sync/run-label';
-import type { Run } from '@/sync/runs';
+import { runId, type Run } from '@/sync/runs';
 import { useSyncedRuns } from '@/sync/synced-runs';
 
 const limit = 5;
@@ -202,12 +202,12 @@ function RecentRuns() {
 	// Follow background listing failures without starting another storage request.
 	const listing = useListing({ enabled: false });
 	const offline = reachable
-		? listing.isError || listing.data?.error !== undefined
+		? listingFailed(listing)
 			? 'Your team’s storage is offline.'
 			: undefined
 		: 'This browser can’t reach your team’s storage. Open the run in the desktop app.';
 	const local = demo ? [] : localRuns;
-	const runs = (cloud ? mergeRuns(local, cloudRuns(cloud, undefined)) : local)
+	const runs = (cloud ? mergeRuns(local, cloudRuns(cloud, undefined), offline === undefined) : local)
 		.filter((run) => run.logs.length > 0)
 		.toSorted((a, b) => b.start - a.start);
 	const pending = loading || (storage !== null && !cloud && fetching);
@@ -217,7 +217,7 @@ function RecentRuns() {
 	return (
 		<Section title="Recent runs" loading={pending && runs.length === 0} more={runs.length > limit}>
 			{runs.slice(0, limit).map((run) => (
-				<RunRow key={run.id ?? run.folder} run={run} offline={offline} />
+				<RunRow key={runId(run)} run={run} offline={offline} />
 			))}
 		</Section>
 	);

@@ -9,6 +9,7 @@ final class RobotDownloads: NSObject, WKScriptMessageHandler {
     let name: String
     let label: String
     let dir: String
+    let run: String
     let size: UInt64
     let path: String
     var id: String { path }
@@ -16,13 +17,14 @@ final class RobotDownloads: NSObject, WKScriptMessageHandler {
 
   struct Run: Identifiable {
     let id: String
+    let dir: String
     let logs: [Log]
     static func group(_ logs: [Log]) -> [Run] {
-      let groups = Dictionary(grouping: logs, by: \.dir)
+      let groups = Dictionary(grouping: logs, by: \.run)
       var seen = Set<String>()
       return logs.compactMap { log in
-        guard seen.insert(log.dir).inserted else { return nil }
-        return Run(id: log.dir, logs: groups[log.dir]!)
+        guard seen.insert(log.run).inserted else { return nil }
+        return Run(id: log.run, dir: log.dir, logs: groups[log.run]!)
       }
     }
   }
@@ -376,7 +378,7 @@ struct DownloadLogs: View {
             ForEach(downloads.logs) { log in row(log.name, logs: [log]) }
           } else {
             ForEach(RobotDownloads.Run.group(downloads.logs)) { run in
-              row(run.id, logs: run.logs)
+              row(run.dir, logs: run.logs)
             }
           }
         }

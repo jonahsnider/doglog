@@ -170,13 +170,13 @@ internal class EntryTree(
 // A dot-prefixed group moves as a unit, including any dot-prefixed children.
 internal fun hiddenByDefault(path: String) = path.indexOf("/.") == path.lastIndexOf('/')
 
-// Try abbreviations only if no path or type satisfies the whole query directly.
+// Try abbreviations only if no path or alias satisfies the whole query directly.
 // Elements and fields that only match within the name of their array or struct are left out when it matches too.
 internal fun matchingEntries(
     names: Collection<String>,
     query: String,
     fieldRoot: (String) -> String? = { null },
-    type: (String) -> String?,
+    aliases: (String) -> String?,
 ): Collection<String> {
     val words = query.lowercase().split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }
     if (words.isEmpty()) return names
@@ -192,11 +192,11 @@ internal fun matchingEntries(
         val ends = linkedMapOf<String, Int>()
         for (name in names) {
             val path = name.plain()
-            val kind = type(name)?.plain()
+            val extra = aliases(name)?.plain()
             val matched =
                 words.mapNotNull { word ->
                     path.matchEnd(word, abbreviated)
-                        ?: 0.takeIf { kind?.matchEnd(word, abbreviated) != null }
+                        ?: 0.takeIf { extra?.matchEnd(word, abbreviated) != null }
                 }
             if (matched.size == words.size) ends[name] = matched.max()
         }

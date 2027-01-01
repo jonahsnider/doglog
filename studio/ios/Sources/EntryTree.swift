@@ -9,15 +9,15 @@ private struct EntryQuery {
     words = search.lowercased().split { !$0.isLetter && !$0.isNumber }
   }
 
-  func match(_ path: String, type: String?) -> Set<Int>? {
+  func match(_ path: String, aliases: String?) -> Set<Int>? {
     guard !words.isEmpty else { return [] }
     let name = path.lowercased()
     var positions = Set<Int>()
     for word in words {
       if let indexes = offsets(of: word, in: name) {
         positions.formUnion(indexes)
-      } else if let type, offsets(of: word, in: type.lowercased()) != nil {
-        // Struct and protobuf types can match, but aren't part of the displayed path.
+      } else if let aliases, offsets(of: word, in: aliases.lowercased()) != nil {
+        // Device IDs and types can match without highlighting the displayed path.
         continue
       } else {
         return nil
@@ -77,7 +77,7 @@ private struct EntryQuery {
     fileprivate func filtered(query: EntryQuery, widget: String?, tree: EntryTree, matchedParent: Int? = nil) -> Node? {
       let positions = entry.flatMap { entry -> Set<Int>? in
         if let widget, !tree.accepts(entry, widget: widget) { return nil }
-        return query.match(id, type: tree.searchTypes[entry.name])
+        return query.match(id, aliases: tree.searchAliases[entry.name])
       }
       // A parent match shouldn't also list every element of an array or field of a struct.
       let matching = positions.flatMap { offsets -> Entry? in
@@ -115,7 +115,7 @@ private struct EntryQuery {
   private var placements: [String: String]
 
   let compatible: [String: [String]]
-  private let searchTypes: [String: String]
+  private let searchAliases: [String: String]
   private let fieldRoots: [String: String]
   /// The names of the sources that have each entry only some visible sources have.
   let sources: [String: [String]]
@@ -123,7 +123,7 @@ private struct EntryQuery {
   let tunable: Set<String>
 
   init(
-    _ entries: [Entry], searchTypes: [String: String], compatible: [String: [String]],
+    _ entries: [Entry], searchAliases: [String: String], compatible: [String: [String]],
     fieldRoots: [String: String] = [:], sources: [String: [String]] = [:], tunable: Set<String> = [], limit: Int,
     defaultsStore: UserDefaults = .standard
   ) {
@@ -131,7 +131,7 @@ private struct EntryQuery {
     placements = defaultsStore.dictionary(forKey: Self.storageKey) as? [String: String] ?? [:]
     self.limit = limit
     self.compatible = compatible
-    self.searchTypes = searchTypes
+    self.searchAliases = searchAliases
     self.fieldRoots = fieldRoots
     self.sources = sources
     self.tunable = tunable

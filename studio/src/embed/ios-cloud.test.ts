@@ -9,8 +9,9 @@ vi.stubEnv('VITE_CONVEX_URL', 'https://example.invalid');
 vi.stubGlobal('location', new URL('studio://localhost/embed/index.html?cloud'));
 // Nothing is saved on the device
 vi.stubGlobal('indexedDB', { open: () => ({}) });
-const { recentRuns, runDays, linkedLogs, moreLogs } = await import('./ios-runs');
+const { recentRuns, runDays, linkedLogs, moreLogs, storageReachable, watchNativeListing } = await import('./ios-runs');
 const { startCloudBridge } = await import('./ios-cloud');
+const { listingQuery, queryClient } = await import('@/storage/listing');
 
 test('cached logs stay private until a signed-in account has a verified team', async ({ onTestFinished }) => {
 	onTestFinished(() => {
@@ -82,6 +83,18 @@ test('cached logs stay private until a signed-in account has a verified team', a
 const id = <Table extends 'runs' | 'runFiles'>(value: string) =>
 	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Opaque database IDs in a local fixture
 	value as Id<Table>;
+
+test('searching older runs by folder keeps matches even when the filename and event do not match', () => {
+	const runId = id<'runs'>('archive');
+	const days = runDays({
+		teamId: 'team',
+		runs: [{ id: runId }],
+		files: [{ id: id('a'), runId, kind: 'log', path: '2023/Offseason/robot.wpilog' }],
+	});
+	const run = days[0]!.runs[0]!;
+	expect(run.logs[0]!.name).toBe('robot.wpilog');
+	expect(run.searchText).toContain('2023/Offseason/robot.wpilog');
+});
 
 test('team logs group companion files by run and keep undated runs separate', () => {
 	const runId = id<'runs'>('match');
@@ -251,4 +264,36 @@ test('team logs with the same name are told apart by ID', () => {
 		{ id: '/sync/copy', name, size: 100, path: undefined, localPath: '/sync/copy' },
 	]);
 	expect(runs.find((run) => run.id === q12)?.logs).toMatchObject([{ id: 'a', path: `Q12/${name}` }]);
+});
+
+test('native recent runs refresh when storage fails and recovers with unchanged Cloud runs', ({ onTestFinished }) => {
+	const name = 'WPILIB_20270313_231204_CAPH_Q18.wpilog';
+	const runId = id<'runs'>('match');
+	const data = {
+		teamId: 'team',
+		runs: [{ id: runId }],
+		files: [{ id: id<'runFiles'>('a'), runId, kind: 'log', path: name, size: 100 }],
+	} satisfies Parameters<typeof recentRuns>[1];
+	const local = [{ name, path: '/local/copy', size: 60 }];
+	const storage = {
+		teamId: 'team',
+		connection: { kind: 'sftp', host: 'robot.local', username: 'team', port: 22, root: '/logs' },
+	} as const;
+	const { queryKey } = listingQuery(storage.connection);
+	const selected = () => recentRuns(local, data, storageReachable(storage))[0]!.logs[0]!;
+	const logs = [selected()];
+	const stop = watchNativeListing(
+		() => storage,
+		() => {
+			logs.push(selected());
+		},
+	);
+	onTestFinished(() => {
+		stop();
+		queryClient.removeQueries({ queryKey });
+	});
+	queryClient.setQueryData(queryKey, { files: [], at: 1, error: 'offline' });
+	queryClient.setQueryData(queryKey, { files: [], at: 2 });
+	expect(logs.map((log) => log.localPath)).toEqual([undefined, '/local/copy', undefined]);
+	expect(logs.map((log) => log.size)).toEqual([100, 60, 100]);
 });

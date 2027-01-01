@@ -4,10 +4,10 @@ import { cameraFromName, unsortedFolder } from '@/storage/format';
 import { joinPath } from '@/storage/connection';
 import { videoDuration } from '@/storage/video-files';
 import { runMatchLabel } from '@/sync/format';
-import type { Run } from '@/sync/runs';
+import { runId as runValue, type Run } from '@/sync/runs';
 
 export const unsorted = 'unsorted';
-const runValue = (run: Run) => run.id ?? `local:${run.folder}`;
+
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
 const timeFormat = new Intl.DateTimeFormat(undefined, { timeStyle: 'medium' });
 

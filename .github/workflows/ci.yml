@@ -24,6 +24,7 @@ jobs:
       formula: ${{ steps.paths.outputs.formula }}
       extension_sdk: ${{ steps.paths.outputs.extension_sdk }}
       embed: ${{ steps.paths.outputs.embed }}
+      logs: ${{ steps.paths.outputs.logs }}
       dashboards: ${{ steps.paths.outputs.dashboards }}
       benchmarks: ${{ steps.paths.outputs.benchmarks }}
       cloud: ${{ steps.paths.outputs.cloud }}
@@ -135,6 +136,10 @@ jobs:
               pnpm test
               pnpm build
               pnpm exec tsc --ignoreConfig --noEmit --strict --skipLibCheck false --module nodenext --target esnext dist/*.d.mts
+          - name: Log format and run checks
+            if: needs.changes.outputs.logs == 'true'
+            working-directory: packages/logs
+            run: pnpm check && pnpm test
           - name: dashboards lint, formatting and types
             if: needs.changes.outputs.dashboards == 'true'
             working-directory: packages/dashboards
@@ -443,6 +448,9 @@ jobs:
           cache: true
           save-cache: false
       - parallel:
+          - name: Test Convex
+            run: pnpm test:convex
+            working-directory: cloud
           - name: Lint and format Convex
             run: pnpm check
             working-directory: cloud

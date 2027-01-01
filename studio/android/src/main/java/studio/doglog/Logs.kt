@@ -367,7 +367,7 @@ class Logs(val context: Context) {
             }
         }
 
-    suspend fun download(raw: String): LogSource =
+    suspend fun download(page: Renderer, raw: String): LogSource =
         withContext(Dispatchers.IO) {
             val url = (if ("://" in raw) raw else "https://$raw").toHttpUrl()
             require(url.username.isEmpty() && url.password.isEmpty())
@@ -379,25 +379,23 @@ class Logs(val context: Context) {
                 .execute()
                 .use { response ->
                     check(response.isSuccessful) { "Download failed (HTTP ${response.code})." }
-                    val stream = response.body!!.byteStream().buffered()
-                    stream.mark(81)
-                    val header = ByteArray(81)
-                    val n = stream.read(header)
-                    stream.reset()
-                    val name = response.request.url.pathSegments.last().ifBlank { "log" }
-                    val ext =
-                        when {
-                            n >= 6 && String(header, 0, 6) == "WPILOG" -> "wpilog"
-                            n >= 6 && header.take(6) == listOf<Byte>(-3, 55, 122, 88, 90, 0) ->
-                                "wpilogxz"
-                            n >= 4 && header.take(4) == listOf<Byte>(40, -75, 47, -3) -> "wpilog.zst"
-                            n >= 81 && (header[70].toInt() == 19 || header[70].toInt() == 21) ->
-                                "hoot"
-                            n >= 3 && header[0].toInt() in 0..15 -> "revlog"
-                            else -> error("This URL didn't return a supported log.")
-                        }
-                    save(downloadName(name, ext)) { file ->
-                        file.outputStream().use(stream::copyTo)
+                    val body = response.body!!
+                    val mime = body.contentType()?.let { "${it.type}/${it.subtype}" }
+                    check(mime != "text/html" && mime != "application/xhtml+xml") {
+                        "This URL didn't return a supported log."
+                    }
+                    val prefix = response.peekBody(81).bytes().toList()
+                    val info =
+                        withContext(Dispatchers.Main) {
+                            page.call(
+                                "downloadInfo",
+                                response.request.url.toString(),
+                                response.header("Content-Disposition"),
+                                prefix,
+                            ) as? JSONObject
+                        } ?: error("This URL didn't return a supported log.")
+                    save(downloadName(info.getString("name"), info.getString("ext"))) { file ->
+                        file.outputStream().use(body.byteStream()::copyTo)
                     }
                 }
         }

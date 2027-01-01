@@ -4,16 +4,18 @@ import type { Handlers } from '@doglog/dashboards/agent/commands';
 import { tooManyPanes } from '@doglog/dashboards/agent/layouts';
 import { currentDashboard } from '@/commands/dashboard-commands';
 import {
+	canDeleteDashboards,
 	deleteDashboard,
 	duplicateDashboards,
 	getDashboards,
+	getSharing,
 	lockDashboards,
 	renameDashboard,
 } from '@/dashboards/dashboards';
 import { dashboardName } from '@doglog/dashboards/dashboards/label';
 import { requireUnlocked } from '@doglog/dashboards/dashboards/lock';
 import { splitDashboards } from '@/dashboards/panes';
-import { moveDashboardToSection } from '@/dashboards/sharing';
+import { canMoveBetween, canShareDashboards, moveDashboardToSection } from '@/dashboards/sharing';
 import { getSource } from '@/data/source';
 import { canJoinLayouts, findPane } from '@doglog/dashboards/panes/layout';
 import { saveCaptureImage } from '@/desktop/capture';
@@ -21,6 +23,12 @@ import { canExportVideo, saveDashboardVideo } from '@/desktop/video-export';
 
 import { getRouter, showDashboard } from '@/lib/app-router';
 import { createAndShowDashboard, describeDashboard, requireDashboard } from '@/dashboards/operations';
+
+function requireClosable(ids: readonly string[]) {
+	if (!canDeleteDashboards(ids)) {
+		throw new AgentError('Connect to the robot or Cloud before closing shared dashboards.');
+	}
+}
 
 export const dashboardHandlers: Pick<
 	Handlers,
@@ -53,6 +61,16 @@ export const dashboardHandlers: Pick<
 
 	dashboard_update: ({ dashboardId, name, locked, shared }) => {
 		const dashboard = requireDashboard(dashboardId);
+		// Reject unavailable sharing changes before applying a rename or lock.
+		const changeSharing = shared !== undefined && shared !== dashboard.shared;
+		if (changeSharing) {
+			const allowed = shared
+				? canShareDashboards()
+				: canMoveBetween(getSharing(dashboardId).scope, undefined) && canDeleteDashboards([dashboardId]);
+			if (!allowed) {
+				throw new AgentError('Dashboard sharing is unavailable. Check your connection to the robot or Cloud.');
+			}
+		}
 		// Unlocked before renaming and locked after, so one call can do both
 		if (locked === false) {
 			lockDashboards([dashboardId], false);
@@ -63,15 +81,13 @@ export const dashboardHandlers: Pick<
 		if (locked === true) {
 			lockDashboards([dashboardId], true);
 		}
-		const id =
-			shared === undefined || shared === dashboard.shared
-				? dashboardId
-				: (moveDashboardToSection(getRouter(), dashboardId, shared) ?? dashboardId);
+		const id = changeSharing ? (moveDashboardToSection(getRouter(), dashboardId, shared) ?? dashboardId) : dashboardId;
 		return describeDashboard(id);
 	},
 
 	dashboard_delete: ({ dashboardId }) => {
 		requireDashboard(dashboardId);
+		requireClosable([dashboardId]);
 		deleteDashboard(dashboardId);
 	},
 
@@ -92,10 +108,13 @@ export const dashboardHandlers: Pick<
 		}
 		// Checked before showing the first one, which would leave it shown for nothing
 		requireUnlocked(dashboards);
-		const [first] = dashboardIds;
+		const [first, ...others] = dashboardIds;
+		requireClosable(others);
 		// Shown first, like the user combining them, so closing the others doesn't show another dashboard
 		await showDashboard(first!);
-		splitDashboards(dashboardIds);
+		if (!splitDashboards(dashboardIds)) {
+			throw new AgentError('The dashboards changed. Check `dashboard_list` and try again.');
+		}
 		return describeDashboard(first!);
 	},
 

@@ -40,7 +40,7 @@ const styles = stylex.create({
 });
 
 /** A run in Cloud, or the one its logs will make once they're uploaded */
-const runRef = (run: Run): RunRef => (run.id === undefined ? { key: runKey(run.folder) } : { id: run.id });
+const runRef = (run: Run): RunRef => (run.id === undefined ? { key: runKey(run.folder, run.group) } : { id: run.id });
 
 async function linkVideo(connection: StorageConnection, video: RunVideo, run: Run, camera: string): Promise<boolean> {
 	try {

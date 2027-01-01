@@ -1,3 +1,4 @@
+import { logFileExtension } from '@doglog/logs/names';
 // File names Studio recognizes in the team's storage, and the names it gives the files it adds there
 
 /** Studio's own files in the root folder, ex. the team's API key, which aren't shown in Files or runs */
@@ -10,7 +11,7 @@ const videoExtensions = ['.mp4', '.mov', '.m4v', '.webm', '.mkv'];
 export const isVideoFile = (name: string) =>
 	videoExtensions.some((extension) => name.toLowerCase().endsWith(extension));
 export const isLogFileName = (name: string, extensions: readonly string[] = []) =>
-	/\.(?:wpilog(?:xz|(?: \(\d+\))?\.zst)?|hoot|revlog)$/u.test(name) ||
+	logFileExtension.test(name) ||
 	(!isVideoFile(name) && extensions.some((suffix) => name.toLowerCase().endsWith(suffix.toLowerCase())));
 /** Files that can be added to runs: logs and videos */
 export const isAddable = (name: string) => isLogFileName(name) || isVideoFile(name);

@@ -221,3 +221,28 @@ test('without a parser known recordings stay visible, move and return, but new o
 		{ type: 'found', path: 'returned.xyz' },
 	]);
 });
+
+test('a replacement at an existing path refreshes its size only from a newer listing', () => {
+	const path = `2027/CAPH/Q18/${q18}`;
+	const current = cloud([file('log', 'q18', { kind: 'log', path, size: 100, changedAt: 10 })]);
+	expect(reconcile(listed([[path, 125]]), current, 11)).toEqual([
+		{ type: 'found', path, observation: { size: 125, listedAt: 11 } },
+	]);
+	expect(reconcile(listed([[path, 80]]), current, 9)).toEqual([]);
+	expect(reconcile(listed([[path, 100]]), current, 11)).toEqual([]);
+});
+
+test('two recordings an hour apart stay separate when the local hour repeats', () => {
+	const first = 'logs/WPILIB_20261101_083000.wpilog';
+	const second = 'logs/WPILIB_20261101_093000.wpilog';
+	const changes = reconcile(
+		listed([
+			[first, 1],
+			[second, 1],
+		]),
+		cloud([]),
+		0,
+	).filter((change) => change.type === 'add');
+	expect(changes).toHaveLength(2);
+	expect(changes[0]!.run).not.toEqual(changes[1]!.run);
+});

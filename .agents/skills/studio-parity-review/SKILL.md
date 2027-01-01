@@ -11,6 +11,8 @@ Start from the user's request and the relevant requirements in `studio/openspec/
 
 Trace that journey independently in `studio/src`, `studio/ios/Sources` and `studio/android/src/main/java/studio/doglog`, including unchanged callers. Check desktop branches for native capabilities. Follow shared code through `studio/src/embed` to the native controls that actually invoke it. A shared renderer alone doesn't prove a control is reachable.
 
+Trace applicable Systemcore workflows through the browser, robot service and background uploads in `studio/systemcore`. Check Cloud consumers of shared rules too.
+
 Walk the same concrete input through each implementation. For collections, use multiple levels and siblings. Write down the exact visible items before the first action, after it and on return. Compare how many steps it takes to reach the target. Check the structure of intermediate screens even when the final values agree.
 
 Compare what users can discover, do and recover, including defaults, names and persisted results. Accept native controls and layouts that preserve the task. Trust established, justified differences unless the change undermines their rationale. For a missing capability or a newly narrowed spec, look for a product decision or concrete constraint. If neither exists, flag the open decision. No platform wins by default.

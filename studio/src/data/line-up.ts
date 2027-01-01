@@ -1,3 +1,4 @@
+import { isEnabledMode } from '@/data/robot-modes';
 // Lines up sources so the same moments of different matches, and logs of the same run on different clocks, line up
 import type { DataSet } from '@/data/data-set';
 import { findEntry } from '@/data/samples';
@@ -24,23 +25,21 @@ function periodsOf(data: DataSet): readonly ModePeriod[] {
 		: getModePeriods(range, (name) => findEntry(data.entries, name), data.disconnectedTimes());
 }
 
-const isEnabled = (mode: RobotMode) => mode !== 'disabled' && mode !== 'estop';
-
 function transitions(periods: readonly ModePeriod[]): Transition[] {
 	return periods.slice(1).map((period, index) => ({ time: period.start, from: periods[index]!.mode, to: period.mode }));
 }
 
 /** Whether two transitions can be the same moment: both enables, both disables, or the same change of mode */
 function compatible(a: Transition, b: Transition): boolean {
-	const rising = (transition: Transition) => !isEnabled(transition.from) && isEnabled(transition.to);
-	const falling = (transition: Transition) => isEnabled(transition.from) && !isEnabled(transition.to);
+	const rising = (transition: Transition) => !isEnabledMode(transition.from) && isEnabledMode(transition.to);
+	const falling = (transition: Transition) => isEnabledMode(transition.from) && !isEnabledMode(transition.to);
 	if (rising(a) || rising(b)) {
 		return rising(a) && rising(b);
 	}
 	if (falling(a) || falling(b)) {
 		return falling(a) && falling(b);
 	}
-	return isEnabled(a.from) && a.from === b.from && a.to === b.to;
+	return isEnabledMode(a.from) && a.from === b.from && a.to === b.to;
 }
 
 function overlap(aStart: number, aEnd: number, bStart: number, bEnd: number): number {
@@ -50,13 +49,15 @@ function overlap(aStart: number, aEnd: number, bStart: number, bEnd: number): nu
 /** How long the robot was enabled in `periods`, moved `shift` later, between `start` and `end` */
 function enabledIn(periods: readonly ModePeriod[], shift: number, start: number, end: number): number {
 	return periods
-		.filter((period) => isEnabled(period.mode))
+		.filter((period) => isEnabledMode(period.mode))
 		.reduce((sum, period) => sum + overlap(period.start + shift, period.end + shift, start, end), 0);
 }
 
 /** How long the robot was enabled in `periods` */
 function enabledTotal(periods: readonly ModePeriod[]): number {
-	return periods.filter((period) => isEnabled(period.mode)).reduce((sum, period) => sum + period.end - period.start, 0);
+	return periods
+		.filter((period) => isEnabledMode(period.mode))
+		.reduce((sum, period) => sum + period.end - period.start, 0);
 }
 
 /** How well `log`'s robot modes, moved `offset` later, match `base`'s */
@@ -75,11 +76,11 @@ function score(
 	let total = 0;
 	let enabledOverlap = 0;
 	for (const a of base) {
-		if (!isEnabled(a.mode)) {
+		if (!isEnabledMode(a.mode)) {
 			continue;
 		}
 		for (const b of log) {
-			if (!isEnabled(b.mode)) {
+			if (!isEnabledMode(b.mode)) {
 				continue;
 			}
 			const time = overlap(a.start, a.end, b.start + offset, b.end + offset);
@@ -106,12 +107,15 @@ export function lineUpOffset(base: DataSet, log: DataSet, latestEnable = false):
 	let basePeriods = periodsOf(base);
 	if (latestEnable) {
 		const latest = basePeriods.findLastIndex(
-			(period, index) => isEnabled(period.mode) && (index === 0 || !isEnabled(basePeriods[index - 1]!.mode)),
+			(period, index) => isEnabledMode(period.mode) && (index === 0 || !isEnabledMode(basePeriods[index - 1]!.mode)),
 		);
 		basePeriods = latest === -1 ? [] : basePeriods.slice(Math.max(0, latest - 1));
 	}
 	const logPeriods = periodsOf(log);
-	if (!basePeriods.some((period) => isEnabled(period.mode)) || !logPeriods.some((period) => isEnabled(period.mode))) {
+	if (
+		!basePeriods.some((period) => isEnabledMode(period.mode)) ||
+		!logPeriods.some((period) => isEnabledMode(period.mode))
+	) {
 		return startOffset;
 	}
 
@@ -119,7 +123,7 @@ export function lineUpOffset(base: DataSet, log: DataSet, latestEnable = false):
 	for (const a of transitions(basePeriods)) {
 		for (const b of transitions(logPeriods)) {
 			if (compatible(a, b)) {
-				candidates.push({ offset: a.time - b.time, rising: !isEnabled(a.from) });
+				candidates.push({ offset: a.time - b.time, rising: !isEnabledMode(a.from) });
 			}
 		}
 	}

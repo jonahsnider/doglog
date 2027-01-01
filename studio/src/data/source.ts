@@ -1,3 +1,4 @@
+import { logFileExtension } from '@doglog/logs/names';
 // oxlint-disable max-lines -- Opening logs and connecting the live session share the source state they set up
 import type { RecordingDetails } from '../../../packages/extension-sdk/src/parser';
 import { hasLogParser, parsersReady, watchParser, type ParserSession } from '@/extensions/log-parsers';
@@ -18,7 +19,6 @@ import {
 	isWpilog,
 	loadLog,
 	loadLogStream,
-	logFileExtension,
 	type LogInput,
 	type LogStreamHandle,
 	type LoadLogCallbacks,

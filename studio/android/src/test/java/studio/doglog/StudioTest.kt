@@ -1,5 +1,7 @@
 package studio.doglog
 
+import java.io.File
+import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -40,6 +42,18 @@ class StudioTest {
         assertEquals("192.168.1.2", robotAddress("192.168.1.2"))
         for (value in listOf("0", "25600", "127.0.0.256", "robot:5810", "1.2.3")) {
             assertThrows(IllegalArgumentException::class.java) { robotAddress(value) }
+        }
+    }
+
+    @Test
+    fun builtInLogFormats() {
+        val formats = JSONObject(File("../test-fixtures/log-formats.json").readText())
+        for (key in listOf("valid", "invalid")) {
+            val names = formats.getJSONArray(key)
+            for (i in 0 until names.length()) {
+                val name = names.getString(i)
+                assertEquals(name, key == "valid", isLogName(name))
+            }
         }
     }
 

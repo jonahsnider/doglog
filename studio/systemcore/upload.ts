@@ -14,8 +14,8 @@ import {
 	S3ServiceException,
 } from '@aws-sdk/client-s3';
 import * as z from 'zod';
-import { parseLogName } from '@/sync/log-names';
-import { runFolders } from '@/sync/runs';
+import { parseLogName } from '@doglog/logs/names';
+import { groupRecordings } from '@doglog/logs/groups';
 import { joinPath, type StorageConnection, type S3Connection } from '@/storage/connection';
 import type { RobotFile } from '@/systemcore/api';
 import { listLogs, type Roots } from './logs';
@@ -31,7 +31,7 @@ export function finishedLogs(files: RobotFile[], boot: number) {
 			return log ? [{ file, date: log.date.getTime() }] : [];
 		})
 		.toSorted((a, b) => b.date - a.date || b.file.size - a.file.size);
-	const runs = runFolders(dated.map(({ file }) => file.name));
+	const runs = groupRecordings(dated.map(({ file }) => file.name));
 	const latest = dated[0] && runs.get(dated[0].file.name);
 	const seen = new Set<string>();
 	return dated.flatMap(({ file }) => {
@@ -40,13 +40,15 @@ export function finishedLogs(files: RobotFile[], boot: number) {
 			return [];
 		}
 		seen.add(file.name);
-		if (file.recent || file.size === 0 || (run === latest && file.modified >= boot)) {
+		if (file.recent || file.size === 0 || (run.key === latest?.key && file.modified >= boot)) {
 			return [];
 		}
-		if (run.split('/').some((segment) => !segment || segment === '.' || segment === '..' || segment.includes('\\'))) {
+		if (
+			run.folder.split('/').some((segment) => !segment || segment === '.' || segment === '..' || segment.includes('\\'))
+		) {
 			return [];
 		}
-		return [{ file, path: `${run}/${file.name}` }];
+		return [{ file, path: `${run.folder}/${file.name}` }];
 	});
 }
 

@@ -1,14 +1,15 @@
+import { logFileExtension } from '@doglog/logs/names';
 import { constants, lstatSync, readdirSync, statfsSync, renameSync, unlinkSync } from 'node:fs';
 import { open } from 'node:fs/promises';
 import type { ServerResponse } from 'node:http';
-import { join, extname } from 'node:path';
+import { join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 import { once } from 'node:events';
 import type { RobotFile } from '@/systemcore/api';
 
 export type Roots = ReadonlyMap<string, string>;
 function valid(name: string) {
-	return !name.startsWith('.') && !/[/\\\p{Cc}]/u.test(name) && /\.(wpilog(xz)?|hoot|revlog)$/iu.test(name);
+	return !name.startsWith('.') && !/[/\\\p{Cc}]/u.test(name) && logFileExtension.test(name);
 }
 function describe(volume: string, dir: string, name: string): RobotFile | undefined {
 	if (!valid(name)) {
@@ -111,7 +112,7 @@ export function changeLog(roots: Roots, volume: string, name: string, revision: 
 		unlinkSync(path);
 		return;
 	}
-	if (!valid(next) || extname(next) !== extname(name)) {
+	if (!valid(next) || logFileExtension.exec(next)?.[0] !== logFileExtension.exec(name)?.[0]) {
 		throw new Error('Invalid name');
 	}
 	const destination = join(dir, next);

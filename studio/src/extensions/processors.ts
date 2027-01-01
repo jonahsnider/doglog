@@ -1,6 +1,7 @@
 import * as z from 'zod';
 import { AliasEntry, originalEntry } from '@/data/alias-entry';
-import { addAliases, aliasBatches, orderAliases } from './aliases';
+import { addAliases, aliasBatches } from './aliases';
+import { orderAliases } from './alias-order';
 import { ComputedEntry } from '@/data/computed-entry';
 import type { DataSet } from '@/data/data-set';
 import { getVisibleEntries, subscribeData, subscribeVisibleEntries, type Entry } from '@/data/data-store';

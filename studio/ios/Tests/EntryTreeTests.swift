@@ -11,10 +11,12 @@ final class EntryTreeTests {
     UserDefaults.standard.removePersistentDomain(forName: suite)
   }
 
-  private func tree(_ entries: [Entry], types: [String: String] = [:], fieldRoots: [String: String] = [:]) -> EntryTree
+  private func tree(_ entries: [Entry], aliases: [String: String] = [:], fieldRoots: [String: String] = [:])
+    -> EntryTree
   {
     EntryTree(
-      entries, searchTypes: types, compatible: Dictionary(uniqueKeysWithValues: entries.map { ($0.name, [$0.widget]) }),
+      entries, searchAliases: aliases,
+      compatible: Dictionary(uniqueKeysWithValues: entries.map { ($0.name, [$0.widget]) }),
       fieldRoots: fieldRoots, limit: 30, defaultsStore: UserDefaults(suiteName: suite)!)
   }
 
@@ -94,7 +96,7 @@ final class EntryTreeTests {
     let left = Entry(name: "/Elevator/Left/StatorCurrent", widget: "graph")
     let right = Entry(name: "/Elevator/Right/StatorCurrent", widget: "graph")
     let pose = Entry(name: "/Elevator/EstimatedPose", widget: "field")
-    let source = tree([left, right, pose], types: [pose.name: "Pose2d"])
+    let source = tree([left, right, pose], aliases: [pose.name: "Pose2d"])
     source.move(left.name, to: .pinned)
     source.move("/Elevator/Right", to: .hidden)
 
@@ -105,6 +107,13 @@ final class EntryTreeTests {
     #expect(source.matching("elv_statcur", widget: "field").isEmpty)
     #expect(source.matching("pose2d").main.first?.children.compactMap(\.entry) == [pose])
     #expect(source.matching("pose2d", widget: "graph").isEmpty)
+  }
+
+  @Test func searchMatchesDeviceAndSignalTogether() {
+    let speed = Entry(name: "/Shooter/Left/Velocity", widget: "graph")
+    let source = tree([speed], aliases: [speed.name: "TalonFX-11"])
+    #expect(!source.matching("talonfx-11 velocity").isEmpty)
+    #expect(source.matching("talonfx-12").isEmpty)
   }
 
   @Test func scatteredLettersOnlyMatchWithoutAWholeWord() {
@@ -159,7 +168,7 @@ final class EntryTreeTests {
     let angle = Entry(name: "/Angle", widget: "graph")
     let state = Entry(name: "/State", widget: "graph")
     let source = EntryTree(
-      [angle, state], searchTypes: [:],
+      [angle, state], searchAliases: [:],
       compatible: [
         angle.name: ["graph", "histogram", "table"],
         state.name: ["graph", "table", "console"],

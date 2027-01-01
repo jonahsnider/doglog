@@ -31,7 +31,7 @@ Use conventional commits with proper scopes.
 - When making changes to the app, consider if spec documents should be added or updated
 - Do not mention specific products when writing comments/specs, only exception is if it's explicitly necessary (ex. "support AdvantageScope JSON")
 - Follow `studio/DESIGN.md` for UI patterns.
-- Apply and verify Studio changes across web, desktop, iOS and Android using `studio-parity`. Report what ran on each platform and any gaps.
+- Apply and verify Studio changes across web, desktop, iOS, Android and Systemcore using `studio-parity`. Report what ran on each platform and any gaps.
 - For test setup, use the relevant skills: `studio-web-testing`, `studio-desktop-testing`, `studio-mobile-testing` and `studio-cloud-testing`.
 - If you are the independent reviewer running `$self-review` for a Studio workflow or spec change, also read and apply [.agents/skills/studio-parity-review/SKILL.md](.agents/skills/studio-parity-review/SKILL.md). Do this in the same fresh review, including when only one platform changed.
 - Use each platform's standard components and interaction patterns by default, especially for navigation, lists, search, settings, menus, and dialogs. Reserve custom controls for needs the platform doesn't cover, such as robot visualizations and log playback.

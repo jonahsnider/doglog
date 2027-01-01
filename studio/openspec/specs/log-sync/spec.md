@@ -99,7 +99,7 @@ Sync SHALL use the robot connection setting shared with Connect, and log in to a
 
 ### Requirement: Which logs sync
 
-Sync SHALL copy only dated logs named by WPILib, AdvantageKit, Phoenix 6, or REVLib, including `.wpilogxz`, `.hoot`, and `.revlog` files. It MUST skip temporary names until the Driver Station connects and the logs get a date. The Logs page MUST let the user limit sync to logs from the last number of days, which defaults to 14, and to logs from matches run by the field (practice, qualification, and elimination matches). Changing these MUST NOT delete logs that were already synced.
+Sync SHALL copy only dated logs named by WPILib, AdvantageKit, Phoenix 6, or REVLib, including `.wpilog.zst`, `.wpilogxz`, `.hoot`, and `.revlog` files. It MUST skip temporary names until the Driver Station connects and the logs get a date. The Logs page MUST let the user limit sync to logs from the last number of days, which defaults to 14, and to logs from matches run by the field (practice, qualification, and elimination matches). Changing these MUST NOT delete logs that were already synced.
 
 #### Scenario: Old logs on a USB drive
 

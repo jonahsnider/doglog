@@ -59,17 +59,18 @@ import { TextMorph } from '@/components/text-morph';
 import { groupBy } from '@/lib/group-by';
 import { useMobileLayout } from '@/lib/mobile-layout';
 import { youtubeId } from '@/storage/format';
-import { count, fileCounts, formatRunDuration, formatSize, runMatchLabel, runName } from '@/sync/format';
+import { count, fileCounts, formatRunDuration, formatSize, runName } from '@/sync/format';
 import { runMenu } from '@/storage/log-links';
 import { useStorageUrl } from '@/storage/media';
 import { useCanReachStorage } from '@/storage/listing';
 import { detailsLog, fillDetails } from '@/storage/run-details';
+import { runSearchText } from '@/storage/run-search';
 import { onDayChange, runSectionFor } from '@/storage/run-section';
 import { savableLogs, saveRuns } from '@/storage/save-runs';
 import { isOnThisComputer, isUploaded, missingFiles, openableLogs, runKinds, thisDevice } from '@/storage/runs';
 import type { UploadStatus } from '@/storage/uploads';
 import { RunBadge, RunLabel } from '@/sync/run-label';
-import type { Run, RunLog, RunVideo } from '@/sync/runs';
+import { runId, type Run, type RunLog, type RunVideo } from '@/sync/runs';
 import { formatTime } from '@/timeline/format-time';
 
 const styles = stylex.create({
@@ -157,13 +158,6 @@ const styles = stylex.create({
 	expanded: { transform: 'rotate(90deg)' },
 });
 
-const dayFormat = new Intl.DateTimeFormat(undefined, {
-	weekday: 'long',
-	month: 'long',
-	day: 'numeric',
-	year: 'numeric',
-});
-const timeFormat = new Intl.DateTimeFormat(undefined, { timeStyle: 'short' });
 // Suggest exact filters alongside free text, e.g. "prac" offers "Kind is Practice match".
 function suggestRunFilters(field: PowerSearchField): PowerSearchField {
 	if (field.key !== 'event' && field.key !== 'kind') {
@@ -349,11 +343,6 @@ const statusMotion: TablePlugin<RunItem> = {
 	transformHeaderCell: animateStatusCell,
 	transformBodyCell: animateStatusCell,
 };
-
-/** Identifies a run in the table, runs only on this computer don't have an ID in Cloud */
-const runId = (run: Run) => run.id ?? `local:${run.folder}`;
-
-const shortDate = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' });
 
 /** A frame from the run's first video, beside its name so it doesn't cover neighboring names */
 function RunPreview({ video, anchor }: { video: RunVideo; anchor: RefObject<HTMLElement | null> }) {
@@ -745,22 +734,9 @@ export function RunsTable({
 	const fields = runs.map((run) => {
 		const files = [...run.logs.map((log) => log.name), ...run.videos.flatMap((video) => video.file ?? [])];
 		const sectionName = sectionFor(run.start);
-		const date =
-			run.start === 0 ? [] : [dayFormat.format(run.start), shortDate.format(run.start), timeFormat.format(run.start)];
 		return {
 			sectionName,
-			text: [
-				sectionName,
-				run.match,
-				runMatchLabel(run),
-				runName(run),
-				run.event,
-				robot?.storage(run),
-				...date,
-				...files,
-			]
-				.filter((part) => part !== undefined)
-				.join(' '),
+			text: runSearchText(run, sectionName, robot?.storage(run)),
 			event: run.event ?? '',
 			kind: run.kind,
 			video: run.videos.length > 0,

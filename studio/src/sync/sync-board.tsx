@@ -12,7 +12,7 @@ import fnv1a from '@sindresorhus/fnv1a';
 import * as stylex from '@stylexjs/stylex';
 import { effects } from '../effects.stylex';
 import { dateTimeFormat, formatSize, logLabel, matchTypeLabels } from '@/sync/format';
-import { type MatchType, compareLogNames, parseLogName } from '@/sync/log-names';
+import { type MatchType, compareLogNames, parseLogName } from '@doglog/logs/names';
 
 export interface BoardLog {
 	name: string;

@@ -4,7 +4,7 @@ import { type Entry, getVisibleEntries } from '@/data/data-store';
 import { FieldEntry } from '@/data/field-entry';
 import { getSources, sourceState } from '@/data/source-store';
 import { partialSources } from '@/entries/entry-sources';
-import { structType } from '@/entries/search';
+import { entrySearchKeys } from '@/entries/search';
 import { defaultWidgetTypeId, liveTunable, widgetTypes } from '@/widgets/registry';
 
 /** The visible entries, with what the native entry browsers need to list, search, and bind them */
@@ -31,10 +31,14 @@ export function entryMetadata(computed = false) {
 		.map((entry) => {
 			const { name } = entry;
 			const widget = defaultWidgetTypeId(entry);
-			const searchType = structType(entry) ?? null;
+			const searchAliases =
+				entrySearchKeys
+					.map((key) => key(entry))
+					.filter(Boolean)
+					.join(' ') || null;
 			const compatible = widgetTypes.filter((type) => acceptsEntry(type, entry)).map((type) => type.id);
 			const fieldRoot = entry instanceof FieldEntry ? entry.root.name : null;
 			const tunable = liveTunable(entry);
-			return { name, widget, compatible, searchType, fieldRoot, tunable, sources: partial.get(name) ?? null };
+			return { name, widget, compatible, searchAliases, fieldRoot, tunable, sources: partial.get(name) ?? null };
 		});
 }

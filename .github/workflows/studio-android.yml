@@ -19,6 +19,7 @@ on:
       - studio/src-tauri/src/storage_sftp/**
       - studio/src/embed/**
       - studio/test-fixtures/**
+      - packages/logs/**
       - studio/package.json
       - studio/vite.config.ts
   workflow_dispatch:

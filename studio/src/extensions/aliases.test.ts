@@ -3,7 +3,7 @@ import { expect, test } from 'vite-plus/test';
 import { strToU8, zipSync } from 'fflate';
 import { DataSet } from '@/data/data-set';
 import { ProcessorEntry } from '@/data/processor-entry';
-import { orderAliases } from './aliases';
+import { orderAliases } from './alias-order';
 import { unpackExtension } from './manifest';
 import { resolveProcessors } from './processors';
 

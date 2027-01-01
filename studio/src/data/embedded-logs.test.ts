@@ -162,3 +162,15 @@ test('embedded camera timestamps follow the robot clock', async () => {
 	await addEmbeddedLogs(log);
 	expect([...log.entries.get('/WPILOG/Front')!.video!.times]).toEqual([2 * second, 3 * second]);
 });
+
+test('a late capture uses enable transitions from a vendor mode without a separate enabled flag', async () => {
+	const writer = new DataLogWriter();
+	const mode = writer.start('/RobotMode', 'string', '', ahead);
+	const angle = writer.start('/Arm/Angle', 'double', '', ahead);
+	writer.append(mode, 'Disabled', ahead);
+	writer.append(mode, 'Teleop', ahead + second);
+	writer.append(angle, 42, ahead + 2 * second);
+	const log = parse(await embed(await bytesOf(writer), [{ through: Infinity, at: 12 * second }], [[second, true]]));
+	await addEmbeddedLogs(log);
+	expect(errors(log, [2 * second])).toEqual([0]);
+});

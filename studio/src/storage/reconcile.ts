@@ -4,17 +4,14 @@ import { groupBy } from '@/lib/group-by';
 import type { StorageFile } from '@/storage/client';
 import type { Change, CloudRuns, ListedFile } from '@/storage/cloud-runs';
 import { isLogFileName, isStudioFile, isVideoFile } from '@/storage/format';
-import { runFolders } from '@/sync/runs';
+import { groupRecordings } from '@doglog/logs/groups';
 
 export type RunRef = { id: NonNullable<ListedFile['runId']> } | { key: string };
 
 const parentOf = (path: string) => path.split('/').slice(0, -1).join('/');
 const nameOf = (path: string) => path.split('/').at(-1)!;
 
-/**
- * The key a run's files are grouped by in Cloud: its folder and which of the folder's runs it is, by `runFolders()`.
- * Studio's own uploads go to the folder `runFolders()` names, so their key is the folder twice.
- */
+/** Files with the same group in separate storage folders belong to separate runs. */
 export const runKey = (folder: string, group: string = folder) => `${folder}#${group}`;
 /** The key of a video's own run, before it's linked to a log */
 export const videoRunKey = (path: string) => `video:${path}`;
@@ -44,11 +41,14 @@ export function groupFiles(cloud: CloudRuns, paths: readonly string[]): Map<stri
 				parentOf(file.path) === folder,
 		);
 		const newLogs = inFolder.filter((path) => !isVideoFile(nameOf(path)));
-		const keys = runFolders([...cloudLogs.map((file) => nameOf(file.path!)), ...newLogs.map((path) => nameOf(path))]);
+		const keys = groupRecordings([
+			...cloudLogs.map((file) => nameOf(file.path!)),
+			...newLogs.map((path) => nameOf(path)),
+		]);
 		const logRuns = new Map<string, RunRef>(cloudLogs.map((file) => [refId({ id: file.runId! }), { id: file.runId! }]));
 		for (const path of newLogs) {
-			const group = keys.get(nameOf(path)) ?? nameOf(path);
-			const joined = cloudLogs.find((file) => keys.get(nameOf(file.path!)) === group);
+			const group = keys.get(nameOf(path))?.key ?? nameOf(path);
+			const joined = cloudLogs.find((file) => keys.get(nameOf(file.path!))?.key === group);
 			const ref: RunRef = joined ? { id: joined.runId! } : { key: runKey(folder, group) };
 			groups.set(path, ref);
 			logRuns.set(refId(ref), ref);
@@ -121,8 +121,15 @@ export function reconcile(
 		}
 	}
 	for (const file of cloud.files) {
-		if (file.missing && listed.has(file.path ?? '')) {
-			changes.push({ type: 'found', path: file.path! });
+		const current = listed.get(file.path ?? '');
+		if (!current || (file.changedAt !== undefined && file.changedAt >= listedAt)) {
+			continue;
+		}
+		// Robot uploads can replace a shorter copy in place without contacting Cloud.
+		if (file.size !== current.size) {
+			changes.push({ type: 'found', path: current.path, observation: { size: current.size, listedAt } });
+		} else if (file.missing) {
+			changes.push({ type: 'found', path: current.path });
 		}
 	}
 	for (const file of added) {

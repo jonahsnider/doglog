@@ -1432,7 +1432,7 @@ fun EntryBrowser(
                     query,
                     { entries.getValue(it).opt("fieldRoot") as? String },
                 ) { name ->
-                    entries.getValue(name).optString("searchType", "")
+                    entries.getValue(name).opt("searchAliases") as? String
                 }
             EntryTree(matches, pins, hidden, shown, numericOrder)
         }

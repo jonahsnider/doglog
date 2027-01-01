@@ -255,6 +255,9 @@ importers:
       '@doglog/dashboards':
         specifier: workspace:*
         version: link:../packages/dashboards
+      '@doglog/logs':
+        specifier: workspace:*
+        version: link:../packages/logs
       '@hono/zod-openapi':
         specifier: 1.7.3
         version: 1.7.3(hono@5.0.7)(zod@4.6.7)
@@ -553,6 +556,18 @@ importers:
         specifier: 'catalog:'
         version: 1.12.0(@astrojs/compiler-rs@0.6.0(@typescript-eslint/types@8.77.0))(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitejs/devtools@0.9.3(@vitejs/devtools-rolldown@0.9.3)(@voidzero-dev/vite-plus-core@8.4.5000)(crossws@0.4.17(srvx@1.0.11))(srvx@1.0.11))(@vitest/ui@5.1.2)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.16)(typescript@7.1.2)(yaml@2.9.1)
 
+  packages/logs:
+    devDependencies:
+      '@tsconfig/strictest':
+        specifier: 2.0.9
+        version: 2.0.9
+      '@types/node':
+        specifier: 26.6.12
+        version: 26.6.12
+      vite-plus:
+        specifier: 'catalog:'
+        version: 1.12.0(@astrojs/compiler-rs@0.6.0(@typescript-eslint/types@8.77.0))(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitejs/devtools@0.9.3(@vitejs/devtools-rolldown@0.9.3)(@voidzero-dev/vite-plus-core@8.4.5000)(crossws@0.4.17(srvx@1.0.11))(srvx@1.0.11))(@vitest/ui@5.1.2)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.16)(typescript@7.1.2)(yaml@2.9.1)
+
   studio:
     dependencies:
       '@astryxdesign/core':
@@ -597,6 +612,9 @@ importers:
       '@doglog/dashboards':
         specifier: workspace:*
         version: link:../packages/dashboards
+      '@doglog/logs':
+        specifier: workspace:*
+        version: link:../packages/logs
       '@fontsource-variable/source-sans-3':
         specifier: 6.0.2
         version: 6.0.2

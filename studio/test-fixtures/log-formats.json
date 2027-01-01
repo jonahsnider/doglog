@@ -1,0 +1,20 @@
+{
+	"valid": [
+		"match.wpilog",
+		"match.wpilogxz",
+		"match.wpilog.zst",
+		"match.wpilog (2).zst",
+		"upper.WPILOG.ZST",
+		"WPILIB_20270313_231204_CAPH_Q18.2.wpilog.zst",
+		"rio.hoot",
+		"drive.revlog"
+	],
+	"invalid": [
+		"match.zst",
+		"match.wpilog.gz",
+		"match.wpilog.zst.tmp",
+		"match.wpilog (x).zst",
+		"match.wpilogxz.zst",
+		"notes.txt"
+	]
+}

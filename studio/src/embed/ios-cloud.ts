@@ -20,7 +20,7 @@ import {
 import { teamCodecStore } from '@/cloud/team-secret';
 import { closedStore, subscribeDashboards } from '@/dashboards/dashboards';
 import { createStorage } from '@/storage/client';
-import { runDays, linkedLogs, moreLogs, recentRuns } from './ios-runs';
+import { runDays, linkedLogs, moreLogs, recentRuns, storageReachable, watchNativeListing } from './ios-runs';
 import { logLinkTarget, runLinkTarget } from '@/link-previews/log-link-preview';
 import { fetchRuns, fetchRunsAt, loadOlderRuns, olderRunsStore, searchRuns } from '@/storage/cloud-runs-fetch';
 import { onDayChange } from '@/storage/run-section';
@@ -103,6 +103,7 @@ export function startCloudBridge(openCloudLink: (link: string) => Promise<void>)
 			widgets: widgetChoices,
 			reopen: closedStore.get().length > 0,
 			storageReady: available,
+			storageReachable: available && storageReachable(storage),
 			...(storage && {
 				upload: upload.type === 'uploading' ? { ...upload, name: logLabel(upload.name) } : upload,
 				stored: Object.fromEntries([...storedLogs(cachedListing())].map(([name, file]) => [name, file.size])),
@@ -146,7 +147,10 @@ export function startCloudBridge(openCloudLink: (link: string) => Promise<void>)
 			recentRuns(local: Parameters<typeof recentRuns>[0]) {
 				const storage = access().storage;
 				const runs = cloudRunsStore.get();
-				return recentRuns(local, storage && runs?.teamId === storage.teamId ? runs : undefined);
+				if (!storage || runs?.teamId !== storage.teamId) {
+					return recentRuns(local, undefined);
+				}
+				return recentRuns(local, runs, storageReachable(storage));
 			},
 			moreLogs(sources: Parameters<typeof moreLogs>[1]) {
 				const storage = access().storage;
@@ -246,6 +250,7 @@ export function startCloudBridge(openCloudLink: (link: string) => Promise<void>)
 	});
 
 	if (iosCloud) {
+		watchNativeListing(() => access().storage, publish);
 		statusStore.subscribe(publish);
 		relayRobots.subscribe(publish);
 		const publishProvider = () => {

@@ -18,6 +18,20 @@ test('manual downloads group split match logs and retain undated files and the l
 	expect(logs[1]?.dir).toBe(logs[0]?.dir);
 });
 
+test('native downloads group by recording time even when two runs share a local hour', () => {
+	const remote = [
+		'WPILIB_20261101_083000.wpilog',
+		'WPILIB_20261101_093000.wpilog.zst',
+		'rio_2026-11-01_09-30-03.hoot',
+	].map((name) => ({ name, path: name, size: 10 }));
+	const { logs } = robotDownloads.plan(remote);
+	expect(logs.map((log) => log.run)).toEqual([
+		'2026-11-01T09:30:00.000Z',
+		'2026-11-01T09:30:00.000Z',
+		'2026-11-01T08:30:00.000Z',
+	]);
+});
+
 const listeners = vi.hoisted(() => new Map<string, (name: string, type: string, value: number) => void>());
 vi.mock('@/nt/client', () => ({
 	openNt: () => ({

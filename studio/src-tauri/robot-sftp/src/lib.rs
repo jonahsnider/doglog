@@ -143,13 +143,7 @@ impl Robot {
                             });
                         }
                     }
-                } else if entry.file_type().is_file()
-                    && (name.ends_with(".wpilog")
-                        || name.ends_with(".wpilogxz")
-                        || name.ends_with(".wpilog.zst")
-                        || name.ends_with(".revlog")
-                        || name.ends_with(".hoot"))
-                {
+                } else if entry.file_type().is_file() && is_log(&name) {
                     logs.push(RemoteLog {
                         path,
                         size: entry.metadata().len(),
@@ -211,5 +205,29 @@ impl Robot {
 
         local_file.flush().await.map_err(|error| error.to_string())?;
         Ok(copied)
+    }
+}
+
+fn is_log(name: &str) -> bool {
+    let name = name.to_ascii_lowercase();
+    if [".wpilog", ".wpilogxz", ".wpilog.zst", ".revlog", ".hoot"]
+        .iter()
+        .any(|ext| name.ends_with(ext))
+    {
+        return true;
+    }
+    name.strip_suffix(").zst")
+        .and_then(|stem| stem.rsplit_once(".wpilog ("))
+        .is_some_and(|(_, number)| !number.is_empty() && number.bytes().all(|b| b.is_ascii_digit()))
+}
+
+#[test]
+fn recognizes_log_formats() {
+    let cases: serde_json::Value =
+        serde_json::from_str(include_str!("../../../test-fixtures/log-formats.json")).unwrap();
+    for (group, expected) in [("valid", true), ("invalid", false)] {
+        for name in cases[group].as_array().unwrap() {
+            assert_eq!(is_log(name.as_str().unwrap()), expected, "{name}");
+        }
     }
 }

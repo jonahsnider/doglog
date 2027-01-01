@@ -1,3 +1,7 @@
+import { matchQuery } from '@tanstack/react-query';
+import { listingQuery, queryClient, listingFailed } from '@/storage/listing';
+import type { TeamStorage } from '@/storage/team-storage';
+import { runSearchText } from '@/storage/run-search';
 import { runSectionFor } from '@/storage/run-section';
 import {
 	count,
@@ -34,31 +38,35 @@ function runDetails(run: Run, section: string) {
 	};
 }
 
-function countBy(logs: readonly { name: string }[]): Map<string, number> {
-	const counts = new Map<string, number>();
-	for (const { name } of logs) {
-		counts.set(name, (counts.get(name) ?? 0) + 1);
-	}
-	return counts;
+export function storageReachable(storage: TeamStorage | undefined) {
+	return storage !== undefined && !listingFailed(queryClient.getQueryState(listingQuery(storage.connection).queryKey));
+}
+
+/** The storage request can finish without changing the team's Cloud runs. */
+export function watchNativeListing(getStorage: () => TeamStorage | undefined, publish: () => void) {
+	return queryClient.getQueryCache().subscribe(({ type, query }) => {
+		if (type !== 'updated' && type !== 'removed') {
+			return;
+		}
+		const storage = getStorage();
+		if (storage && matchQuery({ queryKey: listingQuery(storage.connection).queryKey, exact: true }, query)) {
+			publish();
+		}
+	});
 }
 
 export function recentRuns(
 	local: readonly { name: string; path: string; size: number }[],
 	data: CloudRuns | undefined,
+	reachable = data !== undefined,
 ) {
 	const sectionFor = runSectionFor();
 	const stored = data ? cloudRuns(data, undefined) : [];
-	const names = countBy(stored.flatMap((run) => run.logs));
-	// Local copies are matched to team logs by name, which doesn't say which one it is when several have it
-	const isUnclear = (log: { name: string }) => (names.get(log.name) ?? 0) > 1;
-	const runs = [
-		...mergeRuns(groupRuns(local.filter((log) => !isUnclear(log))), stored),
-		...groupRuns(local.filter((log) => isUnclear(log))),
-	];
+	const runs = mergeRuns(groupRuns(local), stored, reachable);
 	return runs
 		.toSorted((a, b) => b.start - a.start)
 		.flatMap((run) => {
-			const logs = recentRunLogs(run, { reachable: data !== undefined }).flatMap(
+			const logs = recentRunLogs(run, { reachable }).flatMap(
 				({ fileId, name, size, path, stored: teamPath, missing }) => {
 					const id = fileId ?? path;
 					return id !== undefined && (path !== undefined || missing !== true) && isLogFileName(name.toLowerCase())
@@ -92,10 +100,12 @@ export function runDays(data: CloudRuns) {
 		if (!run.id || logs.length === 0) {
 			return [];
 		}
+		const details = runDetails(run, sectionFor(run.start));
 		return [
 			{
 				id: run.id,
-				...runDetails(run, sectionFor(run.start)),
+				...details,
+				searchText: runSearchText(run, details.section, details.date),
 				link: `https://doglog.studio${runPathname(run)}`,
 				logs,
 				/** The logs opening the run opens */

@@ -53,11 +53,13 @@ function bucket(name: string) {
 	});
 	return { server, attempts, parts, first, condition: () => condition, completed: () => completed };
 }
-test.each(['aws', 'gcs'] as const)(
+test.each([
+	['aws', 'WPILIB_20270315_143000_CAPH_Q12.2.wpilog.zst'],
+	['gcs', 'WPILIB_20270315_143000_CAPH_Q12.wpilog'],
+] as const)(
 	'%s: an interrupted upload resumes from the last complete part and leaves the original log alone',
-	async (provider) => {
+	async (provider, name) => {
 		const dir = mkdtempSync(join(tmpdir(), 'systemcore-upload-'));
-		const name = 'WPILIB_20270315_143000_CAPH_Q12.wpilog';
 		const file = join(dir, name);
 		const content = Buffer.alloc(8 * 1024 * 1024 + 8, 65);
 		writeFileSync(file, content);

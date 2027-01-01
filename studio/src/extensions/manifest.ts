@@ -1,4 +1,4 @@
-import { orderAliases } from './aliases';
+import { orderAliases } from './alias-order.ts';
 import { unzipSync } from 'fflate';
 import { lt, prerelease, valid } from 'semver';
 import * as z from 'zod';

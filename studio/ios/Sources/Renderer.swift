@@ -460,7 +460,7 @@ final class Renderer: NSObject, WKNavigationDelegate {
   private func entryTree(_ metadata: [[String: Any]], limit: Int) -> EntryTree {
     var fieldRoots: [String: String] = [:]
     var compatible: [String: [String]] = [:]
-    var searchTypes: [String: String] = [:]
+    var searchAliases: [String: String] = [:]
     var sources: [String: [String]] = [:]
     var tunable = Set<String>()
     let entries = metadata.compactMap { item -> Entry? in
@@ -469,13 +469,13 @@ final class Renderer: NSObject, WKNavigationDelegate {
       else { return nil }
       fieldRoots[name] = item["fieldRoot"] as? String
       compatible[name] = types
-      searchTypes[name] = item["searchType"] as? String
+      searchAliases[name] = item["searchAliases"] as? String
       sources[name] = item["sources"] as? [String]
       if item["tunable"] as? Bool == true { tunable.insert(name) }
       return Entry(name: name, widget: widget)
     }
     return EntryTree(
-      entries, searchTypes: searchTypes, compatible: compatible, fieldRoots: fieldRoots, sources: sources,
+      entries, searchAliases: searchAliases, compatible: compatible, fieldRoots: fieldRoots, sources: sources,
       tunable: tunable, limit: limit)
   }
 

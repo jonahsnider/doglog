@@ -1,3 +1,4 @@
+import { largestByName } from '@doglog/logs/copies';
 import { join } from '@tauri-apps/api/path';
 import { useEffect, useState } from 'react';
 import { type Run, groupRuns } from '@/sync/runs';
@@ -8,7 +9,7 @@ import { useSyncSettings } from '@/sync/sync-settings';
 const dayMs = 24 * 60 * 60 * 1000;
 
 async function syncedRuns(folder: SyncFolder, unfinished: ReadonlySet<string>): Promise<Run[]> {
-	const logs = folder.logs.filter((log) => !unfinished.has(log.name));
+	const logs = [...largestByName(folder.logs).values()].filter((log) => !unfinished.has(log.name));
 	return groupRuns(
 		await Promise.all(
 			logs.map(async (log) => ({ name: log.name, size: log.size, path: await join(folder.path, log.dir, log.name) })),
@@ -21,13 +22,13 @@ export function useSyncedRuns() {
 	const { days, enabled, started, demo } = useSyncSettings();
 	const planned = usePlannedLogs();
 	const folder = useSyncFolder();
-	const saved = new Map(folder?.logs.map((log) => [log.name, log.size]));
+	const saved = largestByName(folder?.logs ?? []);
 	const since = planned.at - days * dayMs;
 	const boardLogs = planned.logs
 		.filter((log) => log.date >= since)
 		.map((log): BoardLog => {
 			const copying = status.type === 'syncing' && status.file === log.name;
-			const savedBytes = copying ? status.fileSaved : (saved.get(log.name) ?? 0);
+			const savedBytes = copying ? status.fileSaved : (saved.get(log.name)?.size ?? 0);
 			let state: BoardLog['state'] = 'queued';
 			if (log.state === 'over-limit') {
 				state = 'over-limit';

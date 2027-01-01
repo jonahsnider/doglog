@@ -272,7 +272,8 @@ private struct StudioWindow: View {
     }
     .task(
       id: RunList(
-        today: cloud.state?.today, days: cloud.state?.days, completed: renderer.downloads.completed, page: page)
+        today: cloud.state?.today, days: cloud.state?.days, storageReachable: cloud.state?.storageReachable,
+        completed: renderer.downloads.completed, page: page)
     ) {
       await cloud.refreshRuns()
     }
@@ -768,6 +769,7 @@ private struct StudioWindow: View {
   private struct RunList: Equatable {
     let today: String?
     let days: [Cloud.Day]?
+    let storageReachable: Bool?
     let completed: Int
     let page: StudioPage
   }

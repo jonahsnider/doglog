@@ -1,4 +1,5 @@
 import { expect, test } from 'vite-plus/test';
+import { groupRuns } from '@/sync/runs';
 import type { Id } from '../../../cloud/convex/_generated/dataModel';
 import type { CloudRuns, ListedFile, ListedRun } from './cloud-runs.ts';
 import { cloudRuns, isUploaded, mergeRuns, missingFiles, runForLog, recentRunLogs } from './runs.ts';
@@ -226,7 +227,7 @@ test('a standalone file identifies a run only when its name is unambiguous', () 
 			[
 				file('one', 'a', { kind: 'log', path: `a/${q18}` }),
 				file('two', 'b', { kind: 'log', path: `b/${q18}` }),
-				file('hoot', 'a', { kind: 'log', path: `a/${q18Hoot}` }),
+				file('hoot', 'a', { kind: 'log', path: `a/${q18Hoot}`, size: 1 }),
 			],
 		),
 		undefined,
@@ -235,6 +236,18 @@ test('a standalone file identifies a run only when its name is unambiguous', () 
 	expect(runForLog(runs, q18, 'b')?.id).toBe('b');
 	expect(runForLog(runs, q18Hoot)?.logs.map((log) => log.name)).toContain(q18);
 	expect(runForLog(runs, q19)).toBeUndefined();
+
+	const local = groupRuns([
+		{ name: q18, size: 100, path: '/local/robot' },
+		{ name: q18Hoot, size: 1, path: '/local/hoot' },
+	])[0]!;
+	for (const order of [runs, runs.toReversed()]) {
+		const merged = mergeRuns([local], order);
+		expect(merged.find((r) => r.id === undefined)?.logs).toEqual([local.logs[0]]);
+		expect(merged.find((r) => r.id === 'a')?.logs.find((log) => log.name === q18Hoot)?.path).toBe('/local/hoot');
+		const teamLogs = merged.filter((r) => r.id).flatMap((r) => r.logs);
+		expect(teamLogs.filter((log) => log.name === q18).map((log) => log.path)).toEqual([undefined, undefined]);
+	}
 });
 
 test('custom recordings open alone and stay supplementary when a robot log is present', () => {
@@ -255,4 +268,28 @@ test('custom recordings open alone and stay supplementary when a robot log is pr
 	expect(recentRunLogs(alone!, { reachable: true }).map((log) => log.name)).toEqual([
 		'REV_20270313_231205_CAPH_Q18.xyz',
 	]);
+});
+
+test('a longer team recording opens online while its shorter local copy remains available offline', () => {
+	const stored = cloudRuns(cloud([run('a')], [file('log', 'a', { kind: 'log', path: q18, size: 100 })]), undefined);
+	const local = [{ ...stored[0]!, logs: [{ name: q18, path: '/local/partial', size: 60 }] }];
+	const [online] = mergeRuns(local, stored);
+	expect(online!.logs[0]?.path).toBeUndefined();
+	expect(online!.logs[0]).toMatchObject({ stored: q18, size: 100 });
+	const [offline] = mergeRuns(local, stored, false);
+	expect(recentRunLogs(offline!, { reachable: false })).toMatchObject([{ path: '/local/partial', size: 60 }]);
+});
+
+test('a missing team recording opens the largest local copy without supplementary logs', () => {
+	const robot = file('robot', 'a', { kind: 'log', path: q18, missing: true, size: 110 });
+	const bus = file('bus', 'a', { kind: 'log', path: q18Hoot, size: 50 });
+	const stored = cloudRuns(cloud([run('a')], [robot, bus]), undefined);
+	const copies = [
+		{ name: q18, path: '/full', size: 100 },
+		{ name: q18, path: '/partial', size: 60 },
+	];
+	for (const logs of [copies, copies.toReversed()]) {
+		const [merged] = mergeRuns(groupRuns(logs), stored);
+		expect(recentRunLogs(merged!, { reachable: true })).toMatchObject([{ path: '/full', size: 100 }]);
+	}
 });

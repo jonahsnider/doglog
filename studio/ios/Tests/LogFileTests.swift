@@ -8,6 +8,17 @@ final class LogFileTests {
     component: UUID().uuidString, directoryHint: .isDirectory)
   private var library: URL { folder.appending(component: "library", directoryHint: .isDirectory) }
 
+  @Test func builtInLogFormats() throws {
+    struct Formats: Decodable {
+      let valid: [String]
+      let invalid: [String]
+    }
+    let url = try #require(Bundle(for: LogFileTests.self).url(forResource: "log-formats", withExtension: "json"))
+    let formats = try JSONDecoder().decode(Formats.self, from: Data(contentsOf: url))
+    for name in formats.valid { #expect(LogFile.supports(folder.appending(component: name))) }
+    for name in formats.invalid { #expect(!LogFile.supports(folder.appending(component: name))) }
+  }
+
   @Test func compressedDownloadNames() {
     let name = "WPILIB_20261118_003735.wpilog (1).zst"
     #expect(LogFile.downloadName(name, ext: "wpilog.zst") == name)

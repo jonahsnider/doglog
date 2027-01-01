@@ -4,7 +4,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { open as openDialog } from '@tauri-apps/plugin-dialog';
 import { toastManager } from '@/components/toast';
-import { logFileExtension } from '@/data/log-source';
+import { logFileExtension } from '@doglog/logs/names';
 import { openLogUrl } from '@/data/open-log-url';
 import { prepareLogWorker } from '@/data/start-log-worker';
 import {

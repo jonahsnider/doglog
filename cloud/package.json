@@ -16,6 +16,7 @@
 		"@convex-dev/auth": "2.1.0",
 		"@convex-dev/mcp": "0.1.0",
 		"@doglog/dashboards": "workspace:*",
+		"@doglog/logs": "workspace:*",
 		"@hono/zod-openapi": "1.7.3",
 		"@posthog/convex": "3.1.1",
 		"aws4fetch": "1.0.20",

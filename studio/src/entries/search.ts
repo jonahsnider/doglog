@@ -16,12 +16,15 @@ type SearchableEntry = {
  * Struct and protobuf entries also match their type, ex. `Pose2d`. Primitive types are left out since nearly every entry
  * would match them.
  */
-export function structType({ type }: SearchableEntry): string | undefined {
+function structType({ type }: SearchableEntry): string | undefined {
 	if (type === undefined) {
 		return undefined;
 	}
 	return type.startsWith('struct:') || protobufMessage(type) !== undefined ? formatEntryType(type) : undefined;
 }
+
+/** Additional search keys for both the web and native entry browsers. */
+export const entrySearchKeys = [structType, ({ device }: SearchableEntry) => device?.id];
 
 /**
  * Entries whose names, struct types, or device IDs fuzzy match the query, best match first, or `undefined` when the query has nothing to search for.
@@ -37,7 +40,7 @@ export function searchEntries<T extends SearchableEntry>(
 	}
 	// Renamed HOOT devices also match their model and ID, ex. `TalonFX-11`
 	const results = go(terms, entries, {
-		keys: ['name', structType, ({ device }) => device?.id],
+		keys: ['name', ...entrySearchKeys],
 		limit: 0,
 		threshold: 0,
 	});

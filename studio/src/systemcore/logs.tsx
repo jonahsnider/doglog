@@ -14,7 +14,7 @@ import { toastManager } from '@/components/toast';
 import { UtilityPage } from '@/components/utility-page';
 import { openLog } from '@/data/source';
 import { formatSize } from '@/sync/format';
-import { parseLogName } from '@/sync/log-names';
+import { parseLogName, logFileExtension } from '@doglog/logs/names';
 import { failedFiles, listing, type RobotFile } from './api';
 
 function url(file: RobotFile) {
@@ -202,8 +202,8 @@ function Rename({
 	close: () => void;
 	change: (files: RobotFile[], name: string) => Promise<void>;
 }) {
-	const [base, setBase] = useState(() => rename.name.slice(0, rename.name.lastIndexOf('.')));
-	const extension = rename.name.slice(rename.name.lastIndexOf('.'));
+	const extension = logFileExtension.exec(rename.name)![0];
+	const [base, setBase] = useState(() => rename.name.slice(0, -extension.length));
 	const next = base.trim() + extension;
 	return (
 		<ConfirmCloudDialog

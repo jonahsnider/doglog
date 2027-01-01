@@ -1,3 +1,4 @@
+import { isEnabledMode } from '@/data/robot-modes';
 import type { DataSet } from '@/data/data-set';
 import { subscribeData } from '@/data/data-store';
 import { lineUpOffset } from '@/data/line-up';
@@ -110,7 +111,7 @@ export function watchLiveLineUp(): void {
 		live.timeRange,
 		(name) => findEntry(live.entries, name),
 		live.disconnectedTimes(),
-	).some((period) => period.mode !== 'disabled' && period.mode !== 'estop');
+	).some((period) => isEnabledMode(period.mode));
 	if (liveLineUp === 'data' || enabled) {
 		liveLineUp = enabled ? 'done' : 'enable';
 		lineUpWithLatestEnable(false);

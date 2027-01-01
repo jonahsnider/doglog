@@ -501,7 +501,7 @@ fun Studio(s: Session) {
         if (s.connecting) ConnectDialog(s)
         s.pendingUrl?.let { url ->
             Prompt("Open from URL", url, "Open", { s.pendingUrl = null }) {
-                s.open { s.logs.download(it) }
+                s.open { s.logs.download(s.viewer, it) }
             }
         }
         val locate =

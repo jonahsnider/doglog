@@ -8,7 +8,8 @@ struct TeamRunsTests {
     Cloud.Run(
       id: id, date: nil, section: "Today", match: nil, event: event, time: nil, matchCode: nil, shortDate: "",
       files: "", length: nil,
-      logs: logs.map { Cloud.Log(id: $0, name: $0, size: 1, path: $0, localPath: nil) }, kind: kind,
+      logs: logs.map { Cloud.Log(id: $0, name: $0, size: 1, path: $0, localPath: nil) },
+      searchText: (["Today"] + logs).joined(separator: " "), kind: kind,
       defaultLogs: defaults)
   }
 

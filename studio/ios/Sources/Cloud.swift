@@ -27,6 +27,7 @@ final class Cloud: NSObject, WKNavigationDelegate {
     let length: String?
     let logs: [Log]
     // Only team runs have these
+    var searchText: String?
     var kind: String?
     var link: URL?
     var defaultLogs: [String]?
@@ -47,14 +48,8 @@ final class Cloud: NSObject, WKNavigationDelegate {
     func matching(_ search: String, event: String? = nil, kind: String? = nil) -> Day? {
       let runs = runs.filter { (event == nil || $0.event == event) && (kind == nil || $0.kind == kind) }
       if runs.isEmpty { return nil }
-      if search.isEmpty || date.localizedCaseInsensitiveContains(search) { return Day(date: date, runs: runs) }
-      let hits = runs.filter { run in
-        [
-          run.match, run.event, run.time, run.date,
-          [run.matchCode, run.event].compactMap { $0 }.joined(separator: " "),
-        ].contains { $0?.localizedCaseInsensitiveContains(search) == true }
-          || run.logs.contains { $0.name.localizedCaseInsensitiveContains(search) }
-      }
+      if search.isEmpty { return Day(date: date, runs: runs) }
+      let hits = runs.filter { $0.searchText?.localizedCaseInsensitiveContains(search) == true }
       return hits.isEmpty ? nil : Day(date: date, runs: hits)
     }
   }
@@ -114,6 +109,7 @@ final class Cloud: NSObject, WKNavigationDelegate {
     let widgets: [WidgetChoice]
     let reopen: Bool
     let storageReady: Bool
+    let storageReachable: Bool
     let upload: UploadState?
     let today: String
     let runKinds: [RunKind]
