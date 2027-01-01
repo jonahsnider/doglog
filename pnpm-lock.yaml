@@ -256,8 +256,8 @@ importers:
         specifier: workspace:*
         version: link:../packages/dashboards
       '@hono/zod-openapi':
-        specifier: 1.7.3
-        version: 1.7.3(hono@5.0.7)(zod@4.6.7)
+        specifier: 1.8.0
+        version: 1.8.0(hono@5.0.7)(zod@4.6.7)
       '@posthog/convex':
         specifier: 3.1.1
         version: 3.1.1(@opentelemetry/api@1.9.1)(convex@1.52.0(react@19.3.1))
@@ -3165,15 +3165,15 @@ packages:
     peerDependencies:
       hono: '>=4.13.9 || ^5.0.0-0'
 
-  '@hono/zod-openapi@1.7.3':
-    resolution: {integrity: sha512-sz3KtEuEFM8jCo9Vi7HdT2RFF6hvv8ZWWQGw2ZmncU1BleLf42DlGg8H+xLdjmCFDuX706qYIVYa/r/3y9BoHA==}
+  '@hono/zod-openapi@1.8.0':
+    resolution: {integrity: sha512-/+oc0pSB2ZWgKr6hwGpZlR36Me3Cfo9BXDfLPS4klOFvXnmSUz6dXI7ZGrw9YbrzqsNydJx7+XUGm46sxrXONQ==}
     engines: {node: '>=16.0.0'}
     peerDependencies:
       hono: '>=4.13.18'
       zod: ^4.0.0
 
-  '@hono/zod-validator@0.9.3':
-    resolution: {integrity: sha512-QSFMEU++rM9Y8RYI1KWR7kvHEgC/uIRHsVDYijJ8I1VIyCz9H4nv/x6gC05WhYJeJ5340cgbS9HqD/cpxBv13Q==}
+  '@hono/zod-validator@0.9.4':
+    resolution: {integrity: sha512-mr9ihQFB1LDVUoU8+V4hR6aLuFar+1PnJ7kqz5jZTSs4PafDkM/80Bf2Vk0Z7hOi5SiILTZ4oah0L8J7FnoAzw==}
     peerDependencies:
       hono: '>=4.11.2'
       zod: ^3.25.0 || ^4.0.0
@@ -14090,15 +14090,15 @@ snapshots:
     dependencies:
       hono: 5.0.7
 
-  '@hono/zod-openapi@1.7.3(hono@5.0.7)(zod@4.6.7)':
+  '@hono/zod-openapi@1.8.0(hono@5.0.7)(zod@4.6.7)':
     dependencies:
       '@asteasolutions/zod-to-openapi': 9.3.0(zod@4.6.7)
-      '@hono/zod-validator': 0.9.3(hono@5.0.7)(zod@4.6.7)
+      '@hono/zod-validator': 0.9.4(hono@5.0.7)(zod@4.6.7)
       hono: 5.0.7
       openapi3-ts: 4.6.3
       zod: 4.6.7
 
-  '@hono/zod-validator@0.9.3(hono@5.0.7)(zod@4.6.7)':
+  '@hono/zod-validator@0.9.4(hono@5.0.7)(zod@4.6.7)':
     dependencies:
       hono: 5.0.7
       zod: 4.6.7
