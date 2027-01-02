@@ -82,18 +82,25 @@ export function connectLive(
 	let closed = false;
 	let connected = false;
 	let connectedAt = 0;
-	// Studio's clock minus the server's for the current connection
+	let sessionLead = 0;
+	const sessionTime = () => liveTime() + sessionLead;
+	// Session clock minus the server clock for this connection
 	let clockOffset = 0;
-	// When the newest value received was sent, on Studio's clock
+	// Newest sample time and how far ahead of the session clock it was on arrival
 	let newestValueAt = 0;
+	let newestLead = 0;
 
-	/** Record the value and return its timestamp on Studio's clock. */
+	/** Record the value and return its timestamp on the session clock. */
 	const recordValue = (name: string, topicType: string, value: NtValue, serverTime: number): number => {
 		// A publisher can send Unix time on a server using uptime. Use receipt time for both clocks in that case.
-		const receivedAt = liveTime();
+		const receivedAt = sessionTime();
 		const time = serverTime + clockOffset > receivedAt + maxClockLead ? receivedAt - clockOffset : serverTime;
 		// Values cached before this connection keep their original time in the recording.
 		const timestamp = Math.max(time + clockOffset, connectedAt);
+		if (!isSchemaType(topicType) && timestamp > newestValueAt) {
+			newestValueAt = timestamp;
+			newestLead = timestamp - receivedAt;
+		}
 		recording?.record({
 			type: 'value',
 			name,
@@ -244,7 +251,14 @@ export function connectLive(
 		const wasConnected = connected;
 		connected = isConnected;
 		if (connected) {
-			connectedAt = liveTime();
+			// Accelerated simulation can leave history ahead of wall time. Starting behind it would
+			// freeze the live cursor and keep widgets showing the previous connection's values.
+			if (robotCode) {
+				sessionLead = Math.max(sessionLead, (data.end ?? 0) - liveTime());
+			}
+			connectedAt = sessionTime();
+			newestValueAt = connectedAt;
+			newestLead = 0;
 			// Synced by the NT4 client before it says it's connected
 			const serverTime = nt.serverTime() ?? connectedAt;
 			clockOffset = connectedAt - serverTime;
@@ -263,9 +277,12 @@ export function connectLive(
 			}
 			recording?.record({ type: 'connected', liveTime: connectedAt, serverTime, server });
 		} else if (wasConnected && server !== 'ds') {
-			// The connection is dropped a while after the server went quiet, which is when it really dropped. That's the
-			// newest value's time while the robot sends data, and at most the idle timeout earlier otherwise.
-			const droppedAt = Math.max(connectedAt, newestValueAt, liveTime() - idleTimeout);
+			// Carry the simulator's lead through the outage so the gap keeps its duration.
+			if (robotCode && newestLead > 0) {
+				sessionLead += newestLead;
+			}
+			// The client can take up to the idle timeout to detect a dropped connection.
+			const droppedAt = Math.max(newestValueAt, sessionTime() - idleTimeout);
 			if (robotCode) {
 				clearCameraStreams();
 				clearStringChoosers();
@@ -289,7 +306,7 @@ export function connectLive(
 				if (closed || isStudioEntry(name)) {
 					return;
 				}
-				recording?.record({ type: 'announce', name, topicType: type, properties, liveTime: liveTime() });
+				recording?.record({ type: 'announce', name, topicType: type, properties, liveTime: sessionTime() });
 				if (!isSchemaType(type)) {
 					data.addEntry(name, type, undefined, topicMetadata(properties));
 					priority?.announce(name, type);
@@ -315,7 +332,7 @@ export function connectLive(
 				if (closed || isStudioEntry(name)) {
 					return;
 				}
-				recording?.record({ type: 'properties', name, update, liveTime: liveTime() });
+				recording?.record({ type: 'properties', name, update, liveTime: sessionTime() });
 				const entry = data.entries.get(name);
 				if (!entry) {
 					return;
@@ -347,7 +364,6 @@ export function connectLive(
 					return;
 				}
 				const timestamp = recordValue(name, type, value, serverTime);
-				newestValueAt = Math.max(newestValueAt, timestamp);
 
 				const entry = data.addEntry(name, type);
 				const decoded = toValue(entry, value, timestamp);
@@ -369,17 +385,18 @@ export function connectLive(
 	return () => {
 		closed = true;
 		priority?.close();
+		const stoppedAt = Math.max(newestValueAt, sessionTime());
 		if (robotCode) {
 			setLiveConnection(undefined);
 			clearCameraStreams();
 			clearStringChoosers();
 			if (connected) {
-				data.disconnect(liveTime());
+				data.disconnect(stoppedAt);
 			}
 		}
 		// Unless the session is replaced or cleared, which deletes its recording, the user disconnected
 		if (server !== 'ds') {
-			recording?.record({ type: 'status', status: 'disconnected', liveTime: liveTime(), server });
+			recording?.record({ type: 'status', status: 'disconnected', liveTime: stoppedAt, server });
 		}
 		nt.close();
 	};
