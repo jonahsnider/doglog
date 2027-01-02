@@ -8,6 +8,9 @@ import { createAtom } from '@tanstack/store';
 import { append, type Samples } from './history.ts';
 import type {
 	LifecycleEvents,
+	FieldClick,
+	FieldEvent,
+	FieldOverlayDrag,
 	FieldOverlayClick,
 	Catalog,
 	Command,
@@ -274,7 +277,12 @@ function describe(value: unknown) {
 }
 
 export type StudioEvents = Emittery<
-	LifecycleEvents & { fieldOverlayClick: FieldOverlayClick; pageChanged: PageLocation }
+	LifecycleEvents & {
+		fieldClick: FieldClick;
+		fieldOverlayDrag: FieldOverlayDrag;
+		fieldOverlayClick: FieldOverlayClick;
+		pageChanged: PageLocation;
+	}
 >;
 export const events: StudioEvents = new Emittery();
 
@@ -305,10 +313,7 @@ export function connect(connection: MessagePort, pending: Diagnostic[] = []) {
 	port.onmessage = ({
 		data,
 	}: MessageEvent<
-		| Frame
-		| { type: 'fieldOverlayClick'; click: FieldOverlayClick }
-		| { type: 'placement'; placement: Placement }
-		| { type: 'robots'; robots: readonly RobotInfo[] }
+		Frame | FieldEvent | { type: 'placement'; placement: Placement } | { type: 'robots'; robots: readonly RobotInfo[] }
 	>) => {
 		if (data.type === 'placement') {
 			place(data.placement);
@@ -316,6 +321,14 @@ export function connect(connection: MessagePort, pending: Diagnostic[] = []) {
 		}
 		if (data.type === 'robots') {
 			receivedRobots.set(immutable(data.robots));
+			return;
+		}
+		if (data.type === 'fieldClick') {
+			void events.emit('fieldClick', data.click);
+			return;
+		}
+		if (data.type === 'fieldOverlayDrag') {
+			void events.emit('fieldOverlayDrag', data.drag);
 			return;
 		}
 		if (data.type === 'fieldOverlayClick') {

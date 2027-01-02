@@ -2,7 +2,7 @@ import { useSelector } from '@tanstack/react-store';
 import { useEffect, useLayoutEffect, useMemo, useRef, type CSSProperties, type ReactNode } from 'react';
 import { snapshot } from './client.ts';
 import './widget.ts';
-import type { Entry, FieldShape, Source, TimeRange } from './protocol.ts';
+import type { Entry, FieldShape, FieldPoint, FieldOverlayDrag, Source, TimeRange } from './protocol.ts';
 import {
 	createScope,
 	sharedScope,
@@ -138,7 +138,9 @@ type ShapesProps = {
 	/** Shapes to draw on a field, in the same format as `setFieldOverlay`. Nothing is drawn if any is invalid. */
 	readonly shapes?: readonly FieldShape[] | undefined;
 	/** Called with the `id` of a shape someone clicks, if it has one. */
-	readonly onShapeClick?: ((id: string) => void) | undefined;
+	readonly onShapeClick?: ((id: string, point: FieldPoint) => void) | undefined;
+	readonly onFieldClick?: ((point: FieldPoint) => void) | undefined;
+	readonly onShapeDrag?: ((drag: Omit<FieldOverlayDrag, 'name'>) => void) | undefined;
 };
 export type WidgetProps = CommonWidgetProps &
 	EntriesProps &
@@ -173,10 +175,19 @@ export function Widget({
 	onVisibleRangeChange,
 	shapes,
 	onShapeClick,
+	onFieldClick,
+	onShapeDrag,
 	className,
 	style,
 }: WidgetProps) {
-	const latest = useLatest({ onShapeClick, onOptionsChange, onTimeChange, onVisibleRangeChange });
+	const latest = useLatest({
+		onFieldClick,
+		onShapeDrag,
+		onShapeClick,
+		onOptionsChange,
+		onTimeChange,
+		onVisibleRangeChange,
+	});
 	const bound = useSelector(
 		snapshot,
 		(s) => JSON.stringify(entries?.flatMap((entry) => bind(s, entry) ?? [])) as string | undefined,
@@ -190,8 +201,10 @@ export function Widget({
 			options: encode(options),
 			onOptionsChange: (next) => latest.current.onOptionsChange?.(next),
 			interactive,
-			shapes,
-			onShapeClick: (id) => latest.current.onShapeClick?.(id),
+			shapes: shapes ?? (onFieldClick ? [] : undefined),
+			onShapeClick: (id, point) => latest.current.onShapeClick?.(id, point),
+			onFieldClick: (point) => latest.current.onFieldClick?.(point),
+			onShapeDrag: (drag) => latest.current.onShapeDrag?.(drag),
 		},
 		{
 			time,

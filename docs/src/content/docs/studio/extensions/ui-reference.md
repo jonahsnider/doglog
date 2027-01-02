@@ -13,19 +13,19 @@ Times are in seconds from the start of the timeline.
 
 ## Widgets
 
-| Component    | Own props                                                                                                          |
-| ------------ | ------------------------------------------------------------------------------------------------------------------ |
-| `Value`      | `entry`, in place of `entries`                                                                                     |
-| `Graph`      | `angleWrap`                                                                                                        |
-| `Field`      | `view`, `season`, `coordinates`, `orientation`, `stagedGamePieces`, `fieldBorder`, `fov`, `shapes`, `onShapeClick` |
-| `Robot`      | `robot`, `view`                                                                                                    |
-| `Swerve`     | `robot`                                                                                                            |
-| `Histogram`  | None                                                                                                               |
-| `Table`      | None                                                                                                               |
-| `Console`    | None. Shows the usual console entries when `entries` is left out.                                                  |
-| `Controller` | `controller`, `layout`, `axisValues`. Doesn't take `entries`.                                                      |
-| `Leds`       | `columns`, `order`, `start`, `serpentine`                                                                          |
-| `Widget`     | `type`, one of the names above in lowercase, and `options`, an object with that widget's own props                 |
+| Component    | Own props                                                                                                                                         |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Value`      | `entry`, in place of `entries`                                                                                                                    |
+| `Graph`      | `angleWrap`                                                                                                                                       |
+| `Field`      | `view`, `season`, `coordinates`, `orientation`, `stagedGamePieces`, `fieldBorder`, `fov`, `shapes`, `onFieldClick`, `onShapeClick`, `onShapeDrag` |
+| `Robot`      | `robot`, `view`                                                                                                                                   |
+| `Swerve`     | `robot`                                                                                                                                           |
+| `Histogram`  | None                                                                                                                                              |
+| `Table`      | None                                                                                                                                              |
+| `Console`    | None. Shows the usual console entries when `entries` is left out.                                                                                 |
+| `Controller` | `controller`, `layout`, `axisValues`. Doesn't take `entries`.                                                                                     |
+| `Leds`       | `columns`, `order`, `start`, `serpentine`                                                                                                         |
+| `Widget`     | `type`, one of the names above in lowercase, and `options`, an object with that widget's own props                                                |
 
 `Field`, `Robot` and `Swerve` show the robot the user picked last in Studio unless you name one. A robot's legend lists the entries that move its parts.
 
@@ -71,7 +71,7 @@ An entry only takes the roles its type supports.
 
 ### Shapes
 
-`Field` draws `shapes` in its 2D and 3D views. They have the same format as [field overlays](/studio/extensions/reference#field-overlays), so you can pass the same array to both. If any shape is invalid, the field draws none of them. Clicking a shape with an `id` calls `onShapeClick(id)`.
+`Field` draws `shapes` in its 2D and 3D views. They have the same format as [field overlays](/studio/extensions/reference#field-overlays), so you can pass the same array to both. If any shape is invalid, the field draws none of them. Clicking the field outside an interactive shape calls `onFieldClick({ x, y })`. Clicking a shape with an `id` calls `onShapeClick(id, { x, y })`. Dragging a shape with an `id` and `draggable: true` calls `onShapeDrag({ id, x, y, phase })`. Positions use the field's coordinates in meters. Update `shapes` to move the shape.
 
 ```jsx
 <Field

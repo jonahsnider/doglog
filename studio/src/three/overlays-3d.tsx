@@ -2,7 +2,7 @@ import { Line } from '@react-three/drei';
 import { useThree } from '@react-three/fiber';
 import { useEffect } from 'react';
 import { CanvasTexture, ConeGeometry, DoubleSide, Quaternion, Shape, Vector3 } from 'three';
-import { type Drawing, hasOverlays, useFieldOverlays } from '@/widgets/field/overlays';
+import { type Drawing, type ShapePress, hasOverlays, useFieldOverlays } from '@/widgets/field/overlays';
 import type { FieldCoordinates, FieldSize } from '@/widgets/field/geometry';
 import type { FieldPoint, FieldShape } from '../../../packages/extension-sdk/src/protocol';
 import { coordinatesMatrix, floorOffset } from './field-poses';
@@ -127,9 +127,19 @@ function geometry(shape: FieldShape, color: string, extensionId: string) {
 			return null;
 	}
 }
-function OverlayShape({ drawing, accent, interactive }: { drawing: Drawing; accent: string; interactive: boolean }) {
+function OverlayShape({
+	drawing,
+	accent,
+	interactive,
+	press,
+}: {
+	drawing: Drawing;
+	press: ShapePress;
+	accent: string;
+	interactive: boolean;
+}) {
 	const element = useThree((state) => state.gl.domElement);
-	const { shape, click, extensionId } = drawing;
+	const { shape, target, extensionId } = drawing;
 	const description = interactive ? shape.description : undefined;
 	useEffect(
 		() => () => {
@@ -141,12 +151,15 @@ function OverlayShape({ drawing, accent, interactive }: { drawing: Drawing; acce
 	);
 	return (
 		<group
-			onClick={
-				interactive && click
+			onPointerDown={
+				interactive && target
 					? (event) => {
-							if (event.delta <= 3) {
+							if (event.button === 0 && event.isPrimary) {
 								event.stopPropagation();
-								click();
+								if (target.drag) {
+									element.setPointerCapture(event.pointerId);
+								}
+								press(event.nativeEvent, target, event.point);
 							}
 						}
 					: undefined
@@ -178,19 +191,20 @@ type OverlaysProps = {
 	size: FieldSize;
 	coordinates: FieldCoordinates;
 	interactive: boolean;
+	press: ShapePress;
 };
 
 export function Overlays3d(props: OverlaysProps) {
 	return hasOverlays(props.value) ? <SelectedOverlays {...props} /> : null;
 }
 
-function SelectedOverlays({ value, time, size, coordinates, interactive }: OverlaysProps) {
+function SelectedOverlays({ value, time, size, coordinates, interactive, press }: OverlaysProps) {
 	const drawings = useFieldOverlays(value, time);
 	const accent = useThemeColor('var(--color-accent)');
 	return (
 		<group matrix={coordinatesMatrix(coordinates, size)} matrixAutoUpdate={false}>
 			{drawings.map((drawing) => (
-				<OverlayShape key={drawing.key} drawing={drawing} accent={accent} interactive={interactive} />
+				<OverlayShape key={drawing.key} drawing={drawing} accent={accent} press={press} interactive={interactive} />
 			))}
 		</group>
 	);

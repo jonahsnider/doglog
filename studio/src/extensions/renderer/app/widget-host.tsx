@@ -9,6 +9,7 @@ import { findShownEntry } from '@/data/computed-entry';
 import { type Source, sourceData, sourceId, useSources, visibleSources } from '@/data/source-store';
 import { type WidgetBindings, WidgetBindingsContext } from '@/entries/drag';
 import { shortSourceLabel } from '@/sidebar/source-labels';
+import type { FieldEvent } from '../../../../../packages/extension-sdk/src/protocol';
 import { createFieldOverlays, fieldOverlayKey, fieldShape } from '@/extensions/field-overlays';
 import { extensionSeasons } from '@/widgets/field/seasons';
 import { fieldRoleChoices } from '@/widgets/field/game-pieces';
@@ -71,14 +72,30 @@ const unavailable = () => undefined;
 const shapesSchema = z.array(fieldShape);
 
 /** Draws an embedded field's shapes as an overlay only it shows, and returns its Field overlays option */
-function useShapes(id: string, owner: string, { shapes, onShapeClick }: WidgetHostProps): string | undefined {
-	const click = useEffectEvent((shape: string) => onShapeClick?.(shape));
+function useShapes(
+	id: string,
+	owner: string,
+	{ shapes, onShapeClick, onFieldClick, onShapeDrag }: WidgetHostProps,
+): string | undefined {
+	const send = useEffectEvent((event: FieldEvent) => {
+		if (event.type === 'fieldOverlayDrag') {
+			const { id: shapeId, x, y, phase } = event.drag;
+			onShapeDrag?.({ id: shapeId, x, y, phase });
+		} else {
+			const { x, y } = event.click;
+			if (event.type === 'fieldClick') {
+				onFieldClick?.({ x, y });
+			} else {
+				onShapeClick?.(event.click.id, { x, y });
+			}
+		}
+	});
 	// Extensions usually write shapes inline, so compare what they say
 	const key = shapes && JSON.stringify(shapes);
 	// Kept while the shapes change, so each one stays mounted, ex. a model that moves during playback
 	const overlays = useRef<ReturnType<typeof createFieldOverlays>>(undefined);
 	useEffect(() => {
-		const created = createFieldOverlays(owner, (event) => click(event.id));
+		const created = createFieldOverlays(owner, (event) => send(event));
 		overlays.current = created;
 		return created.dispose;
 	}, [owner]);

@@ -1,13 +1,14 @@
 import { createAtom } from '@tanstack/store';
 import * as z from 'zod';
 import type { DataSet } from '@/data/data-set';
-import type { FieldShape, FieldOverlayClick } from '../../../packages/extension-sdk/src/protocol';
+import type { FieldShape, FieldEvent } from '../../../packages/extension-sdk/src/protocol';
 import { assetPath, optionColor } from './manifest';
 import type { Extension } from './manager';
 
 const point = z.object({ x: z.number(), y: z.number(), z: z.number().optional() });
 const style = {
 	id: z.string().min(1).optional(),
+	draggable: z.boolean().optional(),
 	description: z.string().optional(),
 	color: optionColor.optional(),
 	opacity: z.number().min(0).max(1).optional(),
@@ -41,7 +42,7 @@ export function fieldOverlayKey(extensionId: string, name: string) {
 type Frame = { time: number; shapes: readonly FieldShape[] };
 type Content =
 	| { data: DataSet; origin: number; frames: readonly Frame[] }
-	| { data: undefined; shapes: readonly FieldShape[]; click: (event: FieldOverlayClick) => void };
+	| { data: undefined; shapes: readonly FieldShape[]; send: (event: FieldEvent) => void };
 
 export type Overlay = {
 	owner: number;
@@ -77,11 +78,11 @@ export function createProcessorOverlays(extension: Extension) {
 		dispose: owner.dispose,
 	};
 }
-export function createFieldOverlays(extensionId: string, click: (event: FieldOverlayClick) => void) {
+export function createFieldOverlays(extensionId: string, send: (event: FieldEvent) => void) {
 	const owner = createOwner(extensionId);
 	return {
 		set(name: string, shapes: readonly FieldShape[]) {
-			owner.set(name, { data: undefined, shapes, click });
+			owner.set(name, { data: undefined, shapes, send });
 		},
 		dispose: owner.dispose,
 	};

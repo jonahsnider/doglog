@@ -1,7 +1,7 @@
 // What the UI entry and Studio's widget code agree on. Studio implements it, and sends the code when a page first shows
 // one of its widgets, so extensions only bundle this.
 import { loadRobotModel, openRendererPort, robots } from './client.ts';
-import type { Entry, FieldShape, TimeRange } from './protocol.ts';
+import type { Entry, FieldShape, FieldPoint, FieldOverlayDrag, TimeRange } from './protocol.ts';
 import type { RobotInfo, RobotModel } from './robots.ts';
 
 /** An entry a widget shows. Without a `source`, it's shown from every visible one. */
@@ -44,7 +44,9 @@ export type RendererProps = {
 		readonly interactive?: boolean | undefined;
 		/** What a field draws over itself */
 		readonly shapes?: readonly FieldShape[] | undefined;
-		readonly onShapeClick?: ((id: string) => void) | undefined;
+		readonly onShapeClick?: ((id: string, point: FieldPoint) => void) | undefined;
+		readonly onFieldClick?: ((point: FieldPoint) => void) | undefined;
+		readonly onShapeDrag?: ((drag: Omit<FieldOverlayDrag, 'name'>) => void) | undefined;
 	};
 	entryIcon: { readonly type: string };
 	valueDisplay: { readonly entry: SourceEntry | undefined; readonly time?: number | undefined };

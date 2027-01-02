@@ -33,6 +33,8 @@ export type TimelineAnnotation = {
 export type FieldPoint = { readonly x: number; readonly y: number; readonly z?: number | undefined };
 export type FieldShape = {
 	readonly id?: string | undefined;
+	/** Report pointer positions while dragging this shape. Requires an id. */
+	readonly draggable?: boolean | undefined;
 	readonly description?: string | undefined;
 	readonly color?: string | undefined;
 	readonly opacity?: number | undefined;
@@ -125,7 +127,14 @@ export type NotifyOptions = {
 	/** A button that opens one of the extension's pages. */
 	readonly action?: (PageTarget & { readonly label: string }) | undefined;
 };
-export type FieldOverlayClick = { readonly name: string; readonly id: string };
+/** Pointer position in meters using the field widget's coordinate convention. */
+export type FieldClick = { readonly name: string; readonly x: number; readonly y: number };
+export type FieldOverlayClick = FieldClick & { readonly id: string };
+export type FieldOverlayDrag = FieldOverlayClick & { readonly phase: 'start' | 'move' | 'end' | 'cancel' };
+export type FieldEvent =
+	| { type: 'fieldOverlayClick'; click: FieldOverlayClick }
+	| { type: 'fieldClick'; click: FieldClick }
+	| { type: 'fieldOverlayDrag'; drag: FieldOverlayDrag };
 export type Timeline = {
 	readonly time: number | undefined;
 	readonly hover: number | undefined;

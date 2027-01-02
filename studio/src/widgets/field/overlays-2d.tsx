@@ -1,5 +1,5 @@
 import { placeAt, svgPoints } from './geometry';
-import { hasOverlays, useFieldOverlays } from './overlays';
+import { hasOverlays, useFieldOverlays, type ShapePress } from './overlays';
 import type { FieldShape } from '../../../../packages/extension-sdk/src/protocol';
 
 function geometry(shape: FieldShape, labelAngle: number) {
@@ -66,14 +66,15 @@ type OverlaysProps = {
 	time: number | undefined;
 	labelAngle: number;
 	interactive: boolean;
+	press: ShapePress;
 };
 
 export function Overlays2d(props: OverlaysProps) {
 	return hasOverlays(props.value) ? <SelectedOverlays {...props} /> : null;
 }
 
-function SelectedOverlays({ value, time, labelAngle, interactive }: OverlaysProps) {
-	return useFieldOverlays(value, time).map(({ key, shape, click }) => (
+function SelectedOverlays({ value, time, labelAngle, interactive, press }: OverlaysProps) {
+	return useFieldOverlays(value, time).map(({ key, shape, target }) => (
 		<g
 			key={key}
 			color={shape.color ?? 'var(--color-accent)'}
@@ -81,18 +82,19 @@ function SelectedOverlays({ value, time, labelAngle, interactive }: OverlaysProp
 			strokeWidth={0.05}
 			fill="none"
 			opacity={shape.opacity}
-			pointerEvents={interactive && (click || shape.description !== undefined) ? 'visiblePainted' : 'none'}
-			cursor={click ? 'pointer' : undefined}
+			pointerEvents={interactive && (target || shape.description !== undefined) ? 'visiblePainted' : 'none'}
+			cursor={target ? 'pointer' : undefined}
 			onPointerDown={
-				interactive && click
+				interactive && target
 					? (event) => {
 							if (event.button === 0) {
 								event.stopPropagation();
+								event.currentTarget.ownerSVGElement?.setPointerCapture(event.pointerId);
+								press(event.nativeEvent, target);
 							}
 						}
 					: undefined
 			}
-			onClick={interactive ? click : undefined}
 		>
 			{shape.description !== undefined && <title>{shape.description}</title>}
 			{geometry(shape, labelAngle)}

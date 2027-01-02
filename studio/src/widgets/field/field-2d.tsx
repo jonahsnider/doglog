@@ -4,12 +4,12 @@ import * as stylex from '@stylexjs/stylex';
 import { useFieldTools } from './use-field-tools';
 import { type PointerEvent, useEffect, useEffectEvent, useId, useImperativeHandle, useState } from 'react';
 import { type Entry, useDataVersion } from '@/data/data-store';
+import { useOverlayGestures } from './overlays';
 import { Overlays2d } from './overlays-2d';
 import { useCursorTime, usePlaying } from '@/timeline/timeline';
 import { fieldValueAt } from '@/widgets/field/data';
 import type { Field2dProps } from '@/widgets/field/field';
 import {
-	type FieldCoordinates,
 	type FieldPoint,
 	xAxisAngle,
 	coordinatesTransform,
@@ -66,23 +66,15 @@ const styles = stylex.create({
 /** Milliseconds after a field appears in 2D that its 3D view starts loading, so it doesn't slow down opening the log */
 const preloadDelay = 2000;
 
-export function Field2d({
-	annotations,
-	bindings,
-	options,
-	paneId,
-	season,
-	viewToggle,
-	pointerIn,
-	topView,
-}: Field2dProps) {
+export function Field2d(props: Field2dProps) {
+	const { annotations, bindings, options, paneId, season, viewToggle, pointerIn, topView } = props;
 	// three.js and the field's model load in the background, so switching to 3D doesn't wait for them
 	useEffect(() => {
 		const timeout = setTimeout(() => preloadField3d(season), preloadDelay);
 		return () => clearTimeout(timeout);
 	}, [season]);
 	const { image, gamePieces, pending } = useFieldImages(season, options['stagedGamePieces'] !== 'hidden');
-	const coordinates: FieldCoordinates = options['coordinates'] === 'center' ? 'center' : 'blue-wall';
+
 	const field = orientedField(options['orientation'], season);
 	const { bounds, vertical } = field;
 	const time = useCursorTime();
@@ -109,6 +101,8 @@ export function Field2d({
 		const toContent = contentPointAt();
 		return (event: Pick<PointerEvent, 'clientX' | 'clientY'>) => field.fromSvg(toContent(event));
 	};
+	const gestures = useOverlayGestures(props, (event) => projectPointer()(event));
+	const { coordinates } = gestures;
 	const restorePointer = useEffectEvent(() => {
 		const point = pointerIn(boxRef.current);
 		if (point) {
@@ -199,9 +193,11 @@ export function Field2d({
 							: styles.measuring,
 				)}
 				{...controls.handlers}
+				{...gestures.handlers}
 				onPointerDown={(event) => {
 					// Middle-dragging pans even while a tool uses plain drags
 					if (event.button === 1 || (event.button === 0 && tool === undefined)) {
+						gestures.start(event);
 						startPan(event);
 						return;
 					}
@@ -258,6 +254,7 @@ export function Field2d({
 										value={options['overlays']}
 										time={time}
 										labelAngle={xAxisAngle(field, coordinates)}
+										press={gestures.press}
 										interactive={!tool}
 									/>
 								</g>

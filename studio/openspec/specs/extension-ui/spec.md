@@ -59,7 +59,12 @@ An extension SHALL be able to draw the shapes of field overlays on a field it sh
 - **GIVEN** a widget that shows two fields and passes shapes to one
 - **THEN** only that field shows them, in 2D and 3D
 - **WHEN** the user clicks a shape with an ID and a time to seek to
-- **THEN** the extension gets the ID and the timeline seeks to the time
+- **THEN** the extension gets the ID and position in meters and the timeline seeks to the time
+
+#### Scenario: Draw a path on an embedded field
+
+- **WHEN** the user clicks empty space on the field and drags a waypoint with an ID and `draggable: true`
+- **THEN** only that field's callbacks receive the click position and the waypoint's ID, drag phases and positions in field meters
 
 #### Scenario: Show the extension's own field
 

@@ -18,6 +18,12 @@ test('automatic handshake accepts the parent port and flushes early diagnostics 
 		const stop = studio.events.on('fieldOverlayClick', ({ data }) => {
 			clicks.push(data);
 		});
+		const stopField = studio.events.on('fieldClick', ({ data }) => {
+			clicks.push(data);
+		});
+		const stopDrag = studio.events.on('fieldOverlayDrag', ({ data }) => {
+			clicks.push(data);
+		});
 		const entry = {
 			id: 'speed',
 			name: '/speed',
@@ -38,7 +44,13 @@ test('automatic handshake accepts the parent port and flushes early diagnostics 
 		connect(child);
 		connect(parent);
 		port1.postMessage({ type: 'fieldOverlayClick', click: { name: 'Shots', id: 'first' } });
-		await vi.waitFor(() => expect(clicks).toEqual([{ name: 'Shots', id: 'first' }]));
+		const click = { name: 'Shots', x: 3.2, y: -1 };
+		const drag = { ...click, id: 'first', phase: 'move' };
+		port1.postMessage({ type: 'fieldClick', click });
+		port1.postMessage({ type: 'fieldOverlayDrag', drag });
+		await vi.waitFor(() => expect(clicks).toEqual([{ name: 'Shots', id: 'first' }, click, drag]));
+		stopField();
+		stopDrag();
 		stop();
 		console.error('after ready');
 		child.dispatchEvent(Object.assign(new Event('unhandledrejection'), { reason: 'crashed' }));

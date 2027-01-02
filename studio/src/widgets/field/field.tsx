@@ -40,7 +40,7 @@ const viewShortcuts = { '2d': '2', '3d': '3' } as const;
 
 type ClientPoint = Pick<PointerEvent, 'clientX' | 'clientY'>;
 export type PointerInField = (element: Element) => ClientPoint | undefined;
-type FieldViewProps = WidgetProps & {
+export type FieldViewProps = WidgetProps & {
 	season: FieldSeason;
 	annotations: Annotations;
 	viewToggle: ReactNode;

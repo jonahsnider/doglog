@@ -98,7 +98,7 @@ export default defineBackground((initial) => {
 });
 ```
 
-The initial snapshot includes all open `sources`, `liveConnected`, the active `dashboardId` (or `undefined`) and `playback`. Register listeners before awaiting other work. In background workers, `studio.events` delivers subsequent lifecycle changes alongside field overlay clicks. Each listener receives an event with a `data` property.
+The initial snapshot includes all open `sources`, `liveConnected`, the active `dashboardId` (or `undefined`) and `playback`. Register listeners before awaiting other work. In background workers, `studio.events` delivers subsequent lifecycle changes alongside field clicks and drags. Each listener receives an event with a `data` property.
 
 | Event                               | Data                                                                        |
 | ----------------------------------- | --------------------------------------------------------------------------- |
@@ -554,14 +554,14 @@ Widgets and background workers use the timeline clock. Processors use seconds fr
 
 In a field widget, **Widget options → Field overlays** selects which overlays that widget shows in its 2D and 3D views. Overlays stay hidden until selected. To select them through the [dashboard API](#dashboard-operations), set the field widget's `overlays` option to a JSON array string of keys such as `["example.drive:Shots"]`. Each key is the extension ID, a colon and the overlay name.
 
-`setFieldOverlay(name, shapes)` replaces the shapes the calling widget or background worker published under that name. Pass an empty array to clear them. Studio ignores the whole call if any shape is invalid. `events.on('fieldOverlayClick', listener)` returns an unsubscribe function. The reactive API exposes `studio.setFieldOverlay` and `studio.events`.
+`setFieldOverlay(name, shapes)` replaces the shapes the calling widget or background worker published under that name. Pass an empty array to clear them. Studio ignores the whole call if any shape is invalid. `events.on(event, listener)` returns an unsubscribe function. The reactive API exposes `studio.setFieldOverlay` and `studio.events`.
 
 ```ts
 setFieldOverlay('Shots', [
 	{ type: 'point', center: { x: 4, y: 2 }, id: 'shot-1', description: 'First shot', seekTime: 12.4 },
 	{ type: 'model', path: 'assets/piece.glb', position: { x: 5, y: 2, z: 1.2 }, yaw: 0.5 },
 ]);
-const unsubscribe = events.on('fieldOverlayClick', ({ data }) => console.log(data.name, data.id));
+const unsubscribe = events.on('fieldOverlayClick', ({ data }) => console.log(data.name, data.id, data.x, data.y));
 ```
 
 Processors declare names in `fieldOverlays` and call `emitOverlay(name, shapes)` to publish frames. The field shows the last frame at or before the cursor for each visible source.
@@ -576,7 +576,13 @@ A `FieldPoint` has `x`, `y` and optional elevation `z` in meters, using the fiel
 | `text`            | `position` and `text`.                                                                                                                                                                                                 |
 | `model`           | `position` and a package-relative `path` to a self-contained GLB. Optional `scale` defaults to 1. Optional `yaw`, `pitch` and `roll` use radians and default to zero. The 2D view shows a position and heading marker. |
 
-Optional fields include `opacity` from 0 to 1, a `#RRGGBB` `color` for text, geometry and 2D model markers, and a hover `description`. On click, `seekTime` seeks to a nonnegative time in seconds from the timeline start for widgets and background workers or the source start for processors. Clicking a shape with an `id` also sends the overlay name and ID to the click listeners of the widget or background worker that published it. Processors receive no clicks.
+Optional fields include `opacity` from 0 to 1, a `#RRGGBB` `color` for text, geometry and 2D model markers, and a hover `description`. On click, `seekTime` seeks to a nonnegative time in seconds from the timeline start for widgets and background workers or the source start for processors. Processors receive no pointer events.
+
+In both views, `x` and `y` give the pointer position in meters using the field's coordinate convention. The 3D view projects the pointer onto the field floor.
+
+- `fieldClick` sends `{ name, x, y }` to each selected overlay's publisher when the user clicks the field outside an interactive shape. Publish an empty array to receive the first click before drawing any shapes. Studio waits 350 ms before reporting the click so a double-click can reset the view.
+- `fieldOverlayClick` sends `{ name, id, x, y }` only to the publisher of the clicked shape. The shape must have an `id`.
+- `fieldOverlayDrag` sends `{ name, id, x, y, phase }` only for shapes with an `id` and `draggable: true`. The phases are `start`, `move` and either `end` or `cancel`. A drag skips clicks and seeks. Call `setFieldOverlay` with updated shapes to move a point or redraw a path.
 
 These overlays only show on the field widgets in dashboards. To draw on a field in your own widget, pass the shapes to [`Field`](/studio/extensions/ui-reference#shapes).
 

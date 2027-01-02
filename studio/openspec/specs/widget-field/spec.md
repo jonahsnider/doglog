@@ -1299,9 +1299,19 @@ On web and desktop, each field widget SHALL let users select named overlays in W
 - **THEN** it replaces only that instance's previous shapes for the name
 - **AND** unloading the instance removes its drawings
 
+#### Scenario: Place and drag a waypoint
+
+- **GIVEN** a widget or background worker has published a selected overlay, even an empty one
+- **WHEN** the user clicks the field outside an interactive shape in 2D or 3D
+- **THEN** each selected non-processor overlay's publisher receives its name and the field position in meters using the widget's coordinate convention
+- **WHEN** the user drags a shape with an ID and `draggable: true`
+- **THEN** only its publisher receives the name, ID and pointer position at drag start, during movement and on release or cancellation
+- **AND** the drag does not click, seek, pan or orbit, even if the publisher redraws the overlay
+- **AND** camera gestures and annotation tools do not send field clicks
+
 #### Scenario: Draw and inspect shapes
 
 - **WHEN** an extension supplies points, circles, lines, arrows, paths, polygons, text or bundled GLB model instances
 - **THEN** the field uses its coordinate convention, orientation and view to display them in meters, with elevation in 3D
 - **AND** each model instance has its own pose, scale and opacity, with a position and heading marker in 2D
-- **AND** hovering shows the optional description and clicking seeks to the optional target and reports a widget shape's ID to its publisher
+- **AND** hovering shows the optional description and clicking seeks to the optional target and reports a widget or background worker shape's ID and field position in meters to its publisher

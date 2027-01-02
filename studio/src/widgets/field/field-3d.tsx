@@ -9,6 +9,7 @@ import * as stylex from '@stylexjs/stylex';
 import { useDataVersion } from '@/data/data-store';
 import { FittedEntryName } from '@/entries/fitted-entry-name';
 import { useWidgetMenu } from '@/panes/widget-menu';
+import { useOverlayGestures } from './overlays';
 import { Overlays3d } from '@/three/overlays-3d';
 import { FieldDrawings, type FieldDrawingProps } from '@/three/field-drawings';
 import { FloorPointer, type FloorProjection, SeasonField } from '@/three/field-scene';
@@ -17,7 +18,6 @@ import { Scene3d, type Scene3dHandle } from '@/three/scene';
 import { useCursorTime, usePlaying } from '@/timeline/timeline';
 import { setCameraMatch, useRevealedCameraMatch } from '@/widgets/field/camera-match';
 import type { Field3dProps } from '@/widgets/field/field';
-import type { FieldCoordinates } from '@/widgets/field/geometry';
 import { fieldValueAt } from '@/widgets/field/data';
 import { UnavailableNote } from '@/widgets/field/image';
 import { fieldLegendItems, usePartGroups } from '@/widgets/field/legend-items';
@@ -74,7 +74,6 @@ export function Field3d(props: Field3dProps) {
 	// Switching from 2D waits for the model, instead of swapping the 2D view for the field's outline while it loads
 	const [fieldReady, setFieldReady] = useState(false);
 	const field = sceneField(options, season);
-	const coordinates: FieldCoordinates = options['coordinates'] === 'center' ? 'center' : 'blue-wall';
 	const mechanisms = useMechanisms(bindings);
 	const projects = useRobotProjects();
 	// Every option has a value, empty when a text option isn't set
@@ -90,6 +89,8 @@ export function Field3d(props: Field3dProps) {
 	/** The robot under the pointer, so its binding can be removed by middle-clicking it or from the context menu */
 	const [pointed, setPointed] = useState<string>();
 	const projectFloor = useRef<FloorProjection>(null);
+	const gestures = useOverlayGestures(props, (event) => projectFloor.current?.()(event));
+	const { coordinates } = gestures;
 	const [projection, setProjection] = useState<FieldProjection>({ project: () => undefined, pick: () => undefined });
 	const valueOf = (binding: WidgetBinding) =>
 		binding.hidden || binding.entry === undefined || time === undefined
@@ -174,6 +175,7 @@ export function Field3d(props: Field3dProps) {
 			...followMenuItems(binding),
 		],
 	}));
+
 	const followBadge = stylex.props(
 		followMarker,
 		followStyles.badge,
@@ -191,8 +193,10 @@ export function Field3d(props: Field3dProps) {
 				{...controls.handlers}
 				onPointerDownCapture={(event) => {
 					controls.handlers.onPointerDownCapture?.(event);
+					gestures.start(event);
 					tools.start(event);
 				}}
+				{...gestures.handlers}
 				onPointerMove={tools.move}
 				onPointerUp={tools.finish}
 				onPointerCancel={tools.cancel}
@@ -200,11 +204,6 @@ export function Field3d(props: Field3dProps) {
 				onPointerLeave={() => {
 					tools.leave();
 					movePointer(undefined);
-				}}
-				onDoubleClickCapture={(event) => {
-					if (annotations.tool) {
-						event.stopPropagation();
-					}
 				}}
 				style={
 					cameraMatch && {
@@ -232,6 +231,7 @@ export function Field3d(props: Field3dProps) {
 						time={time}
 						coordinates={coordinates}
 						size={season}
+						press={gestures.press}
 						interactive={!annotations.tool}
 					/>
 					{annotations.tool && <FieldProjector key={season.id} size={season} onChange={setProjection} />}

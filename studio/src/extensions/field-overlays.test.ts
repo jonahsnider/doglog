@@ -28,6 +28,12 @@ test('a producer replaces and removes only its own shapes', () => {
 		b.dispose();
 	}
 });
+test('waypoints keep their drag and seek settings across the extension boundary', () => {
+	const waypoint = { ...point, id: 'first', draggable: true, seekTime: 2 };
+	expect(fieldShape.parse(waypoint)).toEqual(waypoint);
+	expect(fieldShape.safeParse({ ...waypoint, draggable: 'false' }).success).toBe(false);
+});
+
 test('GLB paths stay inside the package and geometry must be finite', () => {
 	const model = { type: 'model', position: { x: 1, y: 2, z: 0.5 }, scale: 2 };
 	expect(fieldShape.safeParse({ ...model, path: 'assets/piece.glb' }).success).toBe(true);

@@ -61,7 +61,7 @@ export function connectBridge(
 	const renderers: { refresh: () => void; dispose: () => void }[] = [];
 	let stopRobots: (() => void) | undefined;
 	const annotations = createAnnotations(extension.manifest);
-	const overlays = createFieldOverlays(extensionId, (click) => port.postMessage({ type: 'fieldOverlayClick', click }));
+	const overlays = createFieldOverlays(extensionId, (event) => port.postMessage(event));
 	let variables: ReadonlyMap<string, unknown> | undefined;
 	let pending: number | undefined;
 	let visible = !target;
