@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.3.0](https://github.com/jonahsnider/doglog/compare/doglog-studio-extension-v1.2.0...doglog-studio-extension-v1.3.0) (2027-01-02)
+
+
+### Features
+
+* **studio:** let extension commands offer a choice of variations ([e82c55c](https://github.com/jonahsnider/doglog/commit/e82c55c5d2e0da74235b49d1b37f803df36608db))
+* **studio:** let extensions launch simulators and agents and extensions watch them ([2cefa9b](https://github.com/jonahsnider/doglog/commit/2cefa9b7c708fc675eb2083afcae34795177c483))
+* **studio:** report field clicks and overlay drags to extensions ([cde46b2](https://github.com/jonahsnider/doglog/commit/cde46b299b40b0190cc59aff727afc8861237be4))
+
 ## [1.2.0](https://github.com/jonahsnider/doglog/compare/doglog-studio-extension-v1.1.0...doglog-studio-extension-v1.2.0) (2027-01-02)
 
 
