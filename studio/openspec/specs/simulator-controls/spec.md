@@ -552,6 +552,12 @@ For a Gradle root that declares GradleRIO without applying it, Studio SHALL look
 - **WHEN** the user chooses Start simulator, picks one of the two robots and accepts the changes
 - **THEN** only that robot's build file changes and only its simulation starts
 
+#### Scenario: A robot in a mapped folder
+
+- **GIVEN** a build that includes `comp` and sets `project(':comp').projectDir = file('robots/competition')` in `settings.gradle`
+- **WHEN** the user starts `comp` and accepts the changes
+- **THEN** Studio updates only `robots/competition/build.gradle` and runs the root wrapper with the task qualified by `:comp`
+
 ### Requirement: Which project F5 runs
 
 When Studio is not running a simulation, F5 SHALL run the project last started, or the only project, and otherwise ask which one in the command palette, which lists the project last started first. Without any project, F5 MUST ask for the robot code's folder, add it (see the widget-robot spec's [starter robot config](../widget-robot/spec.md#requirement-starter-robot-config)), then start its simulation.

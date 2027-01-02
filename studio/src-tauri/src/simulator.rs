@@ -121,6 +121,8 @@ pub struct SimulationTarget {
     module: Option<String>,
     changes: Vec<&'static str>,
     #[serde(skip)]
+    build_file: PathBuf,
+    #[serde(skip)]
     changed: String,
     #[serde(skip)]
     task: String,
@@ -128,7 +130,21 @@ pub struct SimulationTarget {
     year: Option<u32>,
 }
 
-fn simulation_target(text: &str, module: Option<String>, root_year: Option<u32>) -> Option<SimulationTarget> {
+impl SimulationTarget {
+    fn apply_changes(&self) -> Result<(), String> {
+        if !self.changes.is_empty() {
+            std::fs::write(&self.build_file, &self.changed).map_err(|error| error.to_string())?;
+        }
+        Ok(())
+    }
+}
+
+fn simulation_target(
+    build_file: PathBuf,
+    text: &str,
+    module: Option<String>,
+    root_year: Option<u32>,
+) -> Option<SimulationTarget> {
     let applies_plugin = text.lines().any(|line| {
         let line = line.trim_start();
         (line.starts_with("id") || line.starts_with("apply plugin"))
@@ -147,12 +163,98 @@ fn simulation_target(text: &str, module: Option<String>, root_year: Option<u32>)
             .map_or_else(|| task.to_owned(), |name| format!(":{name}:{task}")),
         module,
         changes,
+        build_file,
         changed,
         year,
     })
 }
 
-/// Literal includes in a Gradle settings file, with each module in its own folder.
+/// A commented-out include or projectDir must never select a build file for editing.
+fn settings_code(settings: &str) -> String {
+    let mut code = String::new();
+    let mut chars = settings.chars().peekable();
+    while let Some(c) = chars.next() {
+        match c {
+            '/' if chars.next_if_eq(&'/').is_some() => {
+                chars.find(|&c| c == '\n');
+                code.push('\n');
+            }
+            '/' if chars.next_if_eq(&'*').is_some() => {
+                while chars.find(|&c| c == '*').is_some() {
+                    if chars.next_if_eq(&'/').is_some() {
+                        break;
+                    }
+                }
+                code.push(' ');
+            }
+            '\'' | '"' => {
+                code.push(c);
+                while let Some(next) = chars.next() {
+                    code.push(next);
+                    if next == c {
+                        break;
+                    }
+                    if next == '\\' {
+                        code.extend(chars.next());
+                    }
+                }
+            }
+            _ => code.push(c),
+        }
+    }
+    code
+}
+
+fn literal(value: &str) -> Option<&str> {
+    let quote = value.chars().next()?;
+    let text = value.strip_prefix(quote)?.strip_suffix(quote)?;
+    (matches!(quote, '\'' | '"') && !text.contains([quote, '$', '\\'])).then_some(text)
+}
+
+/// Resolve literal projectDir assignments without running the project's settings script.
+fn module_build_file(root: &Path, settings: &str, name: &str) -> Option<PathBuf> {
+    let mapping = settings.lines().rev().find_map(|line| {
+        let (left, right) = line.trim().strip_prefix("project")?.split_once('=')?;
+        let project = left.trim().strip_suffix("projectDir")?.trim_end().strip_suffix('.')?;
+        let module = literal(project.trim().strip_prefix('(')?.strip_suffix(')')?.trim())?;
+        (module.trim_start_matches(':') == name).then_some(right)
+    });
+    let directory = if let Some(value) = mapping {
+        let value = value.trim().trim_end_matches(';').trim_end();
+        let (function, args) = value.strip_suffix(')')?.split_once('(')?;
+        let path = match function.trim() {
+            "file" => args,
+            "new File" => {
+                let (base, path) = args.split_once(',')?;
+                if !matches!(base.trim(), "rootDir" | "settingsDir") {
+                    return None;
+                }
+                path
+            }
+            _ => return None,
+        };
+        literal(path.trim())?
+    } else {
+        name
+    };
+
+    // Setup can write this file. Stay inside the project and reject symlinks at every level.
+    let mut folder = root.to_owned();
+    for component in Path::new(directory).components() {
+        match component {
+            std::path::Component::CurDir => continue,
+            std::path::Component::Normal(part) => folder.push(part),
+            _ => return None,
+        }
+        if folder.is_symlink() {
+            return None;
+        }
+    }
+    let file = folder.join("build.gradle");
+    (folder != root && !file.is_symlink()).then_some(file)
+}
+
+/// Literal includes in a Gradle settings file.
 fn included_modules(settings: &str) -> impl Iterator<Item = &str> {
     settings
         .lines()
@@ -160,23 +262,20 @@ fn included_modules(settings: &str) -> impl Iterator<Item = &str> {
             let rest = line.trim_start().strip_prefix("include")?;
             rest.starts_with([' ', '\t', '(']).then_some(rest)
         })
-        .flat_map(|rest| rest.split_once("//").map_or(rest, |(code, _)| code).split(','))
+        .flat_map(|rest| rest.split(','))
         .filter_map(|part| {
             let part = part.trim_matches(|c: char| c.is_whitespace() || matches!(c, '(' | ')' | ';'));
-            let quote = part.chars().next()?;
-            let name = part.strip_prefix(quote)?.strip_suffix(quote)?.trim_start_matches(':');
-            (matches!(quote, '\'' | '"')
-                && !name.is_empty()
-                && name.chars().all(|c| c.is_alphanumeric() || matches!(c, '-' | '_')))
-            .then_some(name)
+            let name = literal(part)?.trim_start_matches(':');
+            (!name.is_empty() && name.chars().all(|c| c.is_alphanumeric() || matches!(c, '-' | '_'))).then_some(name)
         })
 }
 
 #[tauri::command]
 pub fn simulator_targets(path: String) -> Result<Vec<SimulationTarget>, String> {
     let root = Path::new(&path);
-    let text = std::fs::read_to_string(root.join("build.gradle")).map_err(|_| "missing-build-file")?;
-    if let Some(target) = simulation_target(&text, None, None) {
+    let build_file = root.join("build.gradle");
+    let text = std::fs::read_to_string(&build_file).map_err(|_| "missing-build-file")?;
+    if let Some(target) = simulation_target(build_file, &text, None, None) {
         return Ok(vec![target]);
     }
     if text.lines().any(|line| same_line(line, WEBSOCKET_ON)) {
@@ -184,18 +283,18 @@ pub fn simulator_targets(path: String) -> Result<Vec<SimulationTarget>, String> 
     }
     let year = wpilib_year(&text);
     let settings = std::fs::read_to_string(root.join("settings.gradle")).unwrap_or_default();
+    let settings = settings_code(&settings);
     let mut targets = Vec::new();
     for name in included_modules(&settings) {
-        let folder = root.join(name);
-        if folder.is_symlink() {
+        let Some(build_file) = module_build_file(root, &settings, name) else {
             continue;
-        }
-        let Ok(build) = std::fs::read_to_string(folder.join("build.gradle")) else {
+        };
+        let Ok(build) = std::fs::read_to_string(&build_file) else {
             continue;
         };
         // Shared libraries can apply GradleRIO too.
         if (build.contains("wpi.sim.") || build.contains("wpi.java.configureExecutableTasks"))
-            && let Some(target) = simulation_target(&build, Some(name.to_owned()), year)
+            && let Some(target) = simulation_target(build_file, &build, Some(name.to_owned()), year)
         {
             targets.push(target);
         }
@@ -294,10 +393,7 @@ pub fn start_simulator<R: Runtime>(
         .into_iter()
         .find(|target| target.module == module && target.changes == changes)
         .ok_or("The Gradle project changed. Start the simulator again.")?;
-    if !changes.is_empty() {
-        let folder = Path::new(&path).join(module.as_deref().unwrap_or_default());
-        std::fs::write(folder.join("build.gradle"), target.changed).map_err(|error| error.to_string())?;
-    }
+    target.apply_changes()?;
 
     #[cfg(windows)]
     let mut command = {
@@ -467,16 +563,80 @@ mod tests {
     #[test]
     fn runs_only_the_selected_robot_with_the_roots_plugin_version() {
         let root = r#"id "edu.wpi.first.GradleRIO" version "2026.2.1" apply false"#;
-        assert!(simulation_target(root, None, None).is_none());
+        assert!(simulation_target("build.gradle".into(), root, None, None).is_none());
         let settings = "include 'shared', ':comp-bot'\ninclude(\"offseason-bot\")\nincludeBuild 'tools'";
         assert_eq!(
             included_modules(settings).collect::<Vec<_>>(),
             ["shared", "comp-bot", "offseason-bot"]
         );
         let robot = "id 'edu.wpi.first.GradleRIO'\nwpi.sim.addGui().defaultEnabled = true";
-        let target = simulation_target(robot, Some("comp-bot".into()), wpilib_year(root)).unwrap();
+        let target = simulation_target(
+            "comp-bot/build.gradle".into(),
+            robot,
+            Some("comp-bot".into()),
+            wpilib_year(root),
+        )
+        .unwrap();
         assert_eq!(target.task, ":comp-bot:simulateJava");
         assert_eq!(target.year, Some(2026));
         assert_eq!(target.changes.len(), 2);
+    }
+
+    #[test]
+    fn sets_up_the_mapped_robot_and_runs_its_logical_task() {
+        use std::fs;
+        let root = std::env::temp_dir().join(format!("doglog-robots-{}", std::process::id()));
+        fs::create_dir(&root).unwrap();
+        fs::create_dir_all(root.join("robots/competition")).unwrap();
+        fs::create_dir(root.join("comp")).unwrap();
+        fs::write(
+            root.join("build.gradle"),
+            "id 'edu.wpi.first.GradleRIO' version '2026.2.1' apply false",
+        )
+        .unwrap();
+        fs::write(
+            root.join("settings.gradle"),
+            r#"include 'comp', 'shared'
+            project(":comp").projectDir = file("robots/competition") // custom folder
+            // project(':comp').projectDir = file('comp')
+            /*
+            include 'comp'
+            project(':comp').projectDir = file('comp')
+            */"#,
+        )
+        .unwrap();
+        let robot = "id 'edu.wpi.first.GradleRIO'\nwpi.sim.addGui().defaultEnabled = true";
+        let mapped = root.join("robots/competition/build.gradle");
+        let original = root.join("comp/build.gradle");
+        fs::write(&mapped, robot).unwrap();
+        fs::write(&original, robot).unwrap();
+
+        let targets = simulator_targets(root.to_str().unwrap().to_owned()).unwrap();
+        assert_eq!(targets.len(), 1);
+        let target = &targets[0];
+        assert_eq!(target.module.as_deref(), Some("comp"));
+        assert_eq!(target.task, ":comp:simulateJava");
+        assert_eq!(fs::read_to_string(&mapped).unwrap(), robot);
+        target.apply_changes().unwrap();
+        assert!(fs::read_to_string(mapped).unwrap().contains(WEBSOCKET_ON));
+        assert_eq!(fs::read_to_string(original).unwrap(), robot);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn resolves_only_local_literal_project_directories() {
+        let root = Path::new("root");
+        let resolve = |value: &str| module_build_file(root, &format!("project('bot').projectDir = {value}"), "bot");
+        assert_eq!(
+            resolve("new File(rootDir, 'robots/bot')").unwrap(),
+            root.join("robots/bot/build.gradle")
+        );
+        assert_eq!(
+            module_build_file(root, "", "bot").unwrap(),
+            root.join("bot/build.gradle")
+        );
+        for value in ["file('../outside')", "file('/outside')", "file(variable)", "file('.')"] {
+            assert!(resolve(value).is_none());
+        }
     }
 }
