@@ -110,6 +110,7 @@ On web and desktop, an extension MAY declare pages that each show one instance o
 - **WHEN** the user hides a page from its context menu or the Extensions settings
 - **THEN** the sidebar leaves it out on this device
 - **AND** links and the command palette still open it
+- **AND** the Extensions settings mention the command palette only outside the phone layout
 
 #### Scenario: Open a page while extensions load
 

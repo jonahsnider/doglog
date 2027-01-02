@@ -16,6 +16,7 @@ import { keyboardShortcutsDialogOpen } from '@/commands/keyboard-shortcuts-dialo
 import { TextMorph } from '@/components/text-morph';
 import { TooltipLabel } from '@/components/tooltip-label';
 import { DownloadMenu } from '@/desktop/download-button';
+import { useMediaQuery } from '@/hooks/use-media-query';
 import { isMobileDevice } from '@/lib/mobile-layout';
 import { useInstalledWebApp } from '@/lib/web-install';
 import { useSidebar } from '@/sidebar/sidebar-context';
@@ -48,6 +49,8 @@ export function AppSidebarFooter({
 	// Follows navigations as soon as they start, like the dashboards
 	const pathname = useLocation({ select: (location) => location.pathname });
 	const { isMobile } = useSidebar();
+	// Only tablets get the button, since computers have the shortcut
+	const showCommandPalette = useMediaQuery('(pointer: coarse)') && !isMobile;
 	const update = useUpdate();
 	return (
 		<SidebarFooter>
@@ -56,17 +59,19 @@ export function AppSidebarFooter({
 				<SidebarMenu data-footer-actions="">
 					{expanded && (
 						<>
-							<SidebarMenuItem {...expandedRow} inert={closing}>
-								<Tooltip
-									content={<TooltipLabel label="Command palette" shortcut={shortcuts.commandPalette} />}
-									placement="end"
-								>
-									<SidebarMenuButton size="sm" onClick={() => commandPaletteOpen.set(true)}>
-										<SearchIcon />
-										<span>Command palette</span>
-									</SidebarMenuButton>
-								</Tooltip>
-							</SidebarMenuItem>
+							{showCommandPalette && (
+								<SidebarMenuItem {...expandedRow} inert={closing}>
+									<Tooltip
+										content={<TooltipLabel label="Command palette" shortcut={shortcuts.commandPalette} />}
+										placement="end"
+									>
+										<SidebarMenuButton size="sm" onClick={() => commandPaletteOpen.set(true)}>
+											<SearchIcon />
+											<span>Command palette</span>
+										</SidebarMenuButton>
+									</Tooltip>
+								</SidebarMenuItem>
+							)}
 							{!isMobile && (
 								<>
 									<SidebarMenuItem {...expandedRow} inert={closing}>
