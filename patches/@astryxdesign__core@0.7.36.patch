@@ -770,3 +770,33 @@ diff --git a/src/SegmentedControl/SegmentedControlItem.tsx b/src/SegmentedContro
 -          isItemDisabled && styles.disabled,
 +          isDisabled && !ctx.isDisabled && styles.disabled,
            hasHitArea && touchHitAreaStyles.layer,
+diff --git a/dist/DropdownMenu/DropdownMenu.js b/dist/DropdownMenu/DropdownMenu.js
+--- a/dist/DropdownMenu/DropdownMenu.js
++++ b/dist/DropdownMenu/DropdownMenu.js
+@@ -1412,7 +1412,10 @@
+   const surfaceHost = useMemo(() => ({
+     getElement: () => surfaceHostKey > 0 ? surfaceHostRef.current : null
+   }), [surfaceHostKey]);
+-  const resolvedMaxHeight = menuMaxHeight == null ? null : `${menuMaxHeight}px`;
++  // DogLog: as tall as the viewport allows by default, like a native menu,
++  // rather than capped at 300px.
++  const resolvedMaxHeight =
++    menuMaxHeight == null ? '100dvb' : `${menuMaxHeight}px`;
+   // Context for compound items
+   const contextValue = useMemo(() => ({
+     closeMenu,
+diff --git a/src/DropdownMenu/DropdownMenu.tsx b/src/DropdownMenu/DropdownMenu.tsx
+--- a/src/DropdownMenu/DropdownMenu.tsx
++++ b/src/DropdownMenu/DropdownMenu.tsx
+@@ -1916,7 +1916,10 @@
+     }),
+     [surfaceHostKey],
+   );
+-  const resolvedMaxHeight = menuMaxHeight == null ? null : `${menuMaxHeight}px`;
++  // DogLog: as tall as the viewport allows by default, like a native menu,
++  // rather than capped at 300px.
++  const resolvedMaxHeight =
++    menuMaxHeight == null ? '100dvb' : `${menuMaxHeight}px`;
+   // Context for compound items
+   const contextValue = useMemo<DropdownMenuContextValue>(
+     () => ({closeMenu, menuSize, drillIn, menuLabel}),
