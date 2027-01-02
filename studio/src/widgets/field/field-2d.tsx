@@ -48,7 +48,8 @@ const styles = stylex.create({
 	pannable: { cursor: { default: 'grab', ':active': 'grabbing' } },
 	measuring: { cursor: 'crosshair' },
 
-	svg: { display: 'block', width: '100%', height: '100%' },
+	// Keep the field on its own layer so fractional pane positions don't leave dark lines during playback.
+	svg: { display: 'block', width: '100%', height: '100%', willChange: 'transform' },
 	area: { pointerEvents: 'none', position: 'absolute' },
 	// The controls reference and readout chips in the bottom corners, where the field leaves room for them until it's
 	// zoomed in, letting pointer events through to the field
