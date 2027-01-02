@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.0](https://github.com/jonahsnider/doglog/compare/doglog-studio-extension-v1.1.0...doglog-studio-extension-v1.2.0) (2027-01-02)
+
+
+### Features
+
+* **studio:** let extensions add fields and draw shapes on embedded fields ([e046f39](https://github.com/jonahsnider/doglog/commit/e046f398979c37c9b86b7f5ce3b9098970f3081b))
+
 ## [1.1.0](https://github.com/jonahsnider/doglog/compare/doglog-studio-extension-v1.0.0...doglog-studio-extension-v1.1.0) (2026-12-31)
 
 
