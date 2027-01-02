@@ -241,9 +241,13 @@ fn open_started_window(app: &AppHandle, args: Vec<String>, cwd: String) {
             OpenedLogTarget::Path(PathBuf::from(cwd).join(arg))
         }
     });
-    if let Err(error) = new_window::create_started(app, log, disabled) {
-        log::error!("Couldn't open a window: {error}");
-    }
+    // On Windows the single-instance callback runs on the UI thread, where creating a webview can deadlock.
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        if let Err(error) = new_window::create_started(&app, log, disabled) {
+            log::error!("Couldn't open a window: {error}");
+        }
+    });
 }
 
 #[tauri::command]

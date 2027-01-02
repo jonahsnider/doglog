@@ -130,8 +130,11 @@ pub fn reveal_window(window: WebviewWindow) -> Result<(), String> {
             }
         }
     }
-    #[cfg(not(any(target_os = "macos", windows)))]
-    let _ = window;
+    // Showing a window doesn't activate an already running Studio when launched from the terminal.
+    // Leave the initial window and windows created by dragging a source alone.
+    if window.label().starts_with("window-") {
+        window.set_focus().map_err(|error| error.to_string())?;
+    }
     Ok(())
 }
 
