@@ -1,5 +1,38 @@
 # Changelog
 
+## [2026.10.0](https://github.com/jonahsnider/doglog/compare/studio-v2026.9.0...studio-v2026.10.0) (2027-01-02)
+
+
+### Features
+
+* **studio:** download desktop updates in the background and install on quit ([a16da40](https://github.com/jonahsnider/doglog/commit/a16da4014bcab8e7b1eb84470b87387b42cead0e))
+* **studio:** let extension commands offer a choice of variations ([e82c55c](https://github.com/jonahsnider/doglog/commit/e82c55c5d2e0da74235b49d1b37f803df36608db))
+* **studio:** let extensions add fields and draw shapes on embedded fields ([e046f39](https://github.com/jonahsnider/doglog/commit/e046f398979c37c9b86b7f5ce3b9098970f3081b))
+* **studio:** let extensions launch simulators and agents and extensions watch them ([2cefa9b](https://github.com/jonahsnider/doglog/commit/2cefa9b7c708fc675eb2083afcae34795177c483))
+* **studio:** match field views to videos with one press, and find smaller AprilTags ([bc9fef9](https://github.com/jonahsnider/doglog/commit/bc9fef961451fc6bf7122f6c0841d4276d70852e))
+* **studio:** play simulator rumble on assigned gamepads ([e15bd11](https://github.com/jonahsnider/doglog/commit/e15bd11aa10657ee9278de0c5a8418017a78a101))
+* **studio:** report field clicks and overlay drags to extensions ([cde46b2](https://github.com/jonahsnider/doglog/commit/cde46b299b40b0190cc59aff727afc8861237be4))
+* **studio:** save live recordings as compressed WPILOG files ([#1040](https://github.com/jonahsnider/doglog/issues/1040)) ([809b3cd](https://github.com/jonahsnider/doglog/commit/809b3cd74e246ece69da902d0da0cf5767ba4238))
+* **studio:** show the sidebar's command palette button only on tablets ([ca23ea7](https://github.com/jonahsnider/doglog/commit/ca23ea7814f46a937de008febd4dc418ca94a3d5))
+* **studio:** ungroup folders, and press Backspace in a menu to close or ungroup ([a0b3c29](https://github.com/jonahsnider/doglog/commit/a0b3c29568a1ecb789d3550d027d62e4a3995e46))
+
+
+### Bug Fixes
+
+* **studio:** bring new windows opened by the doglog CLI to the foreground ([eec05f9](https://github.com/jonahsnider/doglog/commit/eec05f9634e95201e6055d17dd7043cb269a7444))
+* **studio:** follow Gradle projectDir mappings when starting robot simulations ([42c90b4](https://github.com/jonahsnider/doglog/commit/42c90b47f4f08bebc4f3c26fe78d0bc8e03ab3b5))
+* **studio:** keep live data advancing when accelerated simulation reconnects ([59ece8e](https://github.com/jonahsnider/doglog/commit/59ece8ee9837475c5f56731d48615b40c28a638b))
+* **studio:** keep the timeline's place while restoring a live session on desktop ([7457a6e](https://github.com/jonahsnider/doglog/commit/7457a6eb93f9ce5bd93272a6cac8f3ea36eb9d2e))
+* **studio:** play videos inside the widget on iPhone ([23fc298](https://github.com/jonahsnider/doglog/commit/23fc298b4bf8d525f7a844cc16404395a248c668))
+* **studio:** prevent dark lines during 2D field playback on macOS ([3a6da1c](https://github.com/jonahsnider/doglog/commit/3a6da1c5adb0c8fab52f90cb579f4d5c07828418))
+* **studio:** register as an alternate viewer for .zst files on macOS ([e0ee321](https://github.com/jonahsnider/doglog/commit/e0ee32125e92ca4eeb2b5643f21d6f9b5f9180ea))
+* **studio:** shorten installed app labels to DogLog ([2ae48b9](https://github.com/jonahsnider/doglog/commit/2ae48b9f4a619b45d4a8edb9dc6a83857ba1d81b))
+* **studio:** show a video's frame on phones before it's played ([0f13b7c](https://github.com/jonahsnider/doglog/commit/0f13b7cfb80242f03b6c5e24cdc07108e7f7e20e))
+* **studio:** slide Settings along with the update row in the sidebar ([4a395e7](https://github.com/jonahsnider/doglog/commit/4a395e7511bdcc38e117872808c2b95aedb9515c))
+* **studio:** unify recording handling across Studio, Systemcore and Cloud ([#1049](https://github.com/jonahsnider/doglog/issues/1049)) ([80f38ea](https://github.com/jonahsnider/doglog/commit/80f38ea396e056d0e9c8b0b7c0960742c6653458))
+* **studio:** unlock the saved dashboard from the locked toast in the mobile apps ([c4284f0](https://github.com/jonahsnider/doglog/commit/c4284f057da5368ed02ace0a6143af4123ddb949))
+* **studio:** wait for field images and robot models in dashboard exports ([95c612f](https://github.com/jonahsnider/doglog/commit/95c612fc1869ff0de00e6bee7633fb7baec38eb3))
+
 ## [2026.9.0](https://github.com/jonahsnider/doglog/compare/studio-v2026.8.0...studio-v2026.9.0) (2026-12-31)
 
 
