@@ -195,6 +195,26 @@ Outside the phone layout, every menu item with a keyboard shortcut SHALL show th
 - **WHEN** the user opens a dashboard's options menu
 - **THEN** Close dashboard is shown without a shortcut badge
 
+### Requirement: Backspace in an open menu
+
+In web and desktop context and action menus, Backspace alone SHALL activate the enabled Close action for the targeted log, dashboard, dashboard selection or pane, and Ungroup dashboards for a folder. Close folder MUST NOT have a key, since it closes the dashboards too. It MUST leave text editing and submenus alone. Items with an existing shortcut keep that shortcut badge. Native mobile menus use the platform's own keyboard handling.
+
+#### Scenario: Close a log from its menu
+
+- **GIVEN** two logs are open
+- **WHEN** the user opens the first log's context menu and presses Backspace
+- **THEN** only the first log closes and the menu dismisses
+
+#### Scenario: Ungroup a folder from its menu
+
+- **WHEN** the user opens a folder's menu and presses Backspace
+- **THEN** the folder is removed and its dashboards stay open in its place
+
+#### Scenario: Edit a log's time offset
+
+- **WHEN** the user presses Backspace in the time offset field in a log's action menu
+- **THEN** the field handles the key and the log stays open
+
 ### Requirement: Navigation shortcuts
 
 Studio SHALL provide shortcuts for the sidebar's pages: Logs (⌘L, or Alt+L), Settings (⌘, or Alt+,), and Switch to dashboard 1-9 (⌘1-⌘9, or Alt+1-Alt+9).

@@ -307,7 +307,7 @@ The order and folders of Cloud dashboards SHALL be the same for every member of 
 
 ### Requirement: Merge order and folder changes
 
-Concurrent changes MUST merge without discarding independent changes. Each shared dashboard that isn't closed MUST be listed exactly once. Concurrent moves MUST NOT put a folder inside itself, and MUST NOT hide a folder or dashboard. A dashboard or folder moved into a folder that someone else closed at the same time MUST stay open, shown where that folder was.
+Concurrent changes MUST merge without discarding independent changes. Each shared dashboard that isn't closed MUST be listed exactly once. Concurrent moves MUST NOT put a folder inside itself, and MUST NOT hide a folder or dashboard. A dashboard or folder moved into a folder that someone else closed or ungrouped at the same time MUST stay open, shown where that folder was.
 
 #### Scenario: Move two folders into each other at once
 

@@ -384,7 +384,7 @@ export function PaneView({
 			...contextual,
 			...capture,
 			'separator',
-			{ label: 'Close', shortcut: shortcuts.close, disabled: !closable, onSelect: close },
+			{ label: 'Close', accessKey: 'Backspace', shortcut: shortcuts.close, disabled: !closable, onSelect: close },
 		];
 	};
 

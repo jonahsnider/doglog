@@ -10,9 +10,9 @@ import ChevronRightIcon from 'lucide-react/icons/chevron-right';
 import { m, useIsPresent } from 'motion/react';
 import { useState } from 'react';
 import { AppContextMenu, type MenuEntry } from '@/components/app-context-menu';
-import { closeFolders, type Dashboard, lockDashboards, type SidebarRow } from '@/dashboards/dashboards';
+import { closeFolders, type Dashboard, lockDashboards, openIdsIn, type SidebarRow } from '@/dashboards/dashboards';
 import { dashboardSensors, type FolderDragData, folderDragType } from '@/dashboards/drag';
-import { renameFolder, setFolderCollapsed, setFolderColor } from '@/dashboards/folders';
+import { renameFolder, setFolderCollapsed, setFolderColor, ungroupFolder } from '@/dashboards/folders';
 import { canEditDashboards } from '@/embed/options';
 import { chartCount } from '@doglog/dashboards/theme/choices';
 import { seriesColor } from '@/widgets/series-color';
@@ -93,6 +93,16 @@ function folderMenu({
 		},
 		moveTo,
 		'separator',
+		{
+			label: 'Ungroup dashboards',
+			accessKey: 'Backspace',
+			onSelect: () => {
+				// An embed's host can keep dashboards from changing
+				if (canEditDashboards()) {
+					ungroupFolder(row.scope, openIdsIn(row.scope), row.id);
+				}
+			},
+		},
 		{ label: 'Close folder', onSelect: () => closeFolders(row.scope, [row.id]) },
 	];
 }

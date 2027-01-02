@@ -87,11 +87,12 @@ function AccessKeys({ elements }: { elements: Map<string, HTMLElement> }) {
 				event.isComposing ||
 				event.metaKey ||
 				event.ctrlKey ||
-				event.altKey
+				event.altKey ||
+				(event.shiftKey && event.key === 'Backspace')
 			) {
 				return;
 			}
-			if (!(event.target instanceof Element)) {
+			if (!(event.target instanceof Element) || event.target.closest('input, textarea, select, [contenteditable]')) {
 				return;
 			}
 			const target = event.target;
@@ -187,7 +188,7 @@ function MenuItems({ items, elements }: { items: readonly MenuEntry[]; elements:
 				variant={item.destructive === true ? 'destructive' : undefined}
 				endContent={
 					mobile || shortcut === undefined ? undefined : (
-						<span aria-hidden={item.accessKey !== undefined || undefined}>
+						<span aria-hidden={item.shortcut === undefined || undefined}>
 							<Shortcut hotkey={shortcut} />
 						</span>
 					)

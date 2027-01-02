@@ -115,6 +115,7 @@ function dashboardMenu({
 		'separator',
 		{
 			label: 'Close',
+			accessKey: 'Backspace',
 			shortcut: shortcuts.closeDashboard,
 			onSelect: () => closeDashboards([dashboard.id]),
 		},

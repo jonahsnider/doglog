@@ -120,6 +120,7 @@ export function useDashboardSelection(dashboards: Dashboard[], moveTo: (ids: rea
 		'separator',
 		{
 			label: `Close ${ids.length} dashboards`,
+			accessKey: 'Backspace',
 			onSelect: () => {
 				closeDashboards(ids);
 				clear();

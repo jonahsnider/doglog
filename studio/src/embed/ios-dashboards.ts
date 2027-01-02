@@ -29,7 +29,7 @@ import {
 import { setComputedEntry } from '@/dashboards/computed';
 import * as dashboards from '@/dashboards/dashboards';
 import { applyResizes } from '@/panes/layout-dividers';
-import { createFolder, folderContents, renameFolder, setFolderColor } from '@/dashboards/folders';
+import { createFolder, folderContents, renameFolder, setFolderColor, ungroupFolder } from '@/dashboards/folders';
 import { focusPane } from '@/dashboards/pane-state';
 import { getZoomedPane, toggleZoom } from '@/dashboards/panes';
 import { isGuest } from '@/dashboards/scope';
@@ -156,6 +156,9 @@ export function changeDashboard(input: DashboardAction, team?: string): string |
 		}
 		if (action === 'color') {
 			setFolderColor(row.scope, id, input.color);
+		}
+		if (action === 'ungroup') {
+			ungroupFolder(row.scope, dashboards.openIdsIn(row.scope), id);
 		}
 		if (action === 'close') {
 			dashboards.closeFolders(row.scope, [id]);

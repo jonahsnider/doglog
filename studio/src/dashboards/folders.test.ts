@@ -8,6 +8,7 @@ import {
 	moveItems,
 	readTree,
 	setFoldersClosed,
+	ungroupFolder,
 } from './folders.ts';
 
 const top = { parentId: undefined, afterId: undefined };
@@ -90,4 +91,54 @@ test('closing what a folder shows closes the folders around it', () => {
 	expect(foldersEmptiedBy('closing-last', open, ['b'])).toEqual([week]);
 	expect(foldersEmptiedBy('closing-last', open, ['b', 'c'])).toEqual([week, season]);
 	expect(foldersEmptiedBy('closing-last', open, ['a'])).toEqual([]);
+});
+
+test.each([undefined, 'ungrouping'])('ungrouping a folder puts its contents in its place, in scope %s', (scope) => {
+	const open = ['a', 'b', 'c', 'd'];
+	const rows = () => readTree(scope, open).map(({ id, parentId }) => [id, parentId]);
+	const season = createFolder(scope, open, top, 'Season');
+	const week = createFolder(scope, open, { parentId: season, afterId: undefined }, 'Week 1');
+	const practice = createFolder(scope, open, { parentId: week, afterId: undefined }, 'Practice');
+	moveItems(scope, open, ['a'], { parentId: week, afterId: undefined });
+	moveItems(scope, open, ['b'], { parentId: practice, afterId: undefined });
+	moveItems(scope, open, ['c'], { parentId: season, afterId: week });
+
+	ungroupFolder(scope, open, week);
+	expect(rows()).toEqual([
+		[season, undefined],
+		['a', season],
+		[practice, season],
+		['b', practice],
+		['c', season],
+		['d', undefined],
+	]);
+	// Each can be moved on its own afterward
+	moveItems(scope, open, ['d'], { parentId: season, afterId: 'a' });
+	expect(rows().map(([id]) => id)).toEqual([season, 'a', 'd', practice, 'b', 'c']);
+});
+
+test('ungrouping an empty folder removes the folders it leaves showing nothing', () => {
+	const season = createFolder('ungrouping-empty', [], top, 'Season');
+	const week = createFolder('ungrouping-empty', [], { parentId: season, afterId: undefined }, 'Week 1');
+	ungroupFolder('ungrouping-empty', [], week);
+	expect(outline('ungrouping-empty', [])).toEqual([]);
+});
+
+test('a folder moved into one that someone else ungroups stays', () => {
+	const scope = 'ungrouping-merge';
+	const open = ['a', 'b'];
+	const week = createFolder(scope, open, top, 'Week 1');
+	moveItems(scope, open, ['a'], { parentId: week, afterId: undefined });
+	const arm = createFolder(scope, open, { parentId: undefined, afterId: week }, 'Arm');
+	moveItems(scope, open, ['b'], { parentId: arm, afterId: undefined });
+	const peer = new LoroDoc();
+	peer.import(getTreeDoc(scope).export({ mode: 'snapshot' }));
+	const tree = peer.getTree('sidebar');
+	const node = (id: string) => tree.getNodes().find((other) => other.data.get('id') === id)!;
+	tree.move(node(arm).id, node(week).id);
+	peer.commit();
+
+	ungroupFolder(scope, open, week);
+	importTree(scope, peer.export({ mode: 'update' }));
+	expect(outline(scope, open)).toEqual(['a', 'Arm', '-b']);
 });

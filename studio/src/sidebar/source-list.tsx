@@ -213,7 +213,7 @@ export function SourceList({ onShow }: { onShow: () => void }) {
 					const items: MenuEntry[] = [
 						...visibilityItems(source, list.length, visible.length),
 						...(move === undefined ? [] : [move, 'separator' as const]),
-						{ label: 'Close log', onSelect: () => closeLog(source.id) },
+						{ label: 'Close log', accessKey: 'Backspace', onSelect: () => closeLog(source.id) },
 					];
 					const more = moreLogsAfter.get(source.id);
 					return (

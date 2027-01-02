@@ -424,6 +424,7 @@ fun DashboardMenu(
                             }
                         if (destinations.isNotEmpty() || row.has("parent"))
                             submenu(DashboardSubmenu.Move)
+                        if (folder) action("Ungroup dashboards") { s.change("ungroup", row) }
                         action(if (folder) "Close folder" else "Close dashboard") {
                             if (row.confirmsClose) prompt = "Close" else s.change("close", row)
                         }

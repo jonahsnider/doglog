@@ -618,6 +618,17 @@ Closing a dashboard SHALL remove it from the sidebar without asking for confirma
 - **THEN** Settings is shown again, like closing a browser tab returns to the tab that opened it
 - **AND** if the user came from a dashboard that's since been closed, the neighboring dashboard is selected instead
 
+### Requirement: Ungroup a folder
+
+A folder's menu SHALL offer Ungroup dashboards, which removes the folder and puts the dashboards and folders in it where it was, in the same order. They MUST stay open and keep their names, colors and contents. Ungrouping a shared folder MUST do the same for everyone. Ungrouping an empty folder MUST remove it.
+
+#### Scenario: Ungroup a nested folder
+
+- **GIVEN** a "Season" folder holding a "Week 1" folder and then dashboard C, with dashboard A and a "Practice" folder in "Week 1"
+- **WHEN** the user chooses Ungroup dashboards on "Week 1"
+- **THEN** "Season" holds A, "Practice" and C, in that order
+- **AND** "Practice" keeps its dashboards
+
 ### Requirement: Close a folder
 
 A folder's menu SHALL offer Close folder, which closes the folder and everything in it together, without asking for confirmation, so it can be reopened. Closing a shared folder requires an active sharing connection, asks for confirmation, and closes it for everyone (see the shared-dashboards spec). If the open dashboard was in the folder, the dashboard below the folder in the sidebar MUST be selected, or the one above it if it was last.
@@ -1027,7 +1038,7 @@ Right-clicking a dashboard in the sidebar SHALL open a context menu with Rename,
 
 ### Requirement: Folder context menu
 
-Right-clicking a folder, or its `…` button, SHALL open a menu starting with its colors, then Rename and Lock dashboards (Unlock dashboards), then New dashboard and New folder, which add them to the top of the folder, and Move to, and Close folder last.
+Right-clicking a folder, or its `…` button, SHALL open a menu starting with its colors, then Rename and Lock dashboards (Unlock dashboards), then New dashboard and New folder, which add them to the top of the folder, and Move to, then Ungroup dashboards, and Close folder last.
 
 #### Scenario: New dashboard in a folder
 

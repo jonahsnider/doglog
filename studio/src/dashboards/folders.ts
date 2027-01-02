@@ -441,6 +441,27 @@ export function setFoldersClosed(
 	getTreeDoc(scope).commit();
 }
 
+/** Remove a folder, whose contents take its place, and the folders around it if that leaves them showing nothing */
+export function ungroupFolder(scope: string | undefined, openIds: readonly string[], id: string): void {
+	const tree = getTree(scope);
+	const folder = findNode(tree, id);
+	if (!folder) {
+		return;
+	}
+	const parent = folder.parent();
+	if (scope === undefined) {
+		removeFolders(tree, [folder]);
+	} else {
+		for (const child of folder.children() ?? []) {
+			child.moveBefore(folder);
+		}
+		// Closed instead of deleted, so what someone else moves into it at the same time isn't deleted with it
+		folder.data.set('closedAt', Date.now());
+	}
+	removeFolders(tree, emptiedFolders([parent], new Set(openIds.map((openId) => wireId(openId))), new Set()));
+	getTreeDoc(scope).commit();
+}
+
 /** Give a scope's open dashboards nodes where they're shown, before they're closed, so they reopen in place */
 export function keepPlaces(scope: string | undefined, openIds: readonly string[]): void {
 	ensureNodes(

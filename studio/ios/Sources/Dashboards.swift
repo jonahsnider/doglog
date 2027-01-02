@@ -1052,6 +1052,9 @@ struct DashboardMenu: View {
         }.disabled(folder.id == row.parent)
       }
     }
+    if row.folder {
+      Button("Ungroup dashboards", systemImage: "folder.badge.minus") { cloud.change("ungroup", row) }
+    }
     Button(row.folder ? "Close folder" : "Close dashboard", systemImage: "xmark", role: .destructive) {
       if row.shared { closing = row } else { cloud.change("close", row) }
     }

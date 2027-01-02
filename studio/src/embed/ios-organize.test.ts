@@ -73,6 +73,17 @@ test.each([undefined, cloudScope(team)])('a new folder takes the place of its da
 	changeDashboard({ ...input, id: season, action: 'close' }, team);
 });
 
+test.each([undefined, cloudScope(team)])('ungrouping a folder keeps its dashboards open, in scope %s', (scope) => {
+	const input = { ...base, scope };
+	const week = changeDashboard({ ...input, action: 'folder', value: 'Week' }, team)!;
+	const id = changeDashboard({ ...input, id: week, parent: week, action: 'create' }, team)!;
+	changeDashboard({ ...input, id: week, action: 'ungroup' }, team);
+	const rows = dashboardRows();
+	expect(rows.some((row) => row.id === week)).toBe(false);
+	expect(rows.find((row) => row.id === id)).toMatchObject({ scope });
+	expect(rows.find((row) => row.id === id)?.parent).toBeUndefined();
+});
+
 test('a new folder with a shared dashboard needs a connection', () => {
 	const scope = cloudScope(team);
 	const id = changeDashboard({ ...base, scope, action: 'create' }, team)!;
