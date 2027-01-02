@@ -331,6 +331,12 @@ class Session(val activity: MainActivity) {
                         )
                     }
             }
+            "unlock" -> {
+                val owner = payload.getString("data")
+                dashboards
+                    .find { it.getString("id") == owner }
+                    ?.let { change("lock", it, "false") }
+            }
             "error" -> alert = payload.getString("data")
             "signIn",
             "link" ->

@@ -489,9 +489,11 @@ final class Renderer: NSObject, WKNavigationDelegate {
       """
       const tree = layout ? JSON.parse(layout) : {kind:"pane", id:key, widget:JSON.parse(widget)}
       await window.studio.show(tree,locked,computed,options,(changes) =>
-        window.webkit.messageHandlers.widgetOptions?.postMessage(changes), index, zoomed)
+        window.webkit.messageHandlers.widgetOptions?.postMessage(changes), index, zoomed, () =>
+        window.webkit.messageHandlers.unlock?.postMessage(null), dashboard)
       """,
       arguments: [
+        "dashboard": dashboard.id,
         "index": wide || layout == nil ? NSNull() : (dashboard.panes?.firstIndex(of: panel) ?? 0) as Any,
         "zoomed": (wide ? dashboard.zoomed : nil) ?? NSNull(), "key": panel.id, "widget": panel.widget ?? "",
         "layout": layout ?? "", "locked": dashboard.locked == true,

@@ -2,8 +2,10 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { InlineShortcut } from '@/components/shortcut';
+import { toastManager } from '@/components/toast';
 import { expect, test, vi } from 'vite-plus/test';
-import { getDashboard, updateDashboard } from '@/dashboards/dashboards';
+import { getDashboard, lockDashboards, updateDashboard } from '@/dashboards/dashboards';
+import { showLockedToast } from '@/dashboards/lock-ui';
 import {
 	createPane,
 	type PaneNode,
@@ -104,6 +106,34 @@ test('overlapping native loads save each locked field visibility change only onc
 		expect(save).toHaveBeenCalledTimes(count);
 		expect(stale).not.toHaveBeenCalled();
 	}
+});
+
+test('unlocking in the viewer unlocks the saved dashboard before edits are saved', async () => {
+	const pane = { ...createPane(), widget: createWidget(widgetDefinitions.field, ['/Pose']) };
+	const viewer = viewerControls(vi.fn(), vi.fn<() => void>());
+	const save = vi.fn<() => void>();
+	const unlock = vi.fn<() => void>();
+	await viewer.show(pane, true, [], {}, save, undefined, undefined, unlock);
+	lockDashboards(['viewer'], false);
+	for (const fov of ['60', '70']) {
+		updateDashboard('viewer', (d) => ({ ...d, layout: setWidgetOption(d.layout, pane.id, 'fov', fov) }));
+	}
+	expect(unlock).toHaveBeenCalledOnce();
+	expect(save).toHaveBeenCalledTimes(2);
+	expect(unlock.mock.invocationCallOrder[0]).toBeLessThan(save.mock.invocationCallOrder[0]!);
+});
+
+test('the locked toast closes when another dashboard is shown, not when the same one is', async () => {
+	const pane = { ...createPane(), widget: createWidget(widgetDefinitions.field, []) };
+	const viewer = viewerControls(vi.fn(), vi.fn<() => void>());
+	const show = (dashboard: string) =>
+		viewer.show(pane, true, [], {}, vi.fn<() => void>(), undefined, undefined, vi.fn<() => void>(), dashboard);
+	await show('a');
+	showLockedToast('viewer');
+	await show('a');
+	expect(toastManager.isOpen('dashboard-locked')).toBe(true);
+	await show('b');
+	expect(toastManager.isOpen('dashboard-locked')).toBe(false);
 });
 
 test('dragging a native slider saves the widget once, when it ends', async ({ onTestFinished }) => {

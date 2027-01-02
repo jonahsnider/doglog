@@ -453,6 +453,12 @@ Users SHALL be able to lock and unlock a dashboard from its menu, the menus of s
 - **WHEN** the user chooses Duplicate
 - **THEN** the copy is unlocked, and the original stays locked
 
+#### Scenario: Unlock from a toast on a phone
+
+- **GIVEN** a locked dashboard open in the iOS or Android app
+- **WHEN** an edit shows the locked toast and the user presses Unlock
+- **THEN** the saved dashboard is unlocked, and later edits are saved
+
 ### Requirement: Lock a folder's dashboards
 
 A folder's menu SHALL lock every dashboard in it, including in its folders, or unlock them all when any is locked. It MUST be disabled for a folder with no dashboards. Dashboards added to the folder later MUST NOT be locked because of it.

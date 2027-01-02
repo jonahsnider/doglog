@@ -35,12 +35,15 @@ private struct WidgetNavigation: UIViewControllerRepresentable {
 private final class WidgetChanges: NSObject, WKScriptMessageHandler {
   var reveal: ((String, String) -> Void)?
   var options: ((WidgetOptions?) -> Void)?
+  var unlock: (() -> Void)?
   let update: ([[String: String]]) -> Void
   init(update: @escaping ([[String: String]]) -> Void) { self.update = update }
   func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
     guard message.frameInfo.isMainFrame else { return }
     if message.name == "optionsSheet", let body = message.body as? String {
       options?(try? JSONDecoder().decode(WidgetOptions.self, from: Data(body.utf8)))
+    } else if message.name == "unlock" {
+      unlock?()
     } else if let changes = message.body as? [[String: String]] {
       update(changes)
     } else if message.name == "revealEntry", let body = message.body as? [String: String],
@@ -258,12 +261,15 @@ struct DashboardViewer: View {
           cloud.change("options", dashboard, extra: ["changes": changes])
         }
         handler.options = { options = $0 }
+        handler.unlock = { cloud.change("lock", dashboard, value: "false") }
         handler.reveal = { id, name in reveal = Reveal(pane: id, name: name) }
         // A sidebar selection mounts the next viewer before the previous one disappears.
         let controller = renderer.view.configuration.userContentController
         renderer.widgetOwner = owner
         controller.removeScriptMessageHandler(forName: "widgetOptions")
         controller.add(handler, name: "widgetOptions")
+        controller.removeScriptMessageHandler(forName: "unlock")
+        controller.add(handler, name: "unlock")
         controller.removeScriptMessageHandler(forName: "revealEntry")
         controller.add(handler, name: "revealEntry")
         controller.removeScriptMessageHandler(forName: "optionsSheet")
@@ -275,6 +281,7 @@ struct DashboardViewer: View {
         renderer.view.configuration.userContentController.removeScriptMessageHandler(forName: "revealEntry")
         renderer.view.configuration.userContentController.removeScriptMessageHandler(forName: "optionsSheet")
         renderer.view.configuration.userContentController.removeScriptMessageHandler(forName: "widgetOptions")
+        renderer.view.configuration.userContentController.removeScriptMessageHandler(forName: "unlock")
       }
       .task(id: display) { await showDashboard(display) }
   }

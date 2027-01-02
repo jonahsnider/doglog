@@ -54,7 +54,13 @@ export function startAndroidBridge() {
 				if (method === 'show') {
 					const [owner, index, zoomed] = args.splice(-3);
 					messageHandlers.revealEntry = handler('revealEntry');
-					args.push((changes: unknown) => send('widget', { owner, changes }), index, zoomed);
+					args.push(
+						(changes: unknown) => send('widget', { owner, changes }),
+						index,
+						zoomed,
+						() => send('unlock', owner),
+						owner,
+					);
 				}
 				if (method === 'watchPlayback') {
 					args.push((state: unknown) => send('playback', state));

@@ -1,5 +1,6 @@
 import { hashKey } from '@tanstack/react-query';
 import { getDashboard, getDoc, docs, idsStore, subscribeDashboards } from '@/dashboards/dashboards';
+import { closeLockedToast } from '@/dashboards/lock-ui';
 import { zoomPane } from '@/dashboards/pane-state';
 import { nativeSlide } from '@/panes/native-zoom';
 import { type PaneNode, panes } from '@doglog/dashboards/panes/layout';
@@ -25,6 +26,7 @@ export function viewerControls(show: (input: { id: string }) => unknown, updateO
 	let stopWatching: (() => void) | undefined;
 	let save: (() => void) | undefined;
 	let previewing = false;
+	let shownDashboard: string | undefined;
 	widgetOptionsPane.subscribe((pane) => {
 		if (pane === undefined) {
 			closeNativeOptions();
@@ -76,8 +78,17 @@ export function viewerControls(show: (input: { id: string }) => unknown, updateO
 			index?: number | null,
 			/** The pane filling the dashboard, only when its panes are shown together */
 			zoomed?: string | null,
+			/** The dashboard was unlocked in the viewer */
+			unlock?: () => void,
+			/** The saved dashboard's ID, since each one is shown as `viewer` */
+			dashboard?: string,
 		) {
 			stopWatching?.();
+			if (dashboard !== shownDashboard) {
+				// Its Unlock button would unlock this dashboard instead
+				closeLockedToast();
+				shownDashboard = dashboard;
+			}
 			previewing = false;
 			const layout = keepUnsaved(saved, getDashboard('viewer')?.layout);
 			if (index === undefined || index === null) {
@@ -115,12 +126,18 @@ export function viewerControls(show: (input: { id: string }) => unknown, updateO
 			zoomPane(id, zoomed ?? undefined);
 			idsStore.set([id]);
 			const previous = new Map(panes(layout).map((pane) => [pane.id, pane.widget]));
+			let wasLocked = locked;
 			// Options can change while the viewer is still loading.
 			save = () => {
 				const current = getDashboard(id);
 				if (!current) {
 					return;
 				}
+				// Before any edits, which the app refuses to save while its dashboard is locked
+				if (wasLocked && current.locked !== true) {
+					unlock?.();
+				}
+				wasLocked = current.locked === true;
 				const changes = [];
 				for (const { id: key, widget: after } of panes(current.layout)) {
 					const before = previous.get(key);

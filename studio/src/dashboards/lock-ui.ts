@@ -11,11 +11,17 @@ export function useDashboardLocked(dashboard: Dashboard): boolean {
 /** Whether the dashboard showing a pane is locked, so it leaves out controls that would edit it */
 export const DashboardLockedContext = createContext(false);
 
+const lockedToastId = 'dashboard-locked';
+
 /** Tell the user an edit was blocked because the dashboard is locked, offering to unlock it */
 export function showLockedToast(id: string): void {
-	toastManager.add({
+	toastManager.update(lockedToastId, {
 		type: 'warning',
 		title: 'Dashboard is locked',
 		actionProps: { children: 'Unlock', onClick: () => lockDashboards([id], false) },
 	});
+}
+
+export function closeLockedToast(): void {
+	toastManager.close(lockedToastId);
 }
