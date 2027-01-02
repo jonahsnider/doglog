@@ -36,7 +36,7 @@ targets:
         Release:
           CODE_SIGN_ENTITLEMENTS: Studio.entitlements
           PRODUCT_BUNDLE_IDENTIFIER: studio.doglog
-          INFOPLIST_KEY_CFBundleDisplayName: DogLog Studio
+          INFOPLIST_KEY_CFBundleDisplayName: DogLog
       base:
         SWIFT_OBJC_BRIDGING_HEADER: native/Studio.h
         ENABLE_USER_SCRIPT_SANDBOXING: 'NO'

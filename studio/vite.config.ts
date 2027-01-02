@@ -752,7 +752,7 @@ export default defineConfig({
 			// Embeds can't be installed
 			manifest: !isEmbed && {
 				name: 'DogLog Studio',
-				short_name: 'DogLog Studio',
+				short_name: 'DogLog',
 				description: 'Review FRC robot logs and debug robots live',
 				display: 'standalone',
 				...launchColors,

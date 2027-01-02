@@ -16,7 +16,7 @@
             android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/log_paths" />
         </provider>
-        <activity android:name=".MainActivity" android:exported="true"
+        <activity android:name=".MainActivity" android:label="${launcherLabel}" android:exported="true"
             android:launchMode="singleTask" android:windowSoftInputMode="adjustResize"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|fontScale|keyboard|keyboardHidden|uiMode">
             <intent-filter>

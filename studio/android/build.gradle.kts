@@ -31,10 +31,12 @@ android {
         debug {
             applicationIdSuffix = ".debug"
             manifestPlaceholders["label"] = "Studio Dev"
+            manifestPlaceholders["launcherLabel"] = "Studio Dev"
             manifestPlaceholders["links"] = "false"
         }
         release {
             manifestPlaceholders["label"] = "DogLog Studio"
+            manifestPlaceholders["launcherLabel"] = "DogLog"
             manifestPlaceholders["links"] = "true"
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
