@@ -309,6 +309,28 @@ Web and desktop Studio SHALL load an active extension's command bundle on demand
 - **THEN** the command receives the entry name and source, widget type and pane ID, or selected time in seconds
 - **AND** Studio stops the worker on completion, error, timeout or extension deactivation
 
+### Requirement: Command variations
+
+On web and desktop, an extension command MAY offer one level of choices with unique IDs, names and optional descriptions. Studio SHALL accept a nonempty static list or a separate provider bundle. Opening the command or its shortcut SHALL show a searchable picker. Context menus SHALL show choices inline. Studio MUST preserve the trigger and pass the selected ID separately as `variationId`. Dismissing the choices MUST NOT run the command.
+
+#### Scenario: Find a variation
+
+- **WHEN** a user searches the root palette
+- **THEN** static choices appear under their command name and Studio runs no providers
+
+#### Scenario: Open a dynamic submenu
+
+- **WHEN** the user opens a dynamic command's submenu
+- **THEN** Studio loads the choices for that context and shows loading, empty or failure states as needed
+- **AND** the provider can read the catalog, timeline, samples, storage and dashboard but cannot change Studio data
+- **AND** even a single choice requires selection
+
+#### Scenario: Invoke a variation programmatically
+
+- **WHEN** an authorized extension, intent caller or agent requests choices for a command
+- **THEN** Studio returns its variations for the supplied arguments and context
+- **AND** running the command requires a currently available variation ID
+
 ### Requirement: Run commands from extensions
 
 Widgets, pages, background workers and commands SHALL be able to list commands and run them by ID, on web and desktop. An extension MUST find and run only its own commands, commands of other active extensions that declare `public: true`, and Studio's Open, Visualize and Export commands. Studio's other commands MUST stay unavailable, since some control the robot. Arguments and results MUST be JSON, null when omitted.

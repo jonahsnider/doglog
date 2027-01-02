@@ -136,3 +136,19 @@ test('one-shot reads can finish while newer live input is still processing', asy
 		finish();
 	}
 });
+
+const unpack = (variations: unknown) =>
+	unpackExtension(
+		zipSync({
+			'manifest.json': strToU8(JSON.stringify({ ...manifest, commands: [{ ...command, variations }] })),
+			'inspect.js': strToU8('export default {}'),
+		}),
+	);
+
+test('packages must include variation providers and unambiguous static choices', () => {
+	const blue = { id: 'blue', name: 'Blue' };
+	expect(unpack([blue]).manifest.commands?.[0]?.variations).toEqual([blue]);
+	expect(() => unpack([])).toThrow('at least one');
+	expect(() => unpack([blue, blue])).toThrow('unique');
+	expect(() => unpack('choices.js')).toThrow('missing');
+});

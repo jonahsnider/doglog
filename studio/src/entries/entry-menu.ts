@@ -1,6 +1,6 @@
 import { entrySource } from './entry-sources';
 import type { ResourceRef } from '../../../packages/extension-sdk/src/resources';
-import { availableCommands, commandMenu } from '@/extensions/commands';
+import { availableCommands, commandMenu, commandMenuItem } from '@/extensions/commands';
 import { embeddedLogName, intentCommands } from '@/commands/intent-commands';
 import { type IntentRequest, type RegisteredCommand, runIntent, runInteractive } from '@/commands/registry';
 import { sourceId, getSources } from '@/data/source-store';
@@ -151,7 +151,7 @@ export function addEntryAction(dashboardId: string, entry: Entry | undefined, ed
 }
 
 /** Extension commands for an entry that nothing else in its menu runs */
-function openWithItems(dashboardId: string, entry: Entry, field: Entry | undefined): MenuAction[] {
+function openWithItems(dashboardId: string, entry: Entry, field: Entry | undefined): MenuEntry[] {
 	const shown = field ?? entry;
 	// Without a command of Studio's own, extensions' are behind the menu's Visualize and Export
 	const elsewhere = new Set([
@@ -166,17 +166,18 @@ function openWithItems(dashboardId: string, entry: Entry, field: Entry | undefin
 			.filter(({ intent }) => !elsewhere.has(intent))
 			.flatMap(({ intent }) => [entry, ...(field ? [field] : [])].map((one) => entryRequest(dashboardId, intent, one)));
 		const request = requests.find(({ intent, target }) => item.handles(intent, target));
-		return request
-			? [
-					{
-						id: item.id,
-						label: item.name,
-						description: item.extension.manifest.name,
-						onSelect: () => runInteractive(item, request),
-					},
-				]
-			: [];
+		return request ? [commandMenuItem(item, request)] : [];
 	});
+}
+
+function intentMenuItem(request: IntentRequest, matches: RegisteredCommand[], action: MenuAction): MenuEntry {
+	if (action.disabled === true || matches.some((item) => !item.manifest) || !matches.some((item) => item.variations)) {
+		return action;
+	}
+	if (matches.length === 1) {
+		return commandMenuItem(matches[0]!, request, action.label);
+	}
+	return { label: action.label, items: matches.map((item) => commandMenuItem(item, request)) };
 }
 
 /** Actions for an entry's row, none for groups */
@@ -212,6 +213,7 @@ export function entryMenuItems(
 			})
 		: [];
 	const openWith = openWithItems(dashboardId, entry, field);
+	const visualizeRequest = entryRequest(dashboardId, 'visualize', field ?? entry);
 	const exportRequest = entryRequest(dashboardId, 'export', entry);
 	const exporters = intentMatches(exportRequest).filter(({ manifest }) => manifest);
 	const embeddedFormat = embeddedLogFormat(entry.type);
@@ -220,11 +222,11 @@ export function entryMenuItems(
 	return [
 		...(editable
 			? [
-					{
+					intentMenuItem(visualizeRequest, intentMatches(visualizeRequest), {
 						label: liveTunable(entry) ? 'Tune' : supported || !add ? 'Add to dashboard' : 'Visualize',
 						disabled: !add,
 						onSelect: () => add?.(),
-					},
+					}),
 				]
 			: []),
 		...(extensions.length > 0 ? [{ label: 'Show in extension widget…', items: extensions }] : []),
@@ -255,7 +257,12 @@ export function entryMenuItems(
 					},
 				]),
 		...(exporters.length > 0 && !exported
-			? [{ label: 'Export', onSelect: () => runIntent(exporters, exportRequest, 'Export with') }]
+			? [
+					intentMenuItem(exportRequest, exporters, {
+						label: 'Export',
+						onSelect: () => runIntent(exporters, exportRequest, 'Export with'),
+					}),
+				]
 			: []),
 		'separator',
 	];

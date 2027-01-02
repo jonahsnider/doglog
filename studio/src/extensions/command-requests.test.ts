@@ -58,8 +58,18 @@ beforeAll(async () => {
 	await install('caller', [{ id: 'mine', intents: [{ intent: 'export', resource: 'entry', name: '/Mine' }] }]);
 	await install('viewer', [
 		{ id: 'raw', public: true, intents: [{ intent: 'visualize', resource: 'entry', types: ['raw', 'double'] }] },
-		{ id: 'hidden', mcp: true, intents: [{ intent: 'visualize', resource: 'entry' }] },
-		{ id: 'compare', public: true, intents: [{ intent: 'viewer/compare', resource: 'entry' }] },
+		{
+			id: 'hidden',
+			mcp: true,
+			variations: [{ id: 'private', name: 'Private' }],
+			intents: [{ intent: 'visualize', resource: 'entry' }],
+		},
+		{
+			id: 'compare',
+			public: true,
+			variations: [{ id: 'left', name: 'Left' }],
+			intents: [{ intent: 'viewer/compare', resource: 'entry' }],
+		},
 	]);
 	await install('other', [
 		{ id: 'raw', public: true, intents: [{ intent: 'visualize', resource: 'entry', types: ['raw'], name: '/Ra*' }] },
@@ -184,4 +194,12 @@ test('only opening can match a resource that is not open yet, if Studio could st
 	expect(await match('open', { type: 'source', kind: 'session', id: 'closed' })).toEqual([]);
 	expect(await match('open', entry('/Missing'))).toEqual([]);
 	expect(await match('open', { type: 'page', extension: 'viewer', page: 'missing' })).toEqual([]);
+});
+
+test('intent discovery respects visibility and requires a valid choice for the target', async () => {
+	await show();
+	const intent = { intent: 'viewer/compare', resource: raw };
+	expect(await request({ ...intent, action: 'intentVariations' })).toEqual([{ id: 'left', name: 'Left' }]);
+	await expect(request({ ...intent, action: 'intent', variationId: 'missing' })).rejects.toThrow('unavailable');
+	await expect(request({ action: 'variations', id: 'viewer/hidden' })).rejects.toThrow('unavailable');
 });

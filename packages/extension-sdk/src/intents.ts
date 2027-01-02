@@ -5,7 +5,14 @@ import type { Json } from './storage.ts';
 export type CustomIntent = `${string}/${string}`;
 export type Intent = 'open' | 'visualize' | 'export' | CustomIntent;
 
+export type CommandVariation = {
+	readonly id: string;
+	readonly name: string;
+	readonly description?: string | undefined;
+};
 export type CommandInfo = {
+	readonly hasVariations?: boolean;
+
 	/** `extensionId/commandId`, or an ID such as `studio.open` for Studio's own commands. */
 	readonly id: string;
 	readonly name: string;
@@ -13,6 +20,7 @@ export type CommandInfo = {
 };
 
 export type IntentOptions = {
+	readonly variationId?: string | undefined;
 	/** ID of the command to run, from `studio.intents.commands`. */
 	readonly command?: string | undefined;
 };
@@ -31,16 +39,18 @@ export type CommandsRequest =
 	| { action: 'startSimulator' }
 	| { action: 'watchSimulator'; target: SimulatorTarget }
 	| { action: 'list' }
-	| { action: 'run'; id: string; args?: Json | undefined }
+	| { action: 'variations'; id: string; args?: Json | undefined }
+	| { action: 'run'; id: string; variationId?: string | undefined; args?: Json | undefined }
 	| { action: 'match'; intent: string; resource: ResourceRef; widget?: string | undefined }
-	| ({ action: 'intent'; intent: string; resource: ResourceRef } & RunIntentOptions);
+	| ({ action: 'intent' | 'intentVariations'; intent: string; resource: ResourceRef } & RunIntentOptions);
 export type CommandsReply = { value: unknown } | { error: string; commands?: readonly CommandInfo[] | undefined };
 
 /** Runs a command directly, by its ID. */
 export interface StudioCommands {
 	/** This extension's commands, the ones other extensions made public and Studio's intent commands. */
 	list(): Promise<readonly CommandInfo[]>;
-	run(id: string, args?: Json): Promise<Json>;
+	variations(id: string, args?: Json): Promise<readonly CommandVariation[]>;
+	run(id: string, args?: Json, options?: { variationId: string }): Promise<Json>;
 }
 
 /** Asks for something to happen to a resource, and lets Studio find the command that does it. */
@@ -52,6 +62,11 @@ export interface StudioIntents {
 	canVisualize(resource: ResourceRef, options?: Pick<VisualizeOptions, 'widget'>): Promise<boolean>;
 	export(resource: ResourceRef, options?: IntentOptions): Promise<Json>;
 	canExport(resource: ResourceRef): Promise<boolean>;
+	variations(
+		intent: Intent,
+		resource: ResourceRef,
+		options?: Omit<RunIntentOptions, 'variationId'>,
+	): Promise<readonly CommandVariation[]>;
 	run(intent: Intent, resource: ResourceRef, options?: RunIntentOptions): Promise<Json>;
 	canRun(intent: Intent, resource: ResourceRef): Promise<boolean>;
 	/** Commands that match, Studio's own first. Matching doesn't run any extension code. */
@@ -69,7 +84,9 @@ type Send = (request: CommandsRequest) => Promise<unknown>;
 export function createCommands(send: Send): StudioCommands {
 	return {
 		list: async () => (await send({ action: 'list' })) as readonly CommandInfo[],
-		run: async (id, args) => (await send({ action: 'run', id, args })) as Json,
+		variations: async (id, args) => (await send({ action: 'variations', id, args })) as readonly CommandVariation[],
+		run: async (id, args, options) =>
+			(await send({ action: 'run', id, args, variationId: options?.variationId })) as Json,
 	};
 }
 
@@ -87,6 +104,8 @@ export function createIntents(send: Send): StudioIntents {
 		export: (resource, options) => run('export', resource, options),
 		canExport: (resource) => matches('export', resource),
 		run,
+		variations: async (intent, resource, options) =>
+			(await send({ action: 'intentVariations', intent, resource, ...options })) as readonly CommandVariation[],
 		canRun: (intent, resource) => matches(intent, resource),
 		commands: (intent, resource) => match(intent, resource),
 	};

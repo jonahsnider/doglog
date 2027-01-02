@@ -63,9 +63,13 @@ export const extensionHandlers: ExtensionHandlers = {
 		const { listExtensionCommands } = await import('@/extensions/commands');
 		return { commands: listExtensionCommands() };
 	},
-	extension_command_run: async ({ id, args }) => {
+	extension_command_variations: async ({ id, args }) => {
+		const { listCommandVariations } = await import('@/extensions/commands');
+		return { variations: [...(await listCommandVariations(id, args))] };
+	},
+	extension_command_run: async ({ id, args, variationId }) => {
 		const { runExtensionCommand } = await import('@/extensions/commands');
-		return { result: await runExtensionCommand(id, args) };
+		return { result: await runExtensionCommand(id, args, variationId) };
 	},
 	extension_diagnostics: ({ key, paneId }) => ({
 		diagnostics: getDiagnostics().filter(

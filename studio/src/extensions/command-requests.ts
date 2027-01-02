@@ -1,6 +1,7 @@
 // Answers extensions that look for commands or run them, directly or by intent
 import { canStartOrRestartSimulator, runStartSimulator } from '@/simulator/start-simulator';
 import { watchSimulatorTarget } from '@/simulator/watch-session';
+import { dispatchCommand } from '@/commands/dispatch-command';
 import * as z from 'zod';
 import { currentDashboard } from '@/commands/dashboard-commands';
 import { intentCommands } from '@/commands/intent-commands';
@@ -22,9 +23,14 @@ const requestSchema = z.discriminatedUnion('action', [
 		target: z.strictObject({ host: z.string().optional(), port: z.number().optional() }),
 	}),
 	z.object({ action: z.literal('list') }),
-	z.object({ action: z.literal('run'), id: z.string(), args }),
+	z.object({ action: z.enum(['run', 'variations']), id: z.string(), args, variationId: z.string().optional() }),
 	intentFields.extend({ action: z.literal('match') }),
-	intentFields.extend({ action: z.literal('intent'), command: z.string().optional(), args }),
+	intentFields.extend({
+		action: z.enum(['intent', 'intentVariations']),
+		variationId: z.string().optional(),
+		command: z.string().optional(),
+		args,
+	}),
 ]) satisfies z.ZodType<CommandsRequest>;
 type IntentInput = Pick<z.infer<typeof intentFields>, 'intent' | 'resource' | 'widget'>;
 
@@ -107,7 +113,12 @@ function chooseCommand(
 }
 
 function runIntent(
-	input: IntentInput & { command?: string | undefined; args?: z.infer<typeof args> },
+	input: IntentInput & {
+		command?: string | undefined;
+		args?: z.infer<typeof args>;
+		variationId?: string | undefined;
+		action?: string;
+	},
 	caller: CommandCaller,
 ) {
 	const { matches, target } = matchCommands(caller.extensionId, input);
@@ -117,7 +128,8 @@ function runIntent(
 	if (command === intentCommands.visualize && caller.dashboardId !== undefined && caller.dashboardId !== dashboardId) {
 		throw new Error('This dashboard is no longer visible.');
 	}
-	return command.run(
+	return dispatchCommand(
+		command,
 		{
 			type: 'intent',
 			intent: input.intent,
@@ -129,20 +141,33 @@ function runIntent(
 			interactive: false,
 		},
 		caller,
+		input.action === 'intentVariations',
+		input.variationId,
 	);
 }
 
-const describe = ({ id, name, description }: RegisteredCommand): CommandInfo => ({ id, name, description });
+const describe = ({ id, name, description, variations }: RegisteredCommand): CommandInfo => ({
+	id,
+	name,
+	description,
+	...(variations && { hasVariations: true }),
+});
 
 /** Run a command by its ID. Studio's own take what their intent needs as their arguments. */
-function runCommand(id: string, input: z.infer<typeof args>, caller: CommandCaller) {
+function runCommand(
+	id: string,
+	input: z.infer<typeof args>,
+	caller: CommandCaller,
+	discover: boolean,
+	variationId?: string,
+) {
 	const command = commandsFor(caller.extensionId).find((item) => item.id === id);
 	if (!command) {
 		throw new Error(`The command "${id}" is unavailable.`);
 	}
 	const studio = Object.entries(intentCommands).find(([, item]) => item === command);
-	if (!studio) {
-		return command.run({ type: 'command', args: input ?? null }, caller);
+	if (!studio || discover || variationId !== undefined) {
+		return dispatchCommand(command, { type: 'command', args: input ?? null }, caller, discover, variationId);
 	}
 	const { resource, widget } = intentFields.omit({ intent: true }).parse(input);
 	return runIntent({ intent: studio[0], resource, widget, command: id }, caller);
@@ -169,10 +194,12 @@ export function requestCommands(request: unknown, caller: CommandCaller): unknow
 			return commandsFor(extensionId).map((command) => describe(command));
 		case 'match':
 			return matchCommands(extensionId, input).matches.map((command) => describe(command));
+		case 'intentVariations':
 		case 'intent':
 			return runIntent(input, caller);
+		case 'variations':
 		case 'run':
-			return runCommand(input.id, input.args, caller);
+			return runCommand(input.id, input.args, caller, input.action === 'variations', input.variationId);
 		default:
 			throw new Error('Unknown command request.');
 	}

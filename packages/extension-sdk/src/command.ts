@@ -7,6 +7,7 @@ import type { SimulatorTarget, StudioCommands, StudioIntents } from './intents.t
 export type {
 	AmbiguousIntentError,
 	CommandInfo,
+	CommandVariation,
 	CustomIntent,
 	Intent,
 	IntentOptions,
@@ -39,6 +40,7 @@ export type CommandTrigger =
 
 export interface CommandContext extends Catalog {
 	readonly trigger: CommandTrigger;
+	readonly variationId?: string | undefined;
 	readonly storage: ExtensionStorage;
 	/** Opens and links to resources. Pass the context to `resolveResource` to find ones that are open. */
 	readonly resources: StudioResources;

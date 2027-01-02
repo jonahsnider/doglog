@@ -8,7 +8,8 @@ import { toastManager } from '@/components/toast';
 import type { Entry } from '@/data/data-store';
 import type { Source } from '@/data/source-store';
 import type { ExtensionIntent, ExtensionManifest } from '@/extensions/manifest';
-import type { CommandTrigger, Json } from '../../../packages/extension-sdk/src/command';
+import type { PaletteItem } from './palette-items';
+import type { CommandVariation, CommandTrigger, Json } from '../../../packages/extension-sdk/src/command';
 import type { ResourceRef } from '../../../packages/extension-sdk/src/resources';
 
 /** The resource an intent is for */
@@ -63,8 +64,16 @@ export type RegisteredCommand = {
 	readonly public: boolean;
 	/** Whether it can do `intent` to the target. Matching must not run it. */
 	readonly handles?: (intent: string, target: IntentTarget, widget?: string) => boolean;
+	readonly variations?:
+		| readonly CommandVariation[]
+		| ((
+				trigger: RegisteredTrigger,
+				caller?: CommandCaller,
+				signal?: AbortSignal,
+		  ) => Promise<readonly CommandVariation[]>)
+		| undefined;
 	/** `caller` is set if an extension runs it. Studio's own app-wide commands return nothing. */
-	readonly run: (trigger: RegisteredTrigger, caller?: CommandCaller) => Promise<Json> | undefined;
+	readonly run: (trigger: RegisteredTrigger, caller?: CommandCaller, variationId?: string) => Promise<Json> | undefined;
 };
 
 /** Whether `text` matches `pattern`, where `*` stands for any characters. Doesn't backtrack, since extensions write them. */
@@ -108,13 +117,41 @@ export function preferredCommand(matches: readonly RegisteredCommand[]): Registe
 	return matches.find((command) => !command.manifest) ?? (matches.length === 1 ? matches[0] : undefined);
 }
 
+export function variationItems(
+	command: RegisteredCommand,
+	trigger: RegisteredTrigger,
+	choices: readonly CommandVariation[],
+): PaletteItem[] {
+	return choices.map((choice) => ({
+		id: `variation:${command.id}:${choice.id}`,
+		label: choice.name,
+		tooltip: choice.description,
+		kind: 'Command',
+		icon: command.icon,
+		run: () => runInteractive(command, trigger, undefined, choice.id),
+	}));
+}
+
 /** Run a command the user chose, and say so if it fails */
 export function runInteractive(
 	command: RegisteredCommand,
 	trigger: RegisteredTrigger,
 	failure = `Couldn’t run ${command.name}`,
+	variationId?: string,
 ): void {
-	command.run(trigger)?.catch((error: unknown) => {
+	const choices = command.variations;
+	if (choices && variationId === undefined) {
+		openCommandPaletteAt({
+			label: command.name,
+			items: () => (typeof choices === 'function' ? [] : variationItems(command, trigger, choices)),
+			load:
+				typeof choices === 'function'
+					? async (signal) => variationItems(command, trigger, await choices(trigger, undefined, signal))
+					: undefined,
+		});
+		return;
+	}
+	command.run(trigger, undefined, variationId)?.catch((error: unknown) => {
 		toastManager.add({
 			type: 'error',
 			title: failure,

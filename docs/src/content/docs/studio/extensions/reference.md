@@ -157,9 +157,33 @@ The context includes the visible `sources`, `entries`, `timeline`, and a `trigge
 
 `samples(entry)` returns a promise for parallel `timestamps` and `values` arrays. `seek(time)` moves the timeline in seconds. `notify(message, options)` shows a [notification](#notifications) and `openPage(target)` opens one of the extension's [pages](#placement-and-navigation). `dashboard(request)` uses the [dashboard API](#dashboard-operations) and `storage` is the extension's [private storage](#private-extension-storage). Commands have 30 seconds to finish. Studio stops a command when its extension becomes unavailable.
 
-Only `mcp: true` exposes a command to the `extension_command_list` and `extension_command_run` [agent commands](/reference/ai-agent-commands). The command ID is `extensionId/commandId`. The return value must be JSON. Returning nothing gives the agent `null`. Set `contexts` to `[]` for a command that only agents, other extensions or intents run.
+Only `mcp: true` exposes a command to the `extension_command_list`, `extension_command_variations` and `extension_command_run` [agent commands](/reference/ai-agent-commands). The command ID is `extensionId/commandId`. The return value must be JSON. Returning nothing gives the agent `null`. Set `contexts` to `[]` for a command that only agents, other extensions or intents run.
 
 Only `public: true` lets other extensions find and run a command, by its ID or by intent. An extension can always run its own commands. `public`, `mcp` and `contexts` don't affect each other.
+
+### Command variations
+
+A command's optional `variations` field specifies a single list of choices. Each choice has an `id` unique within the command, a `name` and an optional `description`. Variation IDs follow the same rules as command IDs.
+
+```json
+{
+	"id": "alliance",
+	"name": "Choose alliance",
+	"entrypoint": "alliance.js",
+	"variations": [
+		{ "id": "blue", "name": "Blue alliance" },
+		{ "id": "red", "name": "Red alliance" }
+	]
+}
+```
+
+The palette can find these choices directly. A static list must include at least one choice. For choices that depend on current data, set `"variations": "choices.js"`. This separate module exports a default object with a `run(context)` method that returns the list or a promise for it. An empty list means no choices are available.
+
+Studio runs the provider when the user opens the picker or submenu. The provider receives the original trigger, catalog and timeline. It can request samples, read storage and get the current dashboard. Studio rejects other operations. Providers have network access and a 30-second timeout.
+
+Selecting a choice runs the command's `entrypoint` with `context.variationId` and the original `context.trigger`. Closing the menu cancels the selection. The shortcut always opens the picker, even with one choice.
+
+Command listings flag commands that require a choice with `hasVariations: true`. Use `commands.variations(id, args)` or `intents.variations(intent, resource, options)` to list choices. Pass the selected ID to `commands.run(id, args, { variationId })` or include `variationId` in the intent options. Agents use `extension_command_variations` and pass `variationId` to `extension_command_run`. Use the same arguments for both calls. Studio checks the choices again before running the command.
 
 #### Intents
 
@@ -484,10 +508,11 @@ All watch options are optional. `watchSimulator()` connects to `localhost:5810`.
 
 Widgets, pages and background workers import `commands` or use `studio.commands`. Commands use `context.commands`.
 
-| Method           | Result                                                                                                |
-| ---------------- | ----------------------------------------------------------------------------------------------------- |
-| `list()`         | Promise for the `id`, `name` and `description` of each command the extension can run.                 |
-| `run(id, args?)` | Promise for the command's JSON result, or `null` if it returns nothing. Rejects if the command fails. |
+| Method                             | Result                                                                                                |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `list()`                           | Lists each available command with its ID, name, description and optional `hasVariations` flag.        |
+| `variations(id, args?)`            | Lists [variations](#command-variations) for these arguments.                                          |
+| `run(id, args?, { variationId }?)` | Promise for the command's JSON result, or `null` if it returns nothing. Rejects if the command fails. |
 
 The list has the extension's own commands, other extensions' commands with `public: true`, and `studio.open`, `studio.visualize` and `studio.export`. Studio's three commands take `{ resource }` as their arguments, and `studio.visualize` also takes `widget`. An extension can't run Studio's other commands.
 
@@ -497,16 +522,17 @@ Wait for the commands your command runs. When it finishes, fails or reaches its 
 
 Widgets, pages and background workers import `intents` or use `studio.intents`. Commands use `context.intents`. Each method takes a [resource reference](#resources), such as `entryRef(entry)`.
 
-| Method                                             | Result                                                                                       |
-| -------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `open(resource, { command })`                      | Promise that resolves once a command opens the resource.                                     |
-| `visualize(resource, { command, widget })`         | Promise that resolves once a command shows the entry.                                        |
-| `export(resource, { command })`                    | Promise that resolves once a command exports the resource.                                   |
-| `run(intent, resource, { command, widget, args })` | Same for any intent. Passes `args` to an extension's command.                                |
-| `canOpen`, `canVisualize`, `canExport`, `canRun`   | Promise for whether a command matches. They take the same resource, and `canRun` the intent. |
-| `commands(intent, resource)`                       | Promise for the matching commands, with Studio's own first.                                  |
+| Method                                                          | Result                                                                                       |
+| --------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `open(resource, { command })`                                   | Promise that resolves once a command opens the resource.                                     |
+| `visualize(resource, { command, widget })`                      | Promise that resolves once a command shows the entry.                                        |
+| `export(resource, { command })`                                 | Promise that resolves once a command exports the resource.                                   |
+| `variations(intent, resource, { command, widget, args })`       | Lists [variations](#command-variations) for the matching command.                            |
+| `run(intent, resource, { command, widget, args, variationId })` | Same for any intent. Passes `args` to an extension's command.                                |
+| `canOpen`, `canVisualize`, `canExport`, `canRun`                | Promise for whether a command matches. They take the same resource, and `canRun` the intent. |
+| `commands(intent, resource)`                                    | Promise for the matching commands, with Studio's own first.                                  |
 
-Requests resolve to the command's JSON result, or `null` for Studio's own commands. Studio's command takes an intent before extensions' commands.
+Pass `variationId` in the options for `open`, `visualize`, `export` or `run` when the command requires a choice. Requests resolve to the command's JSON result, or `null` for Studio's own commands. Studio's command takes an intent before extensions' commands.
 
 | Intent      | What Studio's command does                                                                                                                                 |
 | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |

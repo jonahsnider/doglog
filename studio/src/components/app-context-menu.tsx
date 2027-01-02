@@ -31,7 +31,7 @@ export type MenuAction = {
 	/** A single key that selects the item while its menu is open, ex. `S` */
 	accessKey?: string;
 	disabled?: boolean;
-	description?: string;
+	description?: string | undefined;
 	/** Shown in red, for actions that remove something */
 	destructive?: boolean;
 	onSelect: () => void;
@@ -61,7 +61,7 @@ type Submenu = {
 	disabled?: boolean;
 } & (
 	| { items: readonly MenuEntry[] }
-	| { content: ReactNode }
+	| { content: ReactNode; lazy?: boolean }
 	| {
 			choices: readonly { value: string; label: string; icon?: ReactNode }[];
 			value: string | null;
@@ -123,12 +123,30 @@ export function MenuEntries({ items }: { items: readonly MenuEntry[] }) {
 	);
 }
 
+/** A closed flyout keeps its children mounted. Wait for it to open before starting work. */
+function LazySubmenu({ label, disabled, children }: { label: string; disabled: boolean; children: ReactNode }) {
+	const [open, setOpen] = useState(false);
+	return (
+		<DropdownMenuSubMenu label={label} isDisabled={disabled} onOpenChange={setOpen}>
+			{open ? children : null}
+		</DropdownMenuSubMenu>
+	);
+}
+
 function MenuItems({ items, elements }: { items: readonly MenuEntry[]; elements: Map<string, HTMLElement> }) {
 	const mobile = useMobileLayout();
 	return items.map((item, index, all) => {
 		if (item === 'separator') {
 			const previous = all[index - 1];
 			return <DropdownMenuDivider key={`after ${typeof previous === 'object' ? previous.label : ''}`} />;
+		}
+
+		if ('content' in item && item.lazy === true) {
+			return (
+				<LazySubmenu key={item.id ?? item.label} label={item.label} disabled={item.disabled ?? false}>
+					{item.content}
+				</LazySubmenu>
+			);
 		}
 
 		if ('items' in item || 'choices' in item || 'content' in item) {

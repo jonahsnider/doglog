@@ -91,7 +91,10 @@ await Promise.all([
 	import('./resource-links'),
 ]);
 
-function install(id: string, commands: Record<string, { run: string; intents?: object[] }>) {
+function install(
+	id: string,
+	commands: Record<string, { run: string; intents?: object[]; variations?: string | object[] }>,
+) {
 	const names = Object.keys(commands);
 	const manifest = {
 		id,
@@ -105,6 +108,7 @@ function install(id: string, commands: Record<string, { run: string; intents?: o
 			contexts: [],
 			public: true,
 			intents: commands[name]!.intents,
+			variations: commands[name]!.variations,
 		})),
 	};
 	const files = names.map((name): [string, Uint8Array] => [
@@ -126,6 +130,9 @@ beforeAll(async () => {
 				const [id, ...rest] = context.trigger.args;
 				return id === undefined ? 'end' : ['a', await context.commands.run(id, rest)];
 			`,
+		},
+		choose: {
+			run: `const [choice]=await context.commands.variations('b/select','blue');return context.commands.run('b/select','blue',{variationId:choice.id});`,
 		},
 		twice: {
 			run: `return Promise.all([1, 2].map((value) => context.commands.run('b/echo', { value })));`,
@@ -152,6 +159,10 @@ beforeAll(async () => {
 	});
 	await install('b', {
 		next: { run: `const [id, ...rest] = context.trigger.args; return ['b', await context.commands.run(id, rest)];` },
+		select: { variations: 'choices.js', run: 'return [context.variationId,context.trigger];' },
+		choices: { run: "return [{id:context.trigger.args,name:'Alliance'}];" },
+		bad: { variations: 'write.js', run: 'return null;' },
+		write: { run: "await context.storage.set('test',1);return [];" },
 		echo: { run: 'return context.trigger;' },
 		hang: { run: 'await new Promise((resolve) => setTimeout(resolve, 60000));' },
 		back: { run: `return context.commands.run('a/intent', context.trigger.resource.id);`, intents },
@@ -269,4 +280,15 @@ test('a command opens and links to resources, and gets errors', async ({ onTestF
 		share: { value: 'none' },
 		missing: { error: 'Sign in to Cloud to open this.' },
 	});
+});
+
+test('dynamic choices use the original arguments and validate the selected ID before running', async () => {
+	expect(await run('a/choose')).toEqual(['blue', { type: 'command', args: 'blue' }]);
+	await expect(run('b/select', 'red')).rejects.toThrow('Choose a variation');
+	await expect(
+		requestCommands({ action: 'run', id: 'b/select', args: 'red', variationId: 'blue' }, { extensionId: 'a' }),
+	).rejects.toThrow('unavailable');
+	await expect(requestCommands({ action: 'variations', id: 'b/bad' }, { extensionId: 'a' })).rejects.toThrow(
+		'only read',
+	);
 });

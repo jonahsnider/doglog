@@ -130,12 +130,21 @@ const intent = z.discriminatedUnion('resource', [
 	z.strictObject({ intent: intentName, resource: z.enum(['source', 'dashboard', 'pane', 'page']) }),
 ]);
 export type ExtensionIntent = z.infer<typeof intent>;
+export const commandVariations = z
+	.array(z.strictObject({ id, name, description: name.optional() }))
+	.refine(
+		(items) => new Set(items.map((item) => item.id)).size === items.length,
+		'Variation IDs must be unique within a command.',
+	);
 const command = z
 	.strictObject({
 		id,
 		name,
 		description: name.optional(),
 		entrypoint: assetPath.regex(/\.m?js$/iu),
+		variations: z
+			.union([commandVariations.min(1, 'Add at least one variation.'), assetPath.regex(/\.m?js$/iu)])
+			.optional(),
 		contexts: z.array(z.enum(['palette', 'entry', 'widget', 'timeline'])).optional(),
 		shortcut: name.optional(),
 		mcp: z.boolean().optional(),
@@ -276,7 +285,10 @@ export function unpackExtension(bytes: Uint8Array) {
 		...manifest.widgets.flatMap((item) => [item.entry, item.icon]),
 		...(manifest.logParsers ?? []).map((item) => item.entrypoint),
 		...(manifest.processors ?? []).map((item) => item.entrypoint),
-		...(manifest.commands ?? []).map((item) => item.entrypoint),
+		...(manifest.commands ?? []).flatMap((item) => [
+			item.entrypoint,
+			typeof item.variations === 'string' ? item.variations : undefined,
+		]),
 		...(manifest.fields ?? []).flatMap((item) => [item.image, item.model]),
 	];
 	for (const file of references) {

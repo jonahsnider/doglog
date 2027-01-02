@@ -48,6 +48,7 @@ export type { ExtensionStorage, Json } from './storage.ts';
 export type {
 	AmbiguousIntentError,
 	CommandInfo,
+	CommandVariation,
 	CustomIntent,
 	Intent,
 	IntentOptions,

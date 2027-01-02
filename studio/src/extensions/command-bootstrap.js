@@ -123,7 +123,8 @@ function initializeCommand({ data: { bundle, port } }) {
 				watchSimulator: (target = {}) => commands({ action: 'watchSimulator', target }),
 				commands: {
 					list: () => commands({ action: 'list' }),
-					run: (id, args) => commands({ action: 'run', id, args }),
+					variations: (id, args) => commands({ action: 'variations', id, args }),
+					run: (id, args, options) => commands({ action: 'run', id, args, variationId: options?.variationId }),
 				},
 				intents: {
 					open: (ref, options) => runIntent('open', ref, options),
@@ -134,6 +135,8 @@ function initializeCommand({ data: { bundle, port } }) {
 					export: (ref, options) => runIntent('export', ref, options),
 					canExport: (ref) => matches({ action: 'match', intent: 'export', resource: ref }),
 					run: runIntent,
+					variations: (intent, ref, options) =>
+						commands({ action: 'intentVariations', intent, resource: ref, ...options }),
 					canRun: (intent, ref) => matches({ action: 'match', intent, resource: ref }),
 					commands: (intent, ref) => commands({ action: 'match', intent, resource: ref }),
 				},

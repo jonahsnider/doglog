@@ -5,7 +5,7 @@ import FileIcon from 'lucide-react/icons/file';
 import LayoutDashboardIcon from 'lucide-react/icons/layout-dashboard';
 import { type ComponentType, createElement, type SVGProps } from 'react';
 import { appCommands, type commands } from '@/commands/app-commands';
-import { type RegisteredCommand, runInteractive } from '@/commands/registry';
+import { type RegisteredCommand, runInteractive, variationItems } from '@/commands/registry';
 import { dashboardShortcut } from '@/commands/commands';
 import { type Dashboard, getVisibleDashboards } from '@/dashboards/dashboards';
 import { dashboardName } from '@doglog/dashboards/dashboards/label';
@@ -56,6 +56,7 @@ export interface PaletteItem {
 const notInPalette = new Set<string>(['commandPalette', 'undo', 'redo'] satisfies (keyof typeof commands)[]);
 
 function registeredItem(command: RegisteredCommand): PaletteItem {
+	const choices = command.variations;
 	return {
 		id: `${command.manifest ? 'extension' : 'command'}:${command.id}`,
 		label: command.name,
@@ -65,7 +66,9 @@ function registeredItem(command: RegisteredCommand): PaletteItem {
 		tooltip: command.description,
 		keywords: command.keywords,
 		shortcut: command.shortcut,
-		run: () => runInteractive(command, { type: 'palette' }),
+		...(choices && typeof choices !== 'function'
+			? { items: () => variationItems(command, { type: 'palette' }, choices) }
+			: { run: () => runInteractive(command, { type: 'palette' }) }),
 	};
 }
 

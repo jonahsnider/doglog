@@ -42,7 +42,7 @@ Each command answers with a sentence saying what it did, then its result, if it 
 | `tunable_list`, `tunable_update`                                                                                                          |       |       ✓        |         ✓         |
 | `extension_list`, `extension_get`, `extension_remove`, `extension_publish`                                                                |       |       ✓        |         ✓         |
 | `extension_connect`, `extension_disconnect`, `extension_diagnostics`                                                                      |       |       ✓        |         ✓         |
-| `extension_command_list`, `extension_command_run`                                                                                         |       |       ✓        |         ✓         |
+| `extension_command_list`, `extension_command_variations`, `extension_command_run`                                                         |       |       ✓        |         ✓         |
 | `extension_install`                                                                                                                       |       |       ✓        |                   |
 
 Agents can't create an account, sign in or out, change sign-in methods, delete the account or the team, see or disconnect connected agents, change end-to-end encryption, or change files in the team's storage.
@@ -57,6 +57,7 @@ Agents can't create an account, sign in or out, change sign-in methods, delete t
 - Cloud's `member_create` takes an invite link without the part after `#`, since Cloud never accepts a team secret. Studio's takes the whole link and keeps the secret on the device.
 - Cloud's `storage_update` saves the connection without checking it. Studio's checks it first, as the storage settings do.
 - Cloud's `file_get` gives a download link. Studio desktop's downloads the file itself and saves it.
+- For commands with `hasVariations`, use `extension_command_variations` to find the `variationId` to pass to `extension_command_run`. Listing variations can run extension code with network access.
 - `extension_command_run` runs only commands that an active [Studio extension](/studio/extensions/reference#commands) exposes to agents. They can change dashboards and send data over the network.
 - On the web, `source_update` opens logs by URL or Cloud run only, not by file path.
 

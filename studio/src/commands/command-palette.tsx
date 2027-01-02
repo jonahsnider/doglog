@@ -14,7 +14,8 @@ import HistoryIcon from 'lucide-react/icons/history';
 import { AnimatePresence } from 'motion/react';
 import { useDialogExit } from '@/components/use-dialog-exit';
 import { useEffect, useRef, useState } from 'react';
-import { commandPaletteOpen, commandPaletteStartPage } from '@/commands/command-palette-handle';
+import { useVariations } from '@/extensions/use-variations';
+import { type StartPage, commandPaletteOpen, commandPaletteStartPage } from '@/commands/command-palette-handle';
 import { HighlightedText } from '@/components/highlighted-text';
 import { Shortcut } from '@/components/shortcut';
 import {
@@ -170,7 +171,7 @@ export function CommandPaletteDialog() {
 	return <AnimatePresence>{open && <Palette startPage={startPage} />}</AnimatePresence>;
 }
 
-function Palette({ startPage }: { startPage: Omit<Page, 'target'> | undefined }) {
+function Palette({ startPage }: { startPage: StartPage | undefined }) {
 	const ref = useDialogExit();
 	const router = useRouter();
 	const dashboards = useDashboards();
@@ -181,6 +182,7 @@ function Palette({ startPage }: { startPage: Omit<Page, 'target'> | undefined })
 	const sources = useBindingSources();
 	const mobile = useMobileLayout();
 	const [pages, setPages] = useState<readonly Page[]>([]);
+	const variations = useVariations(startPage?.load);
 	const page: Page | undefined = pages.at(-1) ?? (startPage && { ...startPage, target: undefined });
 	/** The chosen item's action, run once the palette has closed and given focus back */
 	const pendingRef = useRef<(() => void) | undefined>(undefined);
@@ -190,7 +192,7 @@ function Palette({ startPage }: { startPage: Omit<Page, 'target'> | undefined })
 	// Whether commands can run is read when the palette opens and on each search
 	const getItems = (bootstrap = false): PaletteItem[] => {
 		if (page) {
-			return page.items();
+			return variations?.items ?? page.items();
 		}
 		const commandList = commandItems(router, extensionItems);
 		const recent = recentLogItems(savedPaths, handles);
@@ -248,6 +250,10 @@ function Palette({ startPage }: { startPage: Omit<Page, 'target'> | undefined })
 				commandPaletteOpen.set(next);
 			}}
 			searchSource={source}
+			{...(variations?.message !== undefined && {
+				emptyBootstrapText: variations.message,
+				emptySearchText: variations.message,
+			})}
 			label="Command palette"
 			className="command-palette"
 			maxHeight="var(--command-palette-max-height)"

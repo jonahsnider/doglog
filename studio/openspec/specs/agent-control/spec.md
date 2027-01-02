@@ -502,7 +502,7 @@ In the web app, the AI agents setting SHALL start on Remote MCP, and CLI and Loc
 
 ### Requirement: Extension commands for agents
 
-Studio SHALL offer `extension_command_list` and `extension_command_run` on web and desktop. Only active extensions' commands that explicitly enable agent access SHALL be available. Studio MUST check availability again when running a command. Arguments and results MUST be JSON values.
+Studio SHALL offer `extension_command_list`, `extension_command_variations` and `extension_command_run` on web and desktop. Only active extensions' commands that explicitly enable agent access SHALL be available. Studio MUST check availability again when running a command. Arguments and results MUST be JSON values.
 
 #### Scenario: Extension changes after discovery
 
