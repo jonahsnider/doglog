@@ -2,7 +2,7 @@ import { sparkStatus as status, revlogHeader as header } from '@/data/synthetic-
 import { expect, test } from 'vite-plus/test';
 import { addEmbeddedLogs } from '@/data/embedded-logs';
 import { hasRevlogHeader } from '@/data/fetch-log';
-import { readLogMatch } from '@/sync/log-names';
+import { readLogMatch } from './log-match';
 import { VendorLogReader } from '@/data/vendor-log-reader';
 
 const v1 = Uint8Array.of(0, 2, 16, 0xe8, 3, 0, 0, ...status);

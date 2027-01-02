@@ -21,7 +21,7 @@ export function hasWpilogMagic(header: Uint8Array): boolean {
 
 // HOOT has no leading signature. C19 and C21 store their version and layout after the bus name and build.
 export const hootHeaderSize = 80;
-function hasHootHeader(bytes: Uint8Array): boolean {
+export function hasHootHeader(bytes: Uint8Array): boolean {
 	return (
 		bytes.length > hootHeaderSize && ((bytes[70] === 19 && bytes[71] === 1) || (bytes[70] === 21 && bytes[71] === 2))
 	);

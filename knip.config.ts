@@ -1,5 +1,8 @@
 import type { KnipConfig } from 'knip';
 
+// Vite+ checks these packages without a local TypeScript dependency to activate Knip's plugin.
+const vitePackage = { typescript: { config: ['tsconfig.json'] } };
+
 const config: KnipConfig = {
 	// Only DogLog Studio is set up for Knip so far
 	ignoreWorkspaces: ['lib', 'docs'],
@@ -29,10 +32,8 @@ const config: KnipConfig = {
 			// The standalone Vite example has its own dependencies outside the workspace.
 			ignore: ['examples/drive/**'],
 		},
-		'packages/dashboards': {
-			// Vite+ type checks it, so it has no `typescript` dependency to turn on Knip's TypeScript plugin
-			typescript: { config: ['tsconfig.json'] },
-		},
+		'packages/dashboards': vitePackage,
+		'packages/logs': vitePackage,
 		'cloud/worker': {
 			// Void loads routes, middleware, and Durable Objects by their file paths
 			entry: ['routes/**/*.ts', 'middleware/*.ts', 'durable-objects/*.ts', 'env.ts', 'void.config.ts'],

@@ -1,12 +1,18 @@
 import { expect, test } from 'vite-plus/test';
-import { createDashboard, deleteDashboard, getDashboard, undoDashboard } from '@/dashboards/dashboards';
+import {
+	createDashboard,
+	deleteDashboard,
+	getDashboard,
+	reopenClosedDashboards,
+	undoDashboard,
+} from '@/dashboards/dashboards';
 import { dropDashboardEntry } from '@/dashboards/entry-drop';
-import { splitDashboardPane, updateLayout } from '@/dashboards/panes';
+import { splitDashboards, combineDashboards, splitDashboardPane, updateLayout } from '@/dashboards/panes';
 import { DataSet } from '@/data/data-set';
 import { setActiveData } from '@/data/data-store';
 import { groupEntries } from '@/entries/edited-widget';
 import { buildEntryTree, entryTreeView } from '@/entries/tree';
-import { createPane, findPane, paneIds, setPaneWidget, splitPane } from '@doglog/dashboards/panes/layout';
+import { createPane, findPane, paneIds, panes, setPaneWidget, splitPane } from '@doglog/dashboards/panes/layout';
 import { createWidget, widgetBindings } from '@doglog/dashboards/widgets/bindings';
 import { getWidgetType } from '@/widgets/registry';
 
@@ -104,3 +110,32 @@ test('dropping a group on an empty pane shows the default widget of most of its 
 	expect(widget?.type).toBe('graph');
 	expect(widgetBindings(widget).map(({ name }) => name)).toEqual(['/Arm/Angle', '/Arm/Enabled']);
 });
+
+test.for([
+	{ side: 'left', focus: 0 },
+	{ side: 'right', focus: 2 },
+] as const)(
+	'reopening and combining a dashboard again on the $side keeps both panes editable',
+	async ({ side, focus }, { onTestFinished }) => {
+		const first = createDashboard();
+		const second = createDashboard('top', {
+			layout: { ...createPane(), widget: createWidget(getWidgetType('graph')!, ['/Angle']) },
+		});
+		onTestFinished(() => {
+			deleteDashboard(first.id);
+			deleteDashboard(second.id);
+		});
+		splitDashboards([first.id, second.id]);
+		await Promise.resolve();
+		expect(reopenClosedDashboards()?.id).toBe(second.id);
+		combineDashboards(first.id, second.id, side);
+		await Promise.resolve();
+		const result = getDashboard(first.id)!;
+		const ids = paneIds(result.layout);
+		expect(new Set(ids).size).toBe(3);
+		expect(result.focusedPaneId).toBe(ids[focus]);
+		const bindings = panes(result.layout).flatMap((pane) => widgetBindings(pane.widget));
+		expect(bindings.map((binding) => binding.name)).toEqual(['/Angle', '/Angle']);
+		expect(new Set(bindings.map((binding) => binding.id)).size).toBe(2);
+	},
+);

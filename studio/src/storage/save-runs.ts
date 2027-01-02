@@ -11,7 +11,7 @@ import { thisDevice } from '@/storage/runs';
 import { saveDetails } from '@/storage/open-run';
 import { DownloadedSize } from '@/storage/downloaded-size';
 import { teamStorageStore } from '@/storage/team-storage';
-import { parseLogName } from '@/sync/log-names';
+import { parseLogName } from '@doglog/logs/names';
 import type { Run, RunLog } from '@/sync/runs';
 import { saveToSyncFolder } from '@/sync/sync';
 

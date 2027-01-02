@@ -191,13 +191,7 @@ private fun LazyListScope.runs(
                 day.rows("runs").filter { run ->
                     (event == null || run.opt("event") == event) &&
                         (kind == null || run.getString("kind") == kind) &&
-                        (date.contains(query, true) ||
-                            (!run.isNull("matchCode") && !run.isNull("event") &&
-                                "${run.getString("matchCode")} ${run.getString("event")}".contains(query, true)) ||
-                            listOf("match", "event", "time", "date").any {
-                                !run.isNull(it) && run.getString(it).contains(query, true)
-                            } ||
-                            run.rows("logs").any { it.getString("name").contains(query, true) })
+                        run.getString("searchText").contains(query, true)
                 }
             if (runs.isEmpty()) null else date to runs
         }
@@ -589,7 +583,12 @@ fun RecentLogs(s: Session) {
     val onLogsPage = s.tab == Tab.Logs
     var runs by remember(s.cloud.optString("team")) { mutableStateOf<List<JSONObject>?>(null) }
     var showAll by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(local, s.cloud.optString("today"), s.cloud.optJSONArray("days")?.toString()) {
+    LaunchedEffect(
+        local,
+        s.cloud.optString("today"),
+        s.cloud.optJSONArray("days")?.toString(),
+        s.cloud.optBoolean("storageReachable"),
+    ) {
         runs =
             try {
                 val input =

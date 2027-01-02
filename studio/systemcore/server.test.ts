@@ -1,4 +1,5 @@
-import { listLogs } from './logs';
+import formats from '../test-fixtures/log-formats.json';
+import { changeLog, listLogs } from './logs';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync, symlinkSync, utimesSync, appendFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -70,6 +71,25 @@ test('file operations stay inside the log directory and respect revisions and ro
 	} finally {
 		server.closeAllConnections();
 		server.close();
+		rmSync(dir, { recursive: true });
+	}
+});
+
+test('Systemcore lists built-in log formats and keeps compound extensions on rename', () => {
+	const dir = mkdtempSync(join(tmpdir(), 'studio-'));
+	const roots = new Map([['USB', dir]]);
+	try {
+		for (const name of [...formats.valid, ...formats.invalid]) {
+			writeFileSync(join(dir, name), 'log');
+			utimesSync(join(dir, name), 1, 1);
+		}
+		const files = listLogs(roots).files;
+		expect(files.map((file) => file.name).toSorted()).toEqual(formats.valid.toSorted());
+		const { volume, name, revision } = files.find((file) => file.name.endsWith('.2.wpilog.zst'))!;
+		expect(() => changeLog(roots, volume, name, revision, 'other.zst')).toThrow('Invalid name');
+		changeLog(roots, volume, name, revision, 'other.wpilog.zst');
+		expect(listLogs(roots).files.some((file) => file.name === 'other.wpilog.zst')).toBe(true);
+	} finally {
 		rmSync(dir, { recursive: true });
 	}
 });

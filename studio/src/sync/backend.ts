@@ -1,3 +1,4 @@
+import { logFileExtension } from '@doglog/logs/names';
 import { Channel, invoke } from '@tauri-apps/api/core';
 import { join } from '@tauri-apps/api/path';
 import { mkdir, readDir, remove, stat } from '@tauri-apps/plugin-fs';
@@ -45,7 +46,7 @@ export const robotBackend: SyncBackend = {
 			const nested = await Promise.all(
 				entries.map(async ({ name, isFile, isDirectory }): Promise<LocalLog[]> => {
 					const path = dir === '' ? name : `${dir}/${name}`;
-					if (isFile && /\.(?:wpilog(?:xz|(?: \(\d+\))?\.zst)?|hoot|revlog)$/u.test(name)) {
+					if (isFile && logFileExtension.test(name)) {
 						return [{ name, size: (await stat(await join(folder, path))).size, dir }];
 					}
 					// Runs are at most 3 folders deep, ex. `2027/CAPH/Q12`

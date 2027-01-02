@@ -27,7 +27,13 @@ import kotlinx.coroutines.*
 import okio.ByteString.Companion.encodeUtf8
 import org.json.JSONObject
 
-internal data class RobotFile(val path: String, val name: String, val run: String, val size: Long) {
+internal data class RobotFile(
+    val path: String,
+    val name: String,
+    val dir: String,
+    val run: String,
+    val size: Long,
+) {
     // Scope resumable bytes to this robot and remote file, never to the display name alone.
     private fun id(host: String) = (host + "\u0000" + path).encodeUtf8().sha256().hex()
 
@@ -223,6 +229,7 @@ class RobotDownloadService : Service() {
                         it.getString("path"),
                         logName(it.getString("name")),
                         it.getString("dir"),
+                        it.getString("run"),
                         it.getLong("size"),
                     )
                 }
@@ -400,7 +407,7 @@ fun RobotDownloads(s: Session) {
                 )
             }
             LazyColumn(Modifier.weight(1f, fill = false)) {
-                groups.forEach { (run, files) ->
+                groups.values.forEach { files ->
                     val paths = files.map { it.path }
                     if (files.size > 1)
                         item {
@@ -410,7 +417,7 @@ fun RobotDownloads(s: Session) {
                                     paths.any { it in selected } -> ToggleableState.Indeterminate
                                     else -> ToggleableState.Off
                                 }
-                            Item(run, leading = { TriStateCheckbox(state, null) }) {
+                            Item(files.first().dir, leading = { TriStateCheckbox(state, null) }) {
                                 Downloads.selected = selected.toggleFiles(paths)
                             }
                         }

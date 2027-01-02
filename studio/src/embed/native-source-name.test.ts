@@ -1,5 +1,5 @@
 import { expect, test } from 'vite-plus/test';
-import { parseLogName } from '@/sync/log-names';
+import { parseLogName } from '@doglog/logs/names';
 import { nativeSourceName } from './native-source-name';
 
 test('logs with the same file name open under different names', () => {

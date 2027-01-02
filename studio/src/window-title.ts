@@ -5,7 +5,7 @@ import { useEffect } from 'react';
 import { useDashboards } from '@/dashboards/dashboards';
 import type { DashboardContents } from '@doglog/dashboards/dashboards/doc';
 import { dashboardName, hasWidgets } from '@doglog/dashboards/dashboards/label';
-import { logFileExtension } from '@/data/log-source';
+import { logFileExtension } from '@doglog/logs/names';
 import { useExtensionPages } from '@/extensions/pages';
 import { sourceName, useSource } from '@/data/source';
 import { sourcesStore, visibleSources } from '@/data/source-store';

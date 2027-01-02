@@ -21,8 +21,8 @@ import { type RunRef, groupFiles } from '@/storage/reconcile';
 import { logDetails, summarizeLog } from '@/storage/run-details';
 import { writePoster } from '@/storage/video-files';
 import { type TeamStorage, teamStorageStore } from '@/storage/team-storage';
-import { parseLogName } from '@/sync/log-names';
-import { runFolders } from '@/sync/runs';
+import { parseLogName } from '@doglog/logs/names';
+import { groupRecordings, runFolders } from '@doglog/logs/groups';
 import { type PlannedLogs, type SyncFolder, folderStore, plannedStore } from '@/sync/sync';
 import { syncSettingsStore } from '@/sync/sync-settings';
 
@@ -199,18 +199,18 @@ function syncedLogUploads(folder: SyncFolder | undefined, planned: PlannedLogs, 
 	}
 	const unfinished = new Set(planned.logs.filter((log) => log.state !== 'synced').map((log) => log.name));
 	const names = [...folder.logs.map((log) => log.name), ...planned.logs.map((log) => log.name)];
-	const runs = runFolders(names);
+	const runs = groupRecordings(names);
 	const newest = names.toSorted(
 		(a, b) => (parseLogName(b)?.date.getTime() ?? 0) - (parseLogName(a)?.date.getTime() ?? 0),
 	)[0];
-	const newestRun = newest === undefined ? undefined : runs.get(newest);
+	const newestRun = newest === undefined ? undefined : runs.get(newest)?.key;
 	const stored = storedLogs(listing);
 
 	const logs = folder.logs.filter((log) => {
 		const run = runs.get(log.name);
 		return (
 			run !== undefined &&
-			run !== newestRun &&
+			run.key !== newestRun &&
 			!unfinished.has(log.name) &&
 			(stored.get(log.name)?.size ?? -1) < log.size
 		);
@@ -224,7 +224,7 @@ function syncedLogUploads(folder: SyncFolder | undefined, planned: PlannedLogs, 
 				size: log.size,
 				localPath,
 				// A smaller copy in storage is replaced where it is, in case someone moved it
-				path: stored.get(log.name)?.path ?? `${log.dir === '' ? runs.get(log.name)! : log.dir}/${log.name}`,
+				path: stored.get(log.name)?.path ?? `${log.dir === '' ? runs.get(log.name)!.folder : log.dir}/${log.name}`,
 				log: true,
 				synced: true,
 			};

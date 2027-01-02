@@ -8,7 +8,7 @@ import { type Change, queueChanges } from '@/storage/cloud-runs';
 import { isoWithOffset } from '@/storage/format';
 import type { LogSummary } from '@/storage/summary-worker';
 import { teamStorageStore } from '@/storage/team-storage';
-import { isVendorLog, parseLogName } from '@/sync/log-names';
+import { isVendorLog, parseLogName } from '@doglog/logs/names';
 import type { Run, RunLog } from '@/sync/runs';
 
 /** Work out a log's duration and whether it has auto and teleop, off the main thread */

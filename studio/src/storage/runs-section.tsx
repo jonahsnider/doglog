@@ -25,7 +25,7 @@ import { isAddable } from '@/storage/format';
 import { ConfirmCloudDialog } from '@/cloud/confirm-cloud-action';
 import { type Change, queueChanges, useCloudRuns } from '@/storage/cloud-runs';
 import { fetchRunsAt, loadOlderRuns, olderRunsStore, searchRuns } from '@/storage/cloud-runs-fetch';
-import { canReach, useCanReachStorage, useListing } from '@/storage/listing';
+import { canReach, useCanReachStorage, useListing, listingFailed } from '@/storage/listing';
 import { cloudRuns, mergeRuns, missingFiles } from '@/storage/runs';
 import { RunsTable } from '@/storage/runs-table';
 import { useTeamStorage } from '@/storage/team-storage';
@@ -149,6 +149,21 @@ export function UploadButton({ onAdd }: { onAdd: (add: AddFiles) => void }) {
 	return <Button label="Upload" variant="ghost" size="sm" icon={<UploadIcon />} onClick={() => void chooseAndAdd()} />;
 }
 
+function ListingError({ listing }: { listing: ReturnType<typeof useListing> }) {
+	return listing.data?.error === undefined ? (
+		listing.error && (
+			<Text type="supporting" color="secondary">
+				Couldn’t refresh team storage.
+			</Text>
+		)
+	) : (
+		<Text type="supporting" color="secondary">
+			Couldn’t refresh team storage. Missing-file notices are based on the last check on{' '}
+			{listedFormat.format(listing.data.at)}.
+		</Text>
+	);
+}
+
 export type RunsView = 'runs' | 'files';
 
 /**
@@ -187,7 +202,7 @@ export function RunsSection({
 	const [removing, setRemoving] = useState<Run[]>([]);
 	const removingFiles = removing.reduce((sum, run) => sum + missingFiles(run).length, 0);
 	const storedRuns = cloud ? cloudRuns(cloud, listing.data) : [];
-	const runs = cloud ? mergeRuns(localRuns, storedRuns) : localRuns;
+	const runs = cloud ? mergeRuns(localRuns, storedRuns, reachable && !listingFailed(listing)) : localRuns;
 	const open = (run: Run, logs?: readonly RunLog[]) => {
 		// A video that isn't linked to a log yet is linked when it's opened
 		const [video] = run.videos;
@@ -233,18 +248,7 @@ export function RunsSection({
 					return Promise.resolve();
 				}}
 			/>
-			{listing.data?.error === undefined ? (
-				listing.error && (
-					<Text type="supporting" color="secondary">
-						Couldn’t refresh team storage.
-					</Text>
-				)
-			) : (
-				<Text type="supporting" color="secondary">
-					Couldn’t refresh team storage. Missing-file notices are based on the last check on{' '}
-					{listedFormat.format(listing.data.at)}.
-				</Text>
-			)}
+			<ListingError listing={listing} />
 			{view === 'files' && reachable ? (
 				<VStack gap={4}>
 					{viewControl}

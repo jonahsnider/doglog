@@ -16,6 +16,10 @@ export interface Listing {
 	error?: string;
 }
 
+export function listingFailed(listing: { status: string; data: Listing | undefined } | undefined) {
+	return listing?.status === 'error' || listing?.data?.error !== undefined;
+}
+
 export const queryClient = new QueryClient();
 
 /** Where the storage is, without credentials, so replacing them doesn't forget the listing */

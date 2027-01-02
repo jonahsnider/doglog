@@ -1,6 +1,6 @@
 import type { Run } from '@/sync/runs';
 import { convert } from 'convert';
-import { type MatchType, parseLogName } from '@/sync/log-names';
+import { type MatchType, parseLogName } from '@doglog/logs/names';
 
 /** Format a number of bytes in the unit that reads best, ex. `2 GB` */
 export function formatSize(bytes: number): string {

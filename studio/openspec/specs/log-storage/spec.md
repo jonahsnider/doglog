@@ -319,11 +319,22 @@ A file Studio finds in storage that Cloud doesn't have SHALL join a run with the
 - **WHEN** a member opens the Logs page
 - **THEN** they're one run, started at the time in the logs' names
 
+#### Scenario: The clock goes back
+
+- **GIVEN** two robot logs started an hour apart at the same local time
+- **WHEN** Studio groups the logs in one folder
+- **THEN** the logs belong to separate runs
+
 #### Scenario: Every log in one folder
 
 - **GIVEN** a tool uploads every log to `logs/`
 - **WHEN** a member opens the Logs page
 - **THEN** each robot log is its own run, with the HOOT logs that overlap it
+
+#### Scenario: A larger copy replaces a recording in storage
+
+- **WHEN** a fresh listing shows a larger file at the same path
+- **THEN** Cloud updates its size and keeps the file and run IDs
 
 ### Requirement: Files moved outside Studio
 
@@ -477,7 +488,18 @@ Team logs SHALL have filters for event and kind of run, which work together with
 
 ### Requirement: Open a run
 
-Opening a run SHALL add its robot logs to the window as sources, like opening them one by one (see the data-sources spec), and MUST NOT open or download its supplementary logs. A run without a robot log in storage or on this computer MUST open its supplementary logs instead. Logs on this computer MUST open from the sync folder, and logs opened from storage MUST NOT be added to recent logs.
+Studio SHALL open a run's robot logs as separate sources. It MUST NOT open or download supplementary logs unless no robot log is available, in which case it MUST open them instead. Local logs MUST open from the sync folder. Logs opened from storage MUST NOT be added to recent logs.
+
+#### Scenario: Local and stored copies
+
+- **GIVEN** a local log matches exactly one team file by name
+- **WHEN** a member opens the run
+- **THEN** Studio opens the largest reachable copy, preferring the local file on ties
+
+#### Scenario: Ambiguous filename
+
+- **WHEN** two team files share a local log's name
+- **THEN** Studio keeps the local log separate from both files
 
 #### Scenario: Open a run with HOOT logs
 

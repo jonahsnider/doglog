@@ -1,3 +1,4 @@
+import { joinDashboardLayouts } from '@doglog/dashboards/panes/layout-snapshot';
 import { isGuest } from '@/dashboards/scope';
 import { canEditDashboards } from '@/embed/options';
 import { createContext } from 'react';
@@ -6,7 +7,7 @@ import { WidgetEntryLimitError } from '@doglog/dashboards/widgets/bindings';
 import {
 	createDashboard,
 	type Dashboard,
-	deleteDashboard,
+	canDeleteDashboards,
 	deleteDashboards,
 	getDashboard,
 	type SidebarTarget,
@@ -26,7 +27,7 @@ import {
 	createPane,
 	findPane,
 	firstPane,
-	joinLayouts,
+	paneIds,
 	movePane,
 	paneAfterClosing,
 	type Pane,
@@ -127,42 +128,40 @@ export function splitDirectionFor(paneId: string): SplitDirection {
 	return rect && rect.height > rect.width ? 'column' : 'row';
 }
 
-/**
- * Move another dashboard's panes into a dashboard, beside its own panes on `side`, and close the other dashboard.
- * Does nothing if the panes wouldn't fit, see `canJoinLayouts()`.
- */
+/** For a sidebar drop, focus the incoming pane even when its ID changed after reopening. */
 export function combineDashboards(id: string, otherId: string, side: 'left' | 'right'): void {
-	const other = getDashboard(otherId);
-	const dashboard = getDashboard(id);
-	if (!other || !dashboard || id === otherId || !canJoinLayouts([dashboard.layout, other.layout])) {
-		return;
-	}
-	// Checked first, since closing the other dashboard would move its panes out of it
-	requireUnlocked([dashboard, other]);
-
-	updateDashboard(id, (current) => ({
-		...current,
-		layout: joinLayouts(side === 'left' ? [other.layout, current.layout] : [current.layout, other.layout]),
-		focusedPaneId: getFocusedPane(other).id,
-	}));
-	deleteDashboard(otherId);
+	splitDashboards([id, otherId], side);
 }
 
-/**
- * Put dashboards' panes side by side in the first of them, in order, and close the others.
- * Does nothing if the panes wouldn't fit, see `canJoinLayouts()`.
- */
-export function splitDashboards(ids: readonly string[]): void {
+/** Join into the first dashboard only if every other dashboard can be closed. */
+export function splitDashboards(ids: readonly string[], side?: 'left' | 'right'): boolean {
 	const dashboards = ids.flatMap((id) => getDashboard(id) ?? []);
 	const [first, ...others] = dashboards;
-	const layouts = dashboards.map((dashboard) => dashboard.layout);
-	if (!first || others.length === 0 || !canJoinLayouts(layouts)) {
-		return;
+	const layouts = dashboards.map((d) => d.layout);
+	if (
+		!first ||
+		others.length === 0 ||
+		dashboards.length !== ids.length ||
+		new Set(ids).size !== ids.length ||
+		!canJoinLayouts(layouts)
+	) {
+		return false;
 	}
 	requireUnlocked(dashboards);
-
-	updateDashboard(first.id, (current) => ({ ...current, layout: joinLayouts(layouts) }));
-	deleteDashboards(others.map((other) => other.id));
+	const closing = others.map((other) => other.id);
+	if (!canDeleteDashboards(closing)) {
+		return false;
+	}
+	const layout = joinDashboardLayouts(layouts, side);
+	let focusedPaneId = first.focusedPaneId;
+	if (side) {
+		const other = others[0]!;
+		const index = paneIds(other.layout).indexOf(getFocusedPane(other).id);
+		focusedPaneId = paneIds(layout)[index + (side === 'left' ? 0 : paneIds(first.layout).length)];
+	}
+	updateDashboard(first.id, (current) => ({ ...current, layout, focusedPaneId }));
+	deleteDashboards(closing);
+	return true;
 }
 
 /** Move a pane beside another pane and focus it, see `movePane()` */

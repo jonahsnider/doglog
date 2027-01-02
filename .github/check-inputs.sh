@@ -23,9 +23,10 @@ check doglog lib test-project gradle gradlew gradle.properties settings.gradle v
   LICENSE packages/log-formula/fixtures
 check docs "${shared[@]}" docs .vale .vale.ini mise.toml CHANGELOG.md version.txt vendordep.json \
   studio/src/desktop/downloads.ts studio/public/logo.svg studio/public/screenshots cloud/convex/http.ts
-check rust "${shared[@]}" rust-toolchain.toml studio/src-tauri studio/src/commands/menu-commands.json \
+check rust "${shared[@]}" studio/test-fixtures/log-formats.json rust-toolchain.toml studio/src-tauri studio/src/commands/menu-commands.json \
   studio/package.json studio/vite.config.ts
 check python studio/scripts/field3d
+check logs "${shared[@]}" packages/logs
 check formula "${shared[@]}" packages/log-formula
 check extension_sdk "${shared[@]}" packages/extension-sdk
 check embed "${shared[@]}" packages/doglog-studio-embed
@@ -35,5 +36,5 @@ check benchmarks "${shared[@]}" packages/dashboards/src/data packages/dashboards
   'studio/tsconfig*.json' studio/store-listing/manifest-screenshots.json ':(exclude)**/*.test.*'
 # The Worker renders Studio link previews, and Convex parses log names with Studio's parser.
 check cloud "${shared[@]}" cloud packages/dashboards packages/log-formula studio/package.json \
-  studio/src/link-previews studio/public/logo.svg studio/src/sync/log-names.ts
+  studio/src/link-previews studio/public/logo.svg packages/logs studio/src/extensions/manifest.ts studio/src/extensions/alias-order.ts
 check studio "${shared[@]}" studio packages cloud knip.config.ts

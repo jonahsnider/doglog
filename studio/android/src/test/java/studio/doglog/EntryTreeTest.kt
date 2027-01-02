@@ -39,6 +39,14 @@ class EntryTreeTest {
     }
 
     @Test
+    fun searchMatchesDeviceAndSignalTogether() {
+        val speed = "/Shooter/Left/Velocity"
+        fun search(query: String) = matchingEntries(listOf(speed), query) { "TalonFX-11" }
+        assertEquals(listOf(speed), search("talonfx-11 velocity"))
+        assertTrue(search("talonfx-12").isEmpty())
+    }
+
+    @Test
     fun robotOutputsAndALoneGroupStartExpanded() {
         fun paths(vararg names: String, toggled: Set<String> = emptySet()) =
             EntryTree(names.toList()).rows(toggled, false).map { it.path }

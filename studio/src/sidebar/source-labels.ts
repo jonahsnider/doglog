@@ -1,9 +1,10 @@
+import { readLogMatch } from '@/data/log-match';
 import { watchedProject } from '@/data/simulator-history';
 import { sessionName } from '@/simulator/session';
 import { remoteName } from '@/relay/state';
 import { getLogEntry, type LiveSource, type Source } from '@/data/source';
 import { dateTimeFormat, matchLabel, matchTypeLabels } from '@/sync/format';
-import { isVendorLog, parseLogName, readLogMatch } from '@/sync/log-names';
+import { isVendorLog, parseLogName, logFileExtension } from '@doglog/logs/names';
 
 const statusLabels: Record<Source['status'], string> = {
 	loading: 'Loading…',
@@ -76,7 +77,7 @@ export function shortSourceLabel(source: Source): string {
 		// The match without its event, ex. `Q12` for `CAPH Q12`
 		return name.split(' ').at(-1)!;
 	}
-	return name.replace(/\.(?:wpilog(?:xz|(?: \(\d+\))?\.zst)?|hoot|revlog)$/iu, '');
+	return name.replace(logFileExtension, '');
 }
 
 /** The live session's color for its state, for its icon and the dot on the log's */

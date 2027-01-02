@@ -1,6 +1,6 @@
 import { getEntry } from '@/data/data-store';
 import type { Source } from '@/data/source';
-import { parseLogName } from '@/sync/log-names';
+import { parseLogName } from '@doglog/logs/names';
 import type { ModePeriod } from '@/timeline/events';
 import rebuilt from '@/widgets/field/seasons/2026';
 

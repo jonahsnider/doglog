@@ -57,6 +57,7 @@
 		"@dnd-kit/dom": "0.5.4",
 		"@dnd-kit/react": "0.5.4",
 		"@doglog/dashboards": "workspace:*",
+		"@doglog/logs": "workspace:*",
 		"@fontsource-variable/source-sans-3": "6.0.2",
 		"@fontsource/ibm-plex-mono": "6.0.2",
 		"@gltf-transform/core": "4.5.1",

@@ -1,9 +1,9 @@
 import { decompress } from '@/data/decompress';
-import { controlBits, controlDataName, controlWordEntries, driverStationEntries } from '@/data/driver-station';
+import { isEnabledMode, parsedModePeriods } from '@/data/robot-modes';
 import { builtinParsers } from './builtin-parsers';
 import { readParser } from './parser-port';
 import type { EmbeddedLog, ParsedLog } from '@/data/parse-log';
-import { findEntry, readableEmbeddedLogFormats, type Value } from '@/data/samples';
+import { readableEmbeddedLogFormats } from '@/data/samples';
 import { isCompressedLog } from '@/data/compressed-log';
 
 // Times are in µs
@@ -15,9 +15,6 @@ const edgeTolerance = 250_000;
 
 /** When the robot was enabled (`rising`) or disabled */
 type Edge = { time: number; rising: boolean };
-
-/** Boolean entries for whether the robot is enabled besides WPILib's and AdvantageKit's, ex. Phoenix's in HOOT logs */
-const enabledEntries = ['/RobotEnable', '/DS:controlWord/enabled'];
 
 type SelectParser = (file: File, port: MessagePort) => void;
 type Selection = {
@@ -207,31 +204,14 @@ class CaptureBound {
 }
 
 /** When the robot was enabled and disabled, from a log's Driver Station data. Empty without it. */
-function enableEdges({ entries }: ParsedLog): Edge[] {
-	const find = (names: readonly string[], type: string) =>
-		names.map((name) => findEntry(entries, name)).find((entry) => entry?.type === type && entry.samples.length > 0);
-	const flag = find([...driverStationEntries.map(([name]) => name), ...enabledEntries], 'boolean');
-	const controlWord = find(controlWordEntries, 'struct:ControlWord');
-	const bits = find([controlDataName], 'int64');
-	const source = flag ?? controlWord ?? bits;
-	if (!source) {
-		return [];
-	}
-	const isEnabled = (value: Value | undefined): boolean => {
-		if (source === flag) {
-			return value === true;
-		}
-		if (source === controlWord) {
-			return typeof value === 'object' && !Array.isArray(value) && value['enabled'] === true;
-		}
-		return (Number(value) & controlBits.enabled) !== 0;
-	};
-	const { samples } = source;
+function enableEdges(log: ParsedLog): Edge[] {
+	const periods = parsedModePeriods(log);
 	const edges: Edge[] = [];
-	for (let i = 1; i < samples.length; i++) {
-		const enabled = isEnabled(samples.value(i));
-		if (enabled !== isEnabled(samples.value(i - 1))) {
-			edges.push({ time: samples.timestamps[i]!, rising: enabled });
+	for (let i = 1; i < periods.length; i++) {
+		const { mode, start } = periods[i]!;
+		const rising = isEnabledMode(mode);
+		if (rising !== isEnabledMode(periods[i - 1]!.mode)) {
+			edges.push({ time: start, rising });
 		}
 	}
 	return edges;

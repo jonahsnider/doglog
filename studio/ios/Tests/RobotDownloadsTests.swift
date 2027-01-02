@@ -15,17 +15,17 @@ struct RobotDownloadsTests {
     #expect(throws: CocoaError.self) { try RobotDownloads.destination("2027/CAPH/Q12", "settings.json") }
   }
 
-  @Test func groupsSplitLogsWithoutChangingRunOrder() {
-    let first = RobotDownloads.Log(name: "one.wpilog", label: "Q2", dir: "2027/Q2", size: 4, path: "/one")
-    let second = RobotDownloads.Log(name: "two.wpilog", label: "Q1", dir: "2027/Q1", size: 3, path: "/two")
-    let extra = RobotDownloads.Log(name: "one.hoot", label: "Q2", dir: "2027/Q2", size: 2, path: "/extra")
+  @Test func groupsSplitLogsByRunEvenWhenTheirDirectoriesCoincide() {
+    let first = RobotDownloads.Log(name: "one.wpilog", label: "Q2", dir: "shared", run: "Q2", size: 4, path: "/one")
+    let second = RobotDownloads.Log(name: "two.wpilog", label: "Q1", dir: "shared", run: "Q1", size: 3, path: "/two")
+    let extra = RobotDownloads.Log(name: "one.hoot", label: "Q2", dir: "shared", run: "Q2", size: 2, path: "/extra")
     let runs = RobotDownloads.Run.group([first, second, extra])
     #expect(runs.map(\.logs) == [[first, extra], [second]])
   }
 
   @Test func resumesBeforePublishingToFiles() throws {
     let id = UUID().uuidString
-    let log = RobotDownloads.Log(name: id + ".wpilog", label: "Q2", dir: id, size: 4, path: "/" + id)
+    let log = RobotDownloads.Log(name: id + ".wpilog", label: "Q2", dir: id, run: id, size: 4, path: "/" + id)
     let transfer = try RobotDownloads.Transfer(log, host: id)
     let fm = FileManager.default
     try fm.createDirectory(at: transfer.staging.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -39,7 +39,7 @@ struct RobotDownloadsTests {
     let resumed = try RobotDownloads.Transfer(log, host: id)
     #expect(resumed.offset == 2)
     #expect(try RobotDownloads.Transfer(log, host: "another").offset == 0)
-    let other = RobotDownloads.Log(name: log.name, label: "Q2", dir: id, size: 4, path: "/usb/" + id)
+    let other = RobotDownloads.Log(name: log.name, label: "Q2", dir: id, run: id, size: 4, path: "/usb/" + id)
     #expect(try RobotDownloads.Transfer(other, host: id).offset == 0)
     let file = try FileHandle(forWritingTo: resumed.staging)
     try file.seek(toOffset: resumed.offset)
@@ -56,8 +56,8 @@ struct RobotDownloadsTests {
   @Test func updatesGrowingLogsWithoutRenamingThem() throws {
     let id = UUID().uuidString
     let name = "WPILIB_20270315_143000_CAPH_Q12.2.wpilog"
-    let small = RobotDownloads.Log(name: name, label: "Q12", dir: id, size: 2, path: "/logs/" + name)
-    let large = RobotDownloads.Log(name: name, label: "Q12", dir: id, size: 4, path: small.path)
+    let small = RobotDownloads.Log(name: name, label: "Q12", dir: id, run: id, size: 2, path: "/logs/" + name)
+    let large = RobotDownloads.Log(name: name, label: "Q12", dir: id, run: id, size: 4, path: small.path)
     let original = try RobotDownloads.Transfer(small, host: id)
     let update = try RobotDownloads.Transfer(large, host: id)
     let fm = FileManager.default

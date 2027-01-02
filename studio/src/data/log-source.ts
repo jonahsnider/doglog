@@ -12,8 +12,6 @@ import { fromTransfer } from '@/data/samples';
 
 export type LogInput = File | { name: string; contents: ArrayBuffer };
 
-export const logFileExtension = /\.(wpilog(?:xz|(?: \(\d+\))?\.zst)?|hoot|revlog)$/iu;
-
 /** Whether a file is a plain or compressed WPILOG file */
 export async function isWpilog(contents: File | ArrayBuffer): Promise<boolean> {
 	const header = new Uint8Array(

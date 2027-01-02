@@ -1,5 +1,6 @@
+import { runFolders } from '@doglog/logs/groups';
 import { expect, test } from 'vite-plus/test';
-import { defaultRunLogs, groupRuns, runFolders } from './runs.ts';
+import { defaultRunLogs, groupRuns } from './runs.ts';
 
 const log = (name: string) => ({ name, size: 1, path: `/sync/${name}` });
 
@@ -59,7 +60,7 @@ test('opens a run with its robot logs, or its HOOT logs when no robot log is lef
 	]);
 	// The robot log was deleted from storage, so its HOOT logs are all there is to open, and the robot log is named missing
 	const [deleted] = groupRuns([
-		{ ...log('WPILIB_20270313_231204_CAPH_Q18.wpilog'), missing: true },
+		{ name: 'WPILIB_20270313_231204_CAPH_Q18.wpilog', size: 1, missing: true },
 		log('CAPH_Q18_rio_2027-03-13_23-12-09.hoot'),
 		log('CAPH_Q18_581CANivore_2027-03-13_23-12-09.hoot'),
 	]);

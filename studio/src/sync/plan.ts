@@ -1,4 +1,5 @@
-import { compareLogNames, parseLogName } from '@/sync/log-names';
+import { largestByName } from '@doglog/logs/copies';
+import { compareLogNames, parseLogName } from '@doglog/logs/names';
 
 /** A log file on the robot */
 export interface RemoteLog {
@@ -90,19 +91,16 @@ export function planSync(remoteLogs: RemoteLog[], localLogs: LocalLog[], filter:
 	};
 
 	const since = now - filter.days * dayMs;
-	for (const log of remoteLogs) {
+	for (const log of largestByName(remoteLogs).values()) {
 		const parsed = parseLogName(log.name);
 		if (!parsed || parsed.date.getTime() < since || (filter.officialOnly && parsed.match === undefined)) {
 			continue;
 		}
 		const entry = candidate(log.name)!;
-		// The same name in two log folders, keep the bigger copy
-		if (!entry.remote || log.size > entry.remote.size) {
-			entry.remote = log;
-		}
+		entry.remote = log;
 		entry.wanted = true;
 	}
-	for (const log of localLogs) {
+	for (const log of largestByName(localLogs).values()) {
 		const entry = candidate(log.name);
 		if (entry) {
 			entry.local = log;

@@ -1,4 +1,8 @@
 // Kept separate from `@/timeline/events` so workers can read robot modes too.
+import { getEntryKind } from '@doglog/dashboards/data/entry-kind';
+import { findEntry } from '@/data/samples';
+import type { ParsedLog } from '@/data/parse-log';
+import { recordedGaps } from '@/data/read-recording';
 import type { Entry, TimeRange } from '@/data/data-store';
 import {
 	controlBits,
@@ -10,6 +14,10 @@ import {
 } from '@/data/driver-station';
 
 export type RobotMode = 'disabled' | 'enabled' | 'auto' | 'teleop' | 'test' | 'estop';
+
+export function isEnabledMode(mode: RobotMode): boolean {
+	return mode !== 'disabled' && mode !== 'estop';
+}
 
 /** A span of time the robot stayed in one mode. Times in µs. */
 export type ModePeriod = { readonly mode: RobotMode; readonly start: number; readonly end: number };
@@ -151,10 +159,13 @@ function systemcoreModes(find: (name: string) => Entry | undefined): ModeReader 
 function vendorModes(find: (name: string) => Entry | undefined): ModeReader | undefined {
 	const revEnabled = find('/DS:controlWord/enabled');
 	const revMode = find('/DS:controlWord/robotMode');
-	if (revEnabled?.kind === 'boolean' && revMode?.kind === 'string') {
+	if (revEnabled?.kind === 'boolean' && revEnabled.samples.length > 0) {
 		return {
-			entries: [revEnabled, revMode],
+			entries: revMode?.kind === 'string' ? [revEnabled, revMode] : [revEnabled],
 			modeAt: (time) => {
+				if (revMode?.kind !== 'string') {
+					return revEnabled.samples.valueAt(time) === true ? 'enabled' : 'disabled';
+				}
 				const mode = revMode.samples.valueAt(time);
 				return modeOf(revEnabled.samples.valueAt(time), mode === 'autonomous', mode === 'utility', false);
 			},
@@ -211,5 +222,20 @@ export function readModePeriods(
 		},
 		range,
 		disconnected.flatMap((gap) => [gap.start, gap.end]),
+	);
+}
+
+/** Read modes in a worker before the log has been turned into a DataSet. */
+export function parsedModePeriods({ start, end, entries, recording }: ParsedLog): readonly ModePeriod[] {
+	if (start === undefined || end === undefined) {
+		return [];
+	}
+	return readModePeriods(
+		{ start, end },
+		(name) => {
+			const entry = findEntry(entries, name);
+			return entry && { ...entry, name, kind: getEntryKind(entry.type), metadata: {} };
+		},
+		recording && recordedGaps(recording, end),
 	);
 }

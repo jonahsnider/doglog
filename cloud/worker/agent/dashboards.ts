@@ -31,12 +31,11 @@ import {
 	canJoinLayouts,
 	closePane,
 	createPane,
-	joinLayouts,
 	movePane,
 	type PaneNode,
 	type SplitDirection,
 } from '@doglog/dashboards/panes/layout';
-import { restoreLayout, snapshotLayout } from '@doglog/dashboards/panes/layout-snapshot';
+import { joinDashboardLayouts, restoreLayout, snapshotLayout } from '@doglog/dashboards/panes/layout-snapshot';
 import { childSizes } from '@doglog/dashboards/panes/split-sizes';
 import type { EntryInfo } from '@doglog/dashboards/data/entry-kind';
 import { getWidgetDefinition } from '@doglog/dashboards/widgets/definitions';
@@ -259,7 +258,7 @@ const handlers: { [Name in DashboardCommandName]: (dashboards: TeamDashboards, i
 		}
 		requireUnlocked(contents);
 		const [first, ...others] = dashboardIds;
-		await dashboards.update(first!, (current) => ({ ...current, layout: joinLayouts(layouts) }));
+		await dashboards.update(first!, (current) => ({ ...current, layout: joinDashboardLayouts(layouts) }));
 		for (const id of others) {
 			await dashboards.close(id);
 		}

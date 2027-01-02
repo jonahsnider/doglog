@@ -65,6 +65,8 @@ targets:
         buildPhase: resources
       - path: ../test-fixtures/command-search.json
         buildPhase: resources
+      - path: ../test-fixtures/log-formats.json
+        buildPhase: resources
       - path: ../test-fixtures/robot-targets.json
         buildPhase: resources
       - path: ../test-fixtures/team-files.txt

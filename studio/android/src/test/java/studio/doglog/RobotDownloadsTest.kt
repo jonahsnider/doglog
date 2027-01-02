@@ -35,7 +35,7 @@ class RobotDownloadsTest {
 
     @Test
     fun savedRequiresTheSameRobotPathSizeAndAnAccessibleDestination() {
-        val log = RobotFile("/usb/Q1.wpilog", "Q1.wpilog", "Q1", 3)
+        val log = RobotFile("/usb/Q1.wpilog", "Q1.wpilog", "Q1", "Q1", 3)
         val host = "10.5.81.2"
         val file = folder.newFile()
         val saved = mapOf(log.savedKey(host) to file.path)
@@ -62,7 +62,7 @@ class RobotDownloadsTest {
 
     @Test
     fun resumeIsScopedToRobotAndRemotePathEvenWhenNamesMatch() {
-        val log = RobotFile("/usb/Q1.wpilog", "Q1.wpilog", "Q1", 8)
+        val log = RobotFile("/usb/Q1.wpilog", "Q1.wpilog", "Q1", "Q1", 8)
         val host = "10.5.81.2"
         val file = log.partial(folder.root, host)
         file.writeBytes(byteArrayOf(1, 2, 3))
@@ -84,7 +84,7 @@ class RobotDownloadsTest {
 
     @Test
     fun onlyRobotInterruptionsRetryWithoutAnotherUserRequest() = runBlocking {
-        val log = RobotFile("/usb/Q1.wpilog", "Q1.wpilog", "Q1", 3)
+        val log = RobotFile("/usb/Q1.wpilog", "Q1.wpilog", "Q1", "Q1", 3)
         val file = folder.newFile()
         assertThrows(IllegalStateException::class.java) {
             runBlocking {

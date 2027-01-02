@@ -1,7 +1,7 @@
 import { ComputedEntry } from '@/data/computed-entry';
 import { DataSet } from '@/data/data-set';
 import type { TimeRange } from '@/data/data-store';
-import { readModePeriods } from '@/data/robot-modes';
+import { isEnabledMode, readModePeriods } from '@/data/robot-modes';
 import { createSamples, findEntry, type Value } from '@/data/samples';
 
 /** A computed entry's value at one time (µs), `undefined` when it's missing */
@@ -22,7 +22,7 @@ export function previewTimes(data: DataSet, live: boolean): number[] {
 	}
 	const range = live ? { start: Math.max(timeRange.start, timeRange.end - liveWindow), end: timeRange.end } : timeRange;
 	const enabled = readModePeriods(range, (name) => findEntry(data.entries, name), data.disconnectedTimes())
-		.filter(({ mode }) => mode !== 'disabled' && mode !== 'estop')
+		.filter(({ mode }) => isEnabledMode(mode))
 		.map(({ start, end }) => ({ start: Math.max(start, range.start), end: Math.min(end, range.end) }))
 		.filter(({ start, end }) => end > start);
 	const spans: readonly TimeRange[] = enabled.length > 0 ? enabled : [range];

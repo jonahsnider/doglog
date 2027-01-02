@@ -1,6 +1,7 @@
 import * as Sentry from '@sentry/react';
 import { updateSettings } from '@/settings';
 import { syncMediaSession } from '@/timeline/media-session';
+import { downloadInfo } from './native-download';
 import { startAndroidBridge } from './android';
 import { entryMetadata } from './native-entries';
 import { remoteEvents } from './ios-remote';
@@ -165,6 +166,7 @@ export function startRenderer(commands: Commands) {
 	Object.assign(window, {
 		studio: {
 			...playbackControls(),
+			downloadInfo,
 			pickerEntries: () => entryMetadata(true),
 			socketEvents,
 			remoteEvents,

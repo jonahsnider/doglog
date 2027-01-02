@@ -1,5 +1,7 @@
 // oxlint-disable typescript/no-unsafe-type-assertion -- Test accounts and links use stand-ins for opaque Cloud IDs.
 // oxlint-disable landmines/no-test-doubles -- The dashboard store needs browser storage in this test.
+import { splitDashboards, combineDashboards } from '@/dashboards/panes';
+import { runAgentCommand } from '@/agent/registry';
 import { afterAll, expect, test, vi } from 'vite-plus/test';
 import { cloudReadyStore, cloudSessionStore, currentCloudScope } from '@/cloud/session';
 import {
@@ -99,4 +101,43 @@ test('upgrading an address-based folder keeps its dashboard local even on the sa
 	const folders = rows.filter((row) => row.kind === 'folder').filter((row) => row.folder.name === 'Pit crew');
 	expect(folders).toHaveLength(1);
 	expect(rows.find((row) => row.id === id)?.parentId).toBe(folders[0]?.id);
+});
+
+test('offline team dashboards cannot be closed or partially merged into another dashboard', async ({
+	onTestFinished,
+}) => {
+	const session = cloudSessionStore.get();
+	const ready = cloudReadyStore.get();
+	cloudSessionStore.set({
+		userId: 'driver' as Id<'users'>,
+		teamId: 'pit' as Id<'teams'>,
+		membershipId: 'pit-driver' as Id<'memberships'>,
+	});
+	cloudReadyStore.set(true);
+	const first = createDashboard();
+	const second = createDashboard();
+	onTestFinished(() => {
+		cloudReadyStore.set(true);
+		deleteDashboards([first.id, second.id]);
+		cloudSessionStore.set(session);
+		cloudReadyStore.set(ready);
+	});
+	expect(shareDashboards([second.id])).toBe(true);
+	cloudReadyStore.set(false);
+	expect(splitDashboards([first.id, second.id])).toBe(false);
+	combineDashboards(first.id, second.id, 'left');
+	await expect(
+		runAgentCommand('dashboard_update', { dashboardId: second.id, shared: false, name: 'Renamed' }),
+	).rejects.toThrow(/sharing/u);
+	expect(getDashboard(second.id)?.name).toBe(second.name);
+	await expect(runAgentCommand('dashboard_delete', { dashboardId: second.id })).rejects.toThrow(/Connect/u);
+	await expect(runAgentCommand('dashboard_combine', { dashboardIds: [first.id, second.id] })).rejects.toThrow(
+		/Connect/u,
+	);
+	await Promise.resolve();
+	expect(getDashboard(first.id)?.layout).toEqual(first.layout);
+	expect(getDashboard(second.id)?.shared).toBe(true);
+	cloudReadyStore.set(true);
+	expect(splitDashboards([first.id, second.id])).toBe(true);
+	expect(getDashboard(second.id)).toBeUndefined();
 });

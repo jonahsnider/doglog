@@ -1,0 +1,19 @@
+{
+	"name": "@doglog/logs",
+	"private": true,
+	"description": "Recording formats, filenames and run grouping for Studio and Cloud",
+	"type": "module",
+	"exports": {
+		"./*": "./src/*.ts"
+	},
+	"scripts": {
+		"check": "vp check",
+		"check:fix": "vp check --fix",
+		"test": "vp test run"
+	},
+	"devDependencies": {
+		"@tsconfig/strictest": "2.0.9",
+		"@types/node": "26.6.12",
+		"vite-plus": "catalog:"
+	}
+}

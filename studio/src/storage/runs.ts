@@ -1,10 +1,11 @@
+import { largestByName } from '@doglog/logs/copies';
 // The team's runs in Cloud, see the log-storage spec's runs and Cloud keeps the runs
 import { groupBy } from '@/lib/group-by';
 import { runLinkPathname } from '@/link-previews/log-link-preview';
 import type { CloudRuns, ListedFile } from '@/storage/cloud-runs';
 import { posterPath } from '@/storage/format';
 import type { Listing } from '@/storage/listing';
-import { type MatchType, parseRunLogName } from '@/sync/log-names';
+import { runMetadata } from '@doglog/logs/metadata';
 import { formatSize } from '@/sync/format';
 import {
 	type Run,
@@ -15,8 +16,6 @@ import {
 	compareRuns,
 	defaultRunLogs,
 } from '@/sync/runs';
-
-const matchTypes: Record<string, MatchType> = { P: 'practice', Q: 'qualification', E: 'elimination' };
 
 const parentOf = (path: string) => path.split('/').slice(0, -1).join('/');
 const nameOf = (path: string) => path.split('/').at(-1)!;
@@ -51,31 +50,17 @@ export function cloudRuns(cloud: CloudRuns, listing: Listing | undefined): Run[]
 			.toSorted(compareRunVideos);
 		const first = logs[0]?.path ?? videos[0]?.file;
 		const folder = first === undefined ? '' : parentOf(first);
-		const parsed = logs.map((log) => parseRunLogName(nameOf(log.path!)));
-		const fromNames = parsed.flatMap((name) => (name ? [name.date.getTime()] : []));
-		const fromDetails = info.start === undefined ? Number.NaN : Date.parse(info.start);
-		const nameMatch = parsed.find((name) => name?.match)?.match;
-		const detailsMatch =
-			info.match === undefined ? undefined : [info.event, info.match].filter(Boolean).join(' ').toUpperCase();
-		const match = detailsMatch ?? nameMatch?.label;
-		const matchEvent = match?.split(' ').slice(0, -1).join(' ');
-		// Log names say when the run started, a date in the path is only for runs without one, ex. videos
-		const fromPath = folderDate(folder) ?? Number.POSITIVE_INFINITY;
-		const fromLogs = fromNames.length > 0 ? Math.min(...fromNames) : fromPath;
-		const start = Number.isNaN(fromDetails) ? fromLogs : fromDetails;
-		// Older parsers read negative timestamps as unsigned 64-bit microseconds. A duration outside the signed
-		// timestamp range is missing, so it can be filled in again from the log.
-		const duration = info.duration !== undefined && info.duration < 2 ** 63 / 1_000_000 ? info.duration : undefined;
+		const { start, match, kind, event, duration } = runMetadata(
+			info,
+			logs.map((log) => nameOf(log.path!)),
+		);
 		runs.push({
 			id: info.id,
 			folder,
-			start: Number.isFinite(start) ? start : 0,
-			match,
-			kind: (match === undefined ? undefined : matchTypes[match.split(' ').at(-1)![0]!]) ?? 'other',
-			event:
-				info.event ??
-				(matchEvent === '' ? undefined : matchEvent) ??
-				parsed.find((name) => name?.event !== undefined)?.event,
+			start: start === undefined ? (folderDate(folder) ?? 0) : Date.parse(start),
+			match: match === undefined ? undefined : [event, match].filter(Boolean).join(' ').toUpperCase(),
+			kind,
+			event,
 			logs: logs
 				.map((log) => ({
 					fileId: log.id,
@@ -124,12 +109,13 @@ function folderDate(path: string): number | undefined {
  * is one run, matched by log name, so a log moved in storage still matches. A log is uploaded when storage has a log with
  * its name and at least its size. Videos linked to a run whose logs aren't uploaded yet are in its folder.
  */
-export function mergeRuns(local: readonly Run[], stored: readonly Run[]): Run[] {
-	const storedByLog = new Map<string, Run>();
+export function mergeRuns(local: readonly Run[], stored: readonly Run[], reachable = true): Run[] {
+	const storedByLog = new Map<string, Run | null>();
 	const videosByFolder = new Map<string, Run[]>();
 	for (const run of stored) {
 		for (const log of run.logs) {
-			storedByLog.set(log.name, run);
+			// Null marks a name that cannot identify a particular team file.
+			storedByLog.set(log.name, storedByLog.has(log.name) ? null : run);
 		}
 		if (run.logs.length === 0 && run.folder !== '') {
 			videosByFolder.set(run.folder, [...(videosByFolder.get(run.folder) ?? []), run]);
@@ -139,40 +125,48 @@ export function mergeRuns(local: readonly Run[], stored: readonly Run[]): Run[] 
 	const merged = new Map<Run, Run>(stored.map((run) => [run, { ...run, logs: [...run.logs] }]));
 	const localOnly: Run[] = [];
 	for (const run of local) {
-		const match = run.logs.map((log) => storedByLog.get(log.name)).find(Boolean);
-		if (!match) {
+		// A local run may span multiple team runs after someone reorganizes storage.
+		const byRun = groupBy(largestByName(run.logs).values(), (log) => storedByLog.get(log.name));
+		const ambiguous = byRun.get(null) ?? [];
+		const unmatched = byRun.get(undefined) ?? [];
+		byRun.delete(null);
+		byRun.delete(undefined);
+		for (const [match, logs] of byRun) {
+			const target = merged.get(match!)!;
+			for (const log of logs) {
+				const index = target.logs.findIndex((other) => other.name === log.name);
+				const storedLog = target.logs[index]!;
+				if (reachable && storedLog.missing !== true && storedLog.size > log.size) {
+					continue;
+				}
+				target.logs[index] = {
+					...storedLog,
+					path: log.path,
+					size: log.size,
+					stored: storedLog.size >= log.size ? storedLog.stored : undefined,
+				};
+			}
+			if (byRun.size === 1) {
+				target.logs.push(...unmatched);
+				target.logs.sort(compareRunLogs);
+			}
+		}
+		const remaining = byRun.size === 1 ? ambiguous : [...ambiguous, ...unmatched];
+		if (remaining.length > 0) {
 			const videoRuns = videosByFolder.get(run.folder) ?? [];
 			for (const videoRun of videoRuns) {
 				merged.delete(videoRun);
 			}
 			const videos = [...run.videos, ...videoRuns.flatMap((videoRun) => videoRun.videos)];
-			localOnly.push({ ...run, videos: videos.toSorted(compareRunVideos) });
-			continue;
+			localOnly.push({ ...run, logs: remaining.toSorted(compareRunLogs), videos: videos.toSorted(compareRunVideos) });
 		}
-		const target = merged.get(match)!;
-		for (const log of run.logs) {
-			const index = target.logs.findIndex((storedLog) => storedLog.name === log.name);
-			const storedLog = target.logs[index];
-			if (storedLog) {
-				// The bigger copy is kept, see the log-sync spec's upload synced logs
-				target.logs[index] = {
-					...storedLog,
-					path: log.path,
-					size: Math.max(log.size, storedLog.size),
-					stored: storedLog.size >= log.size ? storedLog.stored : undefined,
-				};
-			} else {
-				target.logs.push(log);
-			}
-		}
-		target.logs.sort(compareRunLogs);
 	}
 	return [...merged.values(), ...localOnly].toSorted(compareRuns);
 }
 
 /** A run's logs that can be opened, from this computer or storage */
 export const openableLogs = (run: Run) =>
-	run.logs.filter((log) => log.missing !== true && (log.path !== undefined || log.stored !== undefined));
+	run.logs.filter((log) => log.path !== undefined || (log.missing !== true && log.stored !== undefined));
 
 /** A recent run can still open local copies while storage is offline, even ones marked missing in storage. */
 export function recentRunLogs(run: Run, { reachable, all = false }: { reachable: boolean; all?: boolean }): RunLog[] {
@@ -197,7 +191,7 @@ export const logLocation = (log: RunLog) =>
 		: formatSize(log.size);
 
 /** Whether every log of a run is in storage */
-export const isUploaded = (run: Run) => run.logs.every((log) => log.stored !== undefined);
+export const isUploaded = (run: Run) => run.logs.every((log) => log.stored !== undefined && log.missing !== true);
 
 /** The run's files Cloud has that storage doesn't, see the log-storage spec's missing files */
 export const missingFiles = (run: Run) => [

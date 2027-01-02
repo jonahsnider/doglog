@@ -1,9 +1,10 @@
-import { compareLogNames, parseLogName } from '@/sync/log-names';
+import { compareLogNames, parseLogName } from '@doglog/logs/names';
 import { logLabel } from '@/sync/format';
 import { openNt } from '@/nt/client';
 import type { RemoteLog } from '@/sync/plan';
 import { type RobotEnabledWatcher, watchRobotEnabled } from '@/sync/robot-enabled';
-import { runFolders } from '@/sync/runs';
+import { largestByName } from '@doglog/logs/copies';
+import { groupRecordings } from '@doglog/logs/groups';
 
 declare const webkit: { messageHandlers: { robotEnabled: { postMessage(paused: boolean): void } } };
 
@@ -32,14 +33,8 @@ export const robotDownloads = {
 		}
 	},
 	plan(remote: RemoteLog[]) {
-		// The robot can write the same log to internal storage and a USB drive.
-		const largest = new Map<string, RemoteLog>();
-		for (const log of remote) {
-			if (log.size > (largest.get(log.name)?.size ?? -1)) {
-				largest.set(log.name, log);
-			}
-		}
-		const folders = runFolders([...largest.keys()]);
+		const largest = largestByName(remote);
+		const groups = groupRecordings(largest.keys());
 		return {
 			logs: [...largest.values()]
 				.toSorted(
@@ -52,7 +47,8 @@ export const robotDownloads = {
 					path: log.path,
 					size: log.size,
 					label: logLabel(log.name),
-					dir: folders.get(log.name) ?? log.name,
+					dir: groups.get(log.name)?.folder ?? log.name,
+					run: groups.get(log.name)?.key ?? log.name,
 				})),
 		};
 	},

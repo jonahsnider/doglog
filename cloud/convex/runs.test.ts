@@ -3,7 +3,7 @@ import type { FunctionReturnType } from 'convex/server';
 import mcpSchema from '../node_modules/@convex-dev/mcp/src/component/schema.ts';
 import { convexTest, type TestConvex } from 'convex-test';
 import { afterEach, expect, test, vi } from 'vite-plus/test';
-import { api, components } from './_generated/api';
+import { api, components, internal } from './_generated/api';
 import type { ListedFile, ListedRun } from './runs';
 import schema from './schema';
 
@@ -305,10 +305,9 @@ test('pages of files by path come as whole runs, and runs load by ID', async () 
 	await expect(outsider.client.query(api.runs.get, { runs: [old!] })).resolves.toBeNull();
 });
 
-test('only a full listing can mark a custom recording missing', async () => {
+test.each(['2027/test.xyz', '2027/test.wpilog.zst'])('only a full listing can mark %s missing', async (path) => {
 	vi.useFakeTimers({ now: Date.parse('2027-03-14T00:00:00Z') });
 	const { admin } = await setupTeam();
-	const path = '2027/test.xyz';
 	await admin.client.mutation(api.runs.apply, {
 		changes: [{ type: 'add', kind: 'log', path, size: 1, run: { key: 'test' } }],
 	});
@@ -319,4 +318,45 @@ test('only a full listing can mark a custom recording missing', async () => {
 	expect((await sync())?.files[0]?.missing).toBeUndefined();
 	await admin.client.mutation(api.runs.apply, { changes: [{ type: 'missing', path, listedAt, fullListing: true }] });
 	expect((await sync())?.files[0]?.missing).toBe(true);
+});
+
+test('a replacement keeps the file and run IDs and an older listing cannot undo it', async () => {
+	vi.useFakeTimers({ now: Date.parse('2027-03-14T00:00:00Z') });
+	const { admin } = await setupTeam();
+	const path = `2027/CAPH/Q18/${q18}`;
+	await admin.client.mutation(api.runs.apply, {
+		changes: [{ type: 'add', kind: 'log', path, size: 100, run: { key: 'q18' } }],
+	});
+	const sync = follow(admin.client);
+	const before = (await sync())!.files[0]!;
+	const refresh = (listedAt: number, size: number) =>
+		admin.client.mutation(api.runs.apply, { changes: [{ type: 'found', path, observation: { size, listedAt } }] });
+	vi.setSystemTime(Date.now() + 10_000);
+	await refresh(Date.now() - 1000, 125);
+	await refresh(Date.now() - 2000, 110);
+	expect((await sync())?.files).toMatchObject([{ id: before.id, runId: before.runId, path, size: 125 }]);
+	vi.setSystemTime(Date.now() + 10_000);
+	await refresh(Date.now() - 1000, 80);
+	expect((await sync())?.files).toMatchObject([{ id: before.id, size: 80 }]);
+});
+
+test('agent results infer custom recording metadata and compare instants across offsets', async () => {
+	const { t, admin, teamId } = await setupTeam();
+	await admin.client.mutation(api.runs.apply, {
+		changes: [
+			{ type: 'add', kind: 'log', path: 'archive/WPILIB_20270313_231204_CAPH_Q18.custom', run: { key: 'Q18' } },
+			{
+				type: 'add',
+				kind: 'log',
+				path: 'other.wpilog',
+				run: { key: 'later' },
+				details: { start: '2027-03-13T16:15:00-07:00' },
+			},
+		],
+	});
+	const { runs } = await t.query(internal.runs.agentList, { teamId, limit: 10, cursor: null });
+	expect(runs).toMatchObject([
+		{ start: '2027-03-13T16:15:00-07:00' },
+		{ match: 'Q18', event: 'CAPH', kind: 'qualification', start: '2027-03-13T23:12:04.000Z' },
+	]);
 });

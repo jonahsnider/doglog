@@ -16,7 +16,7 @@ import {
 	query,
 	type QueryCtx,
 } from './_generated/server';
-import { type MatchType, parseLogName } from '../../studio/src/sync/log-names.ts';
+import { runMetadata } from '@doglog/logs/metadata';
 import { getMembership } from './teams';
 
 /** How long before a listing started a file's path must have changed for the listing to count it missing */
@@ -68,7 +68,11 @@ export const change = v.union(
 		listedAt: v.number(),
 		fullListing: v.optional(v.boolean()),
 	}),
-	v.object({ type: v.literal('found'), path: v.string() }),
+	v.object({
+		type: v.literal('found'),
+		path: v.string(),
+		observation: v.optional(v.object({ size: v.number(), listedAt: v.number() })),
+	}),
 	v.object({ type: v.literal('remove'), file: fileRef }),
 	v.object({ type: v.literal('removeRun'), run: v.id('runs') }),
 );
@@ -165,6 +169,10 @@ function checkChange(item: Change): void {
 			if (item.details) {
 				checkDetails(item.details);
 			}
+			break;
+		case 'found':
+			checkNumber(item.observation?.size, 'size', { min: 0, integer: true });
+			checkNumber(item.observation?.listedAt, 'listedAt', { min: 0 });
 			break;
 		case 'update':
 			checkVideo(item);
@@ -343,11 +351,11 @@ export async function applyChanges(
 				break;
 			}
 			case 'missing': {
-				// Older Studio builds filtered listings to these formats before checking known paths.
+				// Clients predating full listings only knew these formats. Keep this list fixed.
 				if (
 					by.source === 'studio' &&
 					!item.fullListing &&
-					!/\.(?:wpilog(?:xz|(?: \(\d+\))?\.zst)?|hoot|revlog)$/u.test(item.path) &&
+					!/\.(?:wpilog|wpilogxz|hoot|revlog)$/u.test(item.path) &&
 					!/\.(?:mp4|mov|m4v|webm|mkv)$/iu.test(item.path)
 				) {
 					break;
@@ -360,7 +368,21 @@ export async function applyChanges(
 			}
 			case 'found': {
 				const file = await fileAt(ctx.db, teamId, item.path);
-				if (file?.missing) {
+				if (!file) {
+					break;
+				}
+				const { observation } = item;
+				if (observation && file.changedAt >= observation.listedAt) {
+					break;
+				}
+				if (observation && observation.size !== file.size) {
+					await ctx.db.patch('runFiles', file._id, {
+						size: observation.size,
+						changedAt: now,
+						missing: undefined,
+						...stamp(ctx),
+					});
+				} else if (file.missing) {
 					await ctx.db.patch('runFiles', file._id, { missing: undefined, ...stamp(ctx) });
 				}
 				break;
@@ -432,6 +454,8 @@ async function deleteRun(ctx: MutationCtx, run: Doc<'runs'>) {
 export type ListedRun = Omit<Doc<'runs'>, '_id' | '_creationTime' | 'teamId' | 'updatedAt'> & { id: Id<'runs'> };
 export type ListedFile = Omit<Doc<'runFiles'>, '_id' | '_creationTime' | 'teamId' | 'changedAt' | 'updatedAt'> & {
 	id: Id<'runFiles'>;
+	/** Older cached listings do not include this timestamp. */
+	changedAt?: number;
 };
 /** A run or file that was deleted */
 export interface ListedDeletion {
@@ -451,6 +475,9 @@ const listedFile = ({
 	updatedAt: _updatedAt,
 	...file
 }: Doc<'runFiles'>): ListedFile => ({ id: _id, ...file });
+
+/** Studio compares the listing start time with the last upload or move. */
+const syncedFile = (file: Doc<'runFiles'>): ListedFile => ({ ...listedFile(file), changedAt: file.changedAt });
 
 /** The commit timestamp a document's change resolved to */
 const committed = (doc: { updatedAt?: unknown } | undefined) =>
@@ -501,7 +528,7 @@ export const changes = query({
 					after === undefined ? q.eq('teamId', teamId) : q.eq('teamId', teamId).gt('updatedAt', after),
 				)
 				.paginate(paginationOpts);
-			return { ...empty, files: result.page.map(listedFile), ...position(result) };
+			return { ...empty, files: result.page.map(syncedFile), ...position(result) };
 		}
 		const result = await ctx.db
 			.query('runDeletions')
@@ -536,7 +563,7 @@ async function wholeRuns(
 	);
 	return {
 		runs: ours.map(listedRun),
-		files: [...files.filter((file) => file.runId === undefined), ...inRuns.flat()].map(listedFile),
+		files: [...files.filter((file) => file.runId === undefined), ...inRuns.flat()].map(syncedFile),
 	};
 }
 
@@ -694,7 +721,6 @@ export async function deleteTeamRuns(ctx: MutationCtx, teamId: Id<'teams'>) {
 	}
 }
 
-const matchTypes: Record<string, MatchType> = { P: 'practice', Q: 'qualification', E: 'elimination' };
 const agentRunKinds = ['qualification', 'elimination', 'practice', 'other'] as const;
 
 /** A run as the hosted MCP server shows it, with its files and what Studio's runs table shows about it */
@@ -703,25 +729,15 @@ async function agentRun(db: DatabaseReader, run: Doc<'runs'>) {
 		.query('runFiles')
 		.withIndex('by_run', (q) => q.eq('runId', run._id))
 		.collect();
-	const names = files.flatMap((file) =>
-		file.kind === 'log' && file.path !== undefined ? (parseLogName(file.path.split('/').at(-1)!) ?? []) : [],
-	);
-	const fromName = names.find((name) => name.match)?.match;
-	const kind: (typeof agentRunKinds)[number] =
-		(run.match === undefined ? fromName?.type : matchTypes[run.match[0]?.toUpperCase() ?? '']) ?? 'other';
 	const logs = files.filter((file) => file.kind === 'log');
+	const metadata = runMetadata(
+		run,
+		logs.flatMap((file) => file.path?.split('/').at(-1) ?? []),
+	);
 	return {
 		...listedRun(run),
-		match: run.match ?? fromName?.label.split(' ').at(-1),
-		event: run.event ?? fromName?.label.split(' ').slice(0, -1).join(' ') ?? undefined,
-		start:
-			run.start ??
-			names
-				.map(({ date }) => date)
-				.toSorted((a, b) => a.getTime() - b.getTime())[0]
-				?.toISOString(),
-		kind,
-		missingDetails: logs.length > 0 && (run.start === undefined || run.duration === undefined) ? true : undefined,
+		...metadata,
+		missingDetails: logs.length > 0 && (run.start === undefined || metadata.duration === undefined) ? true : undefined,
 		files: files.map(listedFile),
 	};
 }
@@ -782,7 +798,7 @@ export const agentList = internalQuery({
 		return {
 			runs: described
 				.filter((run) => matchesFilters(run, filters))
-				.toSorted((a, b) => (b.start ?? '').localeCompare(a.start ?? '')),
+				.toSorted((a, b) => (b.start ? Date.parse(b.start) : -Infinity) - (a.start ? Date.parse(a.start) : -Infinity)),
 			nextCursor,
 		};
 	},

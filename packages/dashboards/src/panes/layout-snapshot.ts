@@ -1,6 +1,6 @@
 import * as z from 'zod';
 import { createId } from '../lib/random-id.ts';
-import type { Pane, PaneNode, Split, Widget } from './layout.ts';
+import { joinLayouts, type Pane, type PaneNode, type Split, type Widget } from './layout.ts';
 import { type Binding, bindingSchema } from '../widgets/bindings.ts';
 
 type BindingSnapshot = Omit<Binding, 'id' | 'sources'> & { connectedFrom?: number[] };
@@ -67,4 +67,16 @@ export function restoreLayout(node: LayoutSnapshot): PaneNode {
 	return node.kind === 'pane'
 		? { ...node, id, widget: node.widget && restoreWidget(node.widget) }
 		: { ...node, id, children: node.children.map((child) => restoreLayout(child)) };
+}
+
+/** A reopened dashboard can still have the same panes as the dashboard it was combined into. */
+export function joinDashboardLayouts(layouts: readonly PaneNode[], side: 'left' | 'right' = 'right'): PaneNode {
+	const seen = new Set<string>();
+	function overlaps(node: PaneNode): boolean {
+		if (seen.has(node.id)) return true;
+		seen.add(node.id);
+		return node.kind === 'split' && node.children.some(overlaps);
+	}
+	const independent = layouts.map((layout) => (overlaps(layout) ? restoreLayout(snapshotLayout(layout)) : layout));
+	return joinLayouts(side === 'left' ? independent.reverse() : independent);
 }

@@ -11,7 +11,7 @@ import type { RobotEnabledWatcher } from './robot-enabled';
 import { type SyncBackend, robotBackend } from '@/sync/backend';
 import { demoBackend } from '@/sync/demo';
 import { type LocalLog, type PlannedLog, type RemoteLog, type SyncFilter, planSync } from '@/sync/plan';
-import { runFolders } from '@/sync/runs';
+import { runFolders } from '@doglog/logs/groups';
 import { syncSettingsStore, updateSyncSettings } from '@/sync/sync-settings';
 import { cachedListing, storedLogs } from '@/storage/listing';
 import { teamStorageStore } from '@/storage/team-storage';
