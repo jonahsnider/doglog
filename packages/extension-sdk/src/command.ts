@@ -3,7 +3,7 @@ export type { Dashboard, DashboardRequest } from './dashboard.ts';
 import type { Catalog, Columns, Entry, NotifyOptions, PageTarget, Timeline } from './protocol.ts';
 export type { Entry, NotifyOptions, PageTarget, Source, Timeline } from './protocol.ts';
 
-import type { StudioCommands, StudioIntents } from './intents.ts';
+import type { SimulatorTarget, StudioCommands, StudioIntents } from './intents.ts';
 export type {
 	AmbiguousIntentError,
 	CommandInfo,
@@ -42,6 +42,8 @@ export interface CommandContext extends Catalog {
 	readonly storage: ExtensionStorage;
 	/** Opens and links to resources. Pass the context to `resolveResource` to find ones that are open. */
 	readonly resources: StudioResources;
+	startSimulator(): Promise<void>;
+	watchSimulator(target?: SimulatorTarget): Promise<void>;
 	readonly commands: StudioCommands;
 	readonly intents: StudioIntents;
 	readonly timeline: Timeline;

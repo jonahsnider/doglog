@@ -119,6 +119,8 @@ function initializeCommand({ data: { bundle, port } }) {
 					},
 					shareLink: (ref, options) => resource({ action: 'share', ref, ...options }),
 				},
+				startSimulator: () => commands({ action: 'startSimulator' }),
+				watchSimulator: (target = {}) => commands({ action: 'watchSimulator', target }),
 				commands: {
 					list: () => commands({ action: 'list' }),
 					run: (id, args) => commands({ action: 'run', id, args }),

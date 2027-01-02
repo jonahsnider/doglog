@@ -77,7 +77,7 @@ function AppDialogs() {
 			{!STUDIO_SYSTEMCORE && !iosCloud && <ParserChooser />}
 			<CloseDashboardsDialog />
 			{STUDIO_DESKTOP && <GradleChangesDialog />}
-			{STUDIO_DESKTOP && <SimulatorSwitchDialog />}
+			{!STUDIO_SYSTEMCORE && <SimulatorSwitchDialog />}
 			<KeyboardShortcutsDialog />
 			<CommandPaletteDialog />
 		</>

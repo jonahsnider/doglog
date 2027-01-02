@@ -7210,7 +7210,7 @@
 		{
 			"name": "source_update",
 			"title": "Update data sources",
-			"description": "Pass one of `path`, `url`, or `runId` to add logs, or `relayId` from `relay_list` to start a read-only remote session. Relay returns immediately and waits for a teammate if offline. Check progress with `source_get`. With no arguments, connect locally using `robotTarget`, falling back to the simulator.",
+			"description": "Pass one of `path`, `url`, or `runId` to add logs, or `relayId` from `relay_list` to start a read-only remote session. Relay returns immediately and waits for a teammate if offline. Check progress with `source_get`. Pass `host`, `port`, or both to watch a simulator without taking control. With no arguments, connect locally using `robotTarget`, falling back to the simulator.",
 			"inputSchema": {
 				"$schema": "https://json-schema.org/draft/2020-12/schema",
 				"type": "object",
@@ -7234,6 +7234,17 @@
 						"description": "Linked robot ID from `relay_list` for a read-only remote connection.",
 						"type": "string",
 						"minLength": 1
+					},
+					"host": {
+						"description": "Simulator hostname, IP address, or WebSocket base URL. Defaults to localhost.",
+						"type": "string",
+						"minLength": 1
+					},
+					"port": {
+						"description": "NetworkTables port. Defaults to 5810 for a hostname or IP address.",
+						"type": "integer",
+						"minimum": 1,
+						"maximum": 65535
 					}
 				},
 				"additionalProperties": false

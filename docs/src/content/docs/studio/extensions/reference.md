@@ -469,6 +469,17 @@ A source's `kind` is `recording` or `session`. A recording's `id` comes from the
 
 `time` is in seconds from the start of the source and only applies to sources and entries. Functions and hooks that take a source or an entry also take a reference. Teammates can open logs in the team's storage, synced dashboards and their panes, and pages of the team's extensions.
 
+### Simulators
+
+Widgets, pages, and background workers can import these functions or call them on `studio`. Commands call them on `context`.
+
+- `startSimulator()` starts or restarts a simulator in the desktop app, just like F5. Studio keeps it running when the extension unloads.
+- `watchSimulator({ host, port })` connects to a simulator's NetworkTables server on web or desktop. Studio leaves simulator controls alone. You can still tune values.
+
+Both functions return `Promise<void>`. They resolve when Studio accepts the request. Background workers can check `initial.liveConnected` and listen for `liveConnected` and `liveDisconnected` events.
+
+All watch options are optional. `watchSimulator()` connects to `localhost:5810`. Pass a hostname or IP address to use port 5810 on another computer, or pass a port to watch another local simulator. A full HTTP(S) or WebSocket base URL keeps its port and proxy path. An explicit `port` overrides the URL's port.
+
 ### Run commands
 
 Widgets, pages and background workers import `commands` or use `studio.commands`. Commands use `context.commands`.

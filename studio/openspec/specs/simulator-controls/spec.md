@@ -622,3 +622,26 @@ While Studio runs a simulation, it MUST NOT offer Start simulator. The local sim
 - **GIVEN** robot code that doesn't compile
 - **WHEN** the user starts the simulator
 - **THEN** Studio says the simulator stopped, showing Gradle's error
+
+### Requirement: Programmatic simulator access
+
+Desktop extensions SHALL start or restart the simulator through the same workflow as F5. Studio owns the resulting process. Web and desktop extensions and agents SHALL be able to watch an explicit NetworkTables endpoint without claiming simulator controls. Native mobile and Systemcore lack this simulator workflow.
+
+#### Scenario: An extension starts a simulator
+
+- **WHEN** an extension calls `startSimulator()` on desktop
+- **THEN** Studio uses the same project selection and build prompts as F5
+- **AND** unloading the extension leaves the simulation running
+
+#### Scenario: Watch an explicit address
+
+- **WHEN** an extension calls `watchSimulator()` or an agent passes `host`, `port`, or both to `source_update`
+- **THEN** Studio connects only to that endpoint, defaulting to localhost and port 5810 for bare hosts
+- **AND** even after reconnecting or restoring a recording, Studio never automatically opens simulator controls
+- **AND** NetworkTables tuning remains available
+- **AND** replacing a live recording requires user confirmation for extensions and fails for agents
+
+#### Scenario: Automatic detection
+
+- **WHEN** an agent calls `source_update` without arguments
+- **THEN** Studio still checks the configured robot and simulator

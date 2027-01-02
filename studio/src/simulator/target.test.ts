@@ -1,6 +1,6 @@
 import { expect, test } from 'vite-plus/test';
 import { selectSession, sessionHost, sessionName } from './session';
-import { controlsTarget, controlsUrl, websocketBase } from './target';
+import { controlsTarget, controlsUrl, simulatorAddress, websocketBase } from './target';
 
 test('forwarded links keep TLS, custom ports and proxy prefixes', () => {
 	expect(websocketBase(' https://Sim.example.com:8443/project/ ')).toBe('wss://sim.example.com:8443/project');
@@ -42,4 +42,19 @@ test('a reused port cannot give a restored session control of another robot', ()
 	expect(controlsTarget(host, '', '').url).toBeUndefined();
 	selectSession(original);
 	expect(controlsTarget(host, '', '')).toEqual({ url: 'ws://127.0.0.1:3301/wpilibws', watch: true });
+});
+
+test('watch targets default each field independently and preserve forwarded endpoints', () => {
+	expect(simulatorAddress({})).toBe('ws://localhost:5810');
+	expect(simulatorAddress({ port: 5811 })).toBe('ws://localhost:5811');
+	expect(simulatorAddress({ host: '::1' })).toBe('ws://[::1]:5810');
+	expect(simulatorAddress({ host: 'sim.test', port: 5812 })).toBe('ws://sim.test:5812');
+	expect(simulatorAddress({ host: 'https://sim.test/proxy' })).toBe('wss://sim.test/proxy');
+	expect(simulatorAddress({ host: 'https://sim.test:8888/proxy', port: 5812 })).toBe('wss://sim.test:5812/proxy');
+	for (const host of ['', 'user@host', 'ws://user:secret@host', 'sim.test/path', 'ws://host?secret']) {
+		expect(() => simulatorAddress({ host })).toThrow('hostname');
+	}
+	for (const port of [0, 65536, 1.5]) {
+		expect(() => simulatorAddress({ port })).toThrow('port');
+	}
 });

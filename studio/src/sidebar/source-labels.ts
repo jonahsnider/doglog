@@ -1,3 +1,4 @@
+import { watchAddress } from '@/simulator/target';
 import { readLogMatch } from '@/data/log-match';
 import { watchedProject } from '@/data/simulator-history';
 import { sessionName } from '@/simulator/session';
@@ -30,7 +31,9 @@ export function sourceLabels(source: Source | undefined) {
 		if (session !== undefined) {
 			return { name: session, detail: `Simulator (${statusLabels[source.status].toLowerCase()})` };
 		}
-		const name = STUDIO_SYSTEMCORE ? 'Systemcore' : source.host.replace(/^wss?:\/\//u, '');
+		const name = STUDIO_SYSTEMCORE
+			? 'Systemcore'
+			: (watchAddress(source.host) ?? source.host).replace(/^wss?:\/\//u, '');
 		return { name, detail: statusLabels[source.status] };
 	}
 	const parsed = parseLogName(source.fileName);

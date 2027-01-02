@@ -1,4 +1,6 @@
 // Answers extensions that look for commands or run them, directly or by intent
+import { canStartOrRestartSimulator, runStartSimulator } from '@/simulator/start-simulator';
+import { watchSimulatorTarget } from '@/simulator/watch-session';
 import * as z from 'zod';
 import { currentDashboard } from '@/commands/dashboard-commands';
 import { intentCommands } from '@/commands/intent-commands';
@@ -14,6 +16,11 @@ import { findSource } from './source-refs';
 const args = z.json().optional();
 const intentFields = z.object({ intent: z.string(), resource: resourceRefSchema, widget: z.string().optional() });
 const requestSchema = z.discriminatedUnion('action', [
+	z.strictObject({ action: z.literal('startSimulator') }),
+	z.strictObject({
+		action: z.literal('watchSimulator'),
+		target: z.strictObject({ host: z.string().optional(), port: z.number().optional() }),
+	}),
 	z.object({ action: z.literal('list') }),
 	z.object({ action: z.literal('run'), id: z.string(), args }),
 	intentFields.extend({ action: z.literal('match') }),
@@ -147,6 +154,17 @@ export function requestCommands(request: unknown, caller: CommandCaller): unknow
 	const { extensionId } = caller;
 	const input = requestSchema.parse(request);
 	switch (input.action) {
+		case 'startSimulator':
+			if (!STUDIO_DESKTOP) {
+				throw new Error('Start a simulator in the desktop app.');
+			}
+			if (!canStartOrRestartSimulator()) {
+				throw new Error('Disconnect from the current simulator before restarting.');
+			}
+			runStartSimulator();
+			return null;
+		case 'watchSimulator':
+			return watchSimulatorTarget(input.target, 'extension');
 		case 'list':
 			return commandsFor(extensionId).map((command) => describe(command));
 		case 'match':

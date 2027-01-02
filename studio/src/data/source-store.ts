@@ -10,7 +10,7 @@ import type { LiveStatus } from '@/data/live-source';
 import type { UnreadEnd } from '@/data/log-source';
 import { deleteLiveRecording } from '@/data/recording';
 import { sessionName } from '@/simulator/session';
-import { isRemoteSimulator } from '@/simulator/target';
+import { isRemoteSimulator, watchAddress } from '@/simulator/target';
 import { simulatorHost } from '@/robot-target';
 import { setStopped, setTimeBase } from '@/timeline/timeline';
 import { keepViewWidth, showWholeSource } from '@/widgets/graph/view';
@@ -129,7 +129,7 @@ export function sourceName(source: Source): string {
 		return `Simulator (${session})`;
 	}
 	if (isRemoteSimulator(source.host)) {
-		return `Simulator at ${source.host}`;
+		return `Simulator at ${watchAddress(source.host) ?? source.host}`;
 	}
 	return source.host === simulatorHost ? 'Simulator' : `Robot at ${source.host}`;
 }

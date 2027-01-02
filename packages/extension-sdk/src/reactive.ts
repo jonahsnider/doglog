@@ -1,5 +1,7 @@
 import { createAtom, type ReadonlyAtom } from '@tanstack/store';
 import {
+	startSimulator,
+	watchSimulator,
 	commands,
 	intents,
 	loadRobotModel,
@@ -40,7 +42,7 @@ import type { EntryResourceRef } from './resources.ts';
 export type * from './wpilib.ts';
 export type { Dashboard, DashboardLayout, DashboardRequest } from './dashboard.ts';
 export type { NodePath, PartLimits, PartMotion, RobotInfo, RobotModel, RobotPart, RobotTransform } from './robots.ts';
-export { commands, dashboard, intents, loadRobotModel, resources, storage };
+export { startSimulator, watchSimulator, commands, dashboard, intents, loadRobotModel, resources, storage };
 export * from './resources.ts';
 export type { ExtensionStorage, Json } from './storage.ts';
 export type {
@@ -139,6 +141,8 @@ export const studio = {
 	placement: createAtom(() => snapshot.get().placement),
 	storage,
 	resources,
+	startSimulator,
+	watchSimulator,
 	commands,
 	intents,
 	/** The robots from projects on this device and in the user's team. `undefined` until Studio reads them. */

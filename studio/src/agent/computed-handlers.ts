@@ -1,4 +1,5 @@
 // Agent commands for the computed entries a dashboard defines, through the same functions the user's edits use
+import { watchAddress } from '@/simulator/target';
 import { AgentError } from '@doglog/dashboards/agent/agent-error';
 import type { Handlers } from '@doglog/dashboards/agent/commands';
 import { requireDashboard } from '@/dashboards/operations';
@@ -29,7 +30,10 @@ function checkInSources(dashboardId: string, input: ComputedInput) {
 				? previewSamples(draftEntry(draft, input.name, input.formula, input.unit), data, source.type === 'live')
 				: [];
 		return {
-			source: { id: sourceId(source), name: source.type === 'live' ? source.host : source.fileName },
+			source: {
+				id: sourceId(source),
+				name: source.type === 'live' ? (watchAddress(source.host) ?? source.host) : source.fileName,
+			},
 			result,
 			inputs: result.inputs.map(({ path, entry }) => ({ path, entry: entry ?? null })),
 			type: result.type ?? null,

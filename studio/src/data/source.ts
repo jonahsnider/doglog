@@ -59,7 +59,7 @@ import {
 import { lineUpLog, setLiveLineUp, watchLiveLineUp } from '@/data/source-line-up';
 import { createId } from '@doglog/dashboards/lib/random-id';
 import { selectSession, sessionHost, sessionName, simulatorSessions } from '@/simulator/session';
-import { isSimulator, isRemoteSimulator } from '@/simulator/target';
+import { isSimulator, isRemoteSimulator, watchAddress } from '@/simulator/target';
 import { getRobotHost } from '@/robot-target';
 import { robotTargetStore } from '@/settings';
 import { simulatorTarget } from '@/simulator/settings';
@@ -567,7 +567,7 @@ export async function connectToHost(host: string, status: LiveStatus): Promise<v
 		sourceState.stopLive = connectLive(nt, data, recordLive(host), (state) => setLive(host, state));
 		return;
 	}
-	let address = host;
+	let address = watchAddress(host) ?? host;
 	if (sessionName(host) !== undefined) {
 		const sessions = STUDIO_DESKTOP ? await simulatorSessions().catch(() => []) : [];
 		if (requestedAt !== sourceState.liveGeneration) {
@@ -629,7 +629,7 @@ export async function connectToHost(host: string, status: LiveStatus): Promise<v
 			? undefined
 			: trackDirectRobot(nt, host);
 	const stopRobotCode = connectLive(nt, data, recording, (liveStatus) => {
-		if (address !== host && robotCodeStatus === 'connected' && liveStatus === 'reconnecting') {
+		if (sessionName(host) !== undefined && robotCodeStatus === 'connected' && liveStatus === 'reconnecting') {
 			// A session's ports are valid only for the lifetime of its robot.
 			queueMicrotask(() => {
 				if (requestedAt === sourceState.liveGeneration) {
@@ -765,7 +765,7 @@ export async function switchSimulator(): Promise<void> {
 		await connect(getRobotHost(robotTargetStore.get()), host);
 		return;
 	}
-	if (!isSimulator(live.host) || sessionName(live.host) !== undefined) {
+	if (!isSimulator(live.host) || watchAddress(live.host) !== undefined || sessionName(live.host) !== undefined) {
 		return;
 	}
 	if (live.status === 'connecting') {

@@ -81,6 +81,20 @@ function timelineSummary({ time, start, end, live }: z.output<typeof describedTi
 	return `The cursor is ${live ? 'following live data' : `at ${time ?? start} s`}, and the sources span ${start} to ${end} s.`;
 }
 
+const simulatorFields = {
+	host: z
+		.string()
+		.trim()
+		.min(1)
+		.optional()
+		.describe('Simulator hostname, IP address, or WebSocket base URL. Defaults to localhost.'),
+	port: z
+		.int()
+		.min(1)
+		.max(65535)
+		.optional()
+		.describe('NetworkTables port. Defaults to 5810 for a hostname or IP address.'),
+};
 const relayId = z
 	.string()
 	.min(1)
@@ -650,7 +664,7 @@ Formulas combine numeric and true/false entries. The result can also be a struct
 		title: 'Update data sources',
 		annotations: toolHints('edit', { idempotent: false, openWorld: true }),
 		description:
-			'Pass one of `path`, `url`, or `runId` to add logs, or `relayId` from `relay_list` to start a read-only remote session. Relay returns immediately and waits for a teammate if offline. Check progress with `source_get`. With no arguments, connect locally using `robotTarget`, falling back to the simulator.',
+			'Pass one of `path`, `url`, or `runId` to add logs, or `relayId` from `relay_list` to start a read-only remote session. Relay returns immediately and waits for a teammate if offline. Check progress with `source_get`. Pass `host`, `port`, or both to watch a simulator without taking control. With no arguments, connect locally using `robotTarget`, falling back to the simulator.',
 		input: z.strictObject({
 			path: z.string().min(1).optional().describe('Absolute path of a WPILOG or REVLOG file to open.'),
 			url: z
@@ -660,6 +674,7 @@ Formulas combine numeric and true/false entries. The result can also be a struct
 				.describe('HTTP(S) URL of a .wpilog, .wpilogxz, or .revlog file to download and open.'),
 			runId,
 			relayId,
+			...simulatorFields,
 		}),
 		webInput: z.strictObject({
 			url: z
@@ -669,6 +684,7 @@ Formulas combine numeric and true/false entries. The result can also be a struct
 				.describe('HTTP(S) URL of a .wpilog, .wpilogxz, or .revlog file to download and open.'),
 			runId,
 			relayId,
+			...simulatorFields,
 		}),
 		output: describedSources,
 		summary: sourcesSummary,

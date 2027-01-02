@@ -32,6 +32,8 @@ import {
 } from '@/data/source';
 import { sourceData } from '@/data/source-store';
 import { getRobotHost } from '@/robot-target';
+import { watchSimulatorTarget } from '@/simulator/watch-session';
+import { watchAddress } from '@/simulator/target';
 import { simulatorTarget } from '@/simulator/settings';
 import { robotTargetStore, settingsStore, updateSettings } from '@/settings';
 import { defaultThemePreset } from '@doglog/dashboards/theme/choices';
@@ -49,6 +51,7 @@ function describeSource() {
 			const { hidden: _hidden, ...rest } = source;
 			return {
 				...rest,
+				...(source.type === 'live' && { host: watchAddress(source.host) ?? source.host }),
 				id: sourceId(source),
 				visible: shown.has(source),
 				timeBase: visible[0] === source,
@@ -176,8 +179,14 @@ export const handlers: Handlers = {
 	source_update: async (input) => {
 		const { url, runId, relayId } = input;
 		const path = 'path' in input ? input.path : undefined;
-		if ([path, url, runId, relayId].filter((value) => value !== undefined).length > 1) {
-			throw new AgentError('Pass one of `path`, `url`, `runId`, or `relayId`.');
+		if ([path, url, runId, relayId, input.host ?? input.port].filter((value) => value !== undefined).length > 1) {
+			throw new AgentError('Pass one log, Relay ID, or simulator target.');
+		}
+		if (input.host !== undefined || input.port !== undefined) {
+			await watchSimulatorTarget(input, 'agent').catch((error: unknown) => {
+				throw new AgentError(error instanceof Error ? error.message : String(error));
+			});
+			return describeSource();
 		}
 		if (relayId !== undefined) {
 			await connectRemote(requireRelayRobot(relayId));

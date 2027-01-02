@@ -1,3 +1,4 @@
+import { robotCodePort } from '@/nt/client';
 import { sessionAt, sessionName } from './session';
 import { simulatorHost } from '@/robot-target';
 
@@ -15,8 +16,41 @@ export function websocketBase(input: string): string | undefined {
 	return url.href.replace(/\/+$/u, '');
 }
 
+// Keep watch mode in the recording identity, even when the URL matches configured controls.
+export function watchAddress(host: string): string | undefined {
+	return host.startsWith('watch:') ? host.slice('watch:'.length) : undefined;
+}
+
+export function simulatorAddress({
+	host = simulatorHost,
+	port,
+}: {
+	host?: string | undefined;
+	port?: number | undefined;
+}): string {
+	if (port !== undefined && (!Number.isInteger(port) || port < 1 || port > 65535)) {
+		throw new Error('Use a port from 1 to 65535.');
+	}
+	const value = host.trim();
+	const url = websocketBase(value);
+	if (url !== undefined) {
+		if (port === undefined) {
+			return url;
+		}
+		const endpoint = new URL(url);
+		endpoint.port = String(port);
+		return websocketBase(endpoint.href)!;
+	}
+	const name = value.includes(':') && !value.startsWith('[') ? `[${value}]` : value;
+	const base = websocketBase(`ws://${name}:${String(port ?? robotCodePort)}`);
+	if (base === undefined || /[/@]/u.test(value)) {
+		throw new Error('Enter a simulator hostname, IP address, or WebSocket URL.');
+	}
+	return base;
+}
+
 export function isRemoteSimulator(host: string): boolean {
-	return host.startsWith('wss://') || host.startsWith('ws://');
+	return watchAddress(host) !== undefined || host.startsWith('wss://') || host.startsWith('ws://');
 }
 
 export function isSimulator(host: string): boolean {

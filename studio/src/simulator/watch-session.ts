@@ -1,3 +1,5 @@
+import { canConnect } from '@/data/connect-target';
+import { simulatorAddress } from './target';
 import { getRouter } from '@/lib/app-router';
 import { currentDashboard } from '@/commands/dashboard-commands';
 import { simulatorHost } from '@/robot-target';
@@ -9,10 +11,37 @@ import { sessionName } from './session';
 
 export const switchRequestStore = createAtom<{ resolve: (replace: boolean) => void } | undefined>(undefined);
 
-export async function confirmSimulatorSwitch(host: string): Promise<boolean> {
+export async function watchSimulatorTarget(
+	target: Parameters<typeof simulatorAddress>[0],
+	caller: 'agent' | 'extension',
+): Promise<void> {
+	if (STUDIO_SYSTEMCORE) {
+		throw new Error('Watch a simulator in Studio on the web or desktop.');
+	}
+	const address = simulatorAddress(target);
+	const host = `watch:${address}`;
+	const generation = sourceState.liveGeneration;
+	if (caller === 'agent' && !(await canConnect(address))) {
+		throw new Error(`Couldn't reach ${address}. Check that the simulator is running.`);
+	}
+	if (generation !== sourceState.liveGeneration || !(await confirmSimulatorSwitch(host, caller === 'extension'))) {
+		throw new Error('The live source changed or the switch was canceled.');
+	}
+	const connecting = connectSession(host, false);
+	const requestedAt = sourceState.liveGeneration;
+	await connecting;
+	if (requestedAt !== sourceState.liveGeneration || sourcesStore.get().live?.host !== host) {
+		throw new Error('The simulator connection was replaced or closed.');
+	}
+}
+
+export async function confirmSimulatorSwitch(host: string, prompt = true): Promise<boolean> {
 	const { live } = sourcesStore.get();
 	const generation = sourceState.liveGeneration;
 	if (live && live.host !== host && sessionName(live.host) === undefined && sourceState.liveData?.start !== undefined) {
+		if (!prompt) {
+			throw new Error('Export or close the current live recording before switching simulators.');
+		}
 		if (switchRequestStore.get()) {
 			return false;
 		}
@@ -40,7 +69,7 @@ export async function connectLocalSimulator(hadRecording: boolean): Promise<bool
 }
 
 export async function watchSession(host: string, ended = false): Promise<void> {
-	if (STUDIO_DESKTOP && (await confirmSimulatorSwitch(host))) {
+	if (await confirmSimulatorSwitch(host)) {
 		await connectSession(host, ended);
 	}
 }

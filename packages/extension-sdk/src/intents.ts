@@ -25,7 +25,11 @@ export type RunIntentOptions = VisualizeOptions & {
 	readonly args?: Json | undefined;
 };
 
+export type SimulatorTarget = { host?: string | undefined; port?: number | undefined };
+
 export type CommandsRequest =
+	| { action: 'startSimulator' }
+	| { action: 'watchSimulator'; target: SimulatorTarget }
 	| { action: 'list' }
 	| { action: 'run'; id: string; args?: Json | undefined }
 	| { action: 'match'; intent: string; resource: ResourceRef; widget?: string | undefined }

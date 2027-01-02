@@ -4,7 +4,8 @@ import { sessionName } from '@/simulator/session';
 import { remoteId } from '@/relay/state';
 import { canExportLive, exportLive, exportLiveShortcut } from '@/data/export-live';
 import { lineUpWithLatestEnable } from '@/data/source-line-up';
-import { isSimulator } from '@/simulator/target';
+import { watchSession } from '@/simulator/watch-session';
+import { isSimulator, watchAddress } from '@/simulator/target';
 import { shortcuts, startConnect } from '@/commands/commands';
 import { isSourceTarget, type ConnectTarget } from '@/data/connect-target';
 import { closeLive, disconnect, type LiveSource, solo, toggleHidden, type Source } from '@/data/source';
@@ -64,7 +65,11 @@ export function liveItems(
 			connectTarget === undefined || isSourceTarget(live, connectTarget)
 				? `Reconnect to ${target}`
 				: connectLabels[connectTarget];
-		items.push(connectAction(label), { label: 'Clear', onSelect: closeLive });
+		const reconnect =
+			watchAddress(live.host) === undefined
+				? connectAction(label)
+				: { label: 'Reconnect to simulator', onSelect: () => void watchSession(live.host) };
+		items.push(reconnect, { label: 'Clear', onSelect: closeLive });
 	} else {
 		items.push({ label: 'Disconnect', onSelect: disconnect });
 	}

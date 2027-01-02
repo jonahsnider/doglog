@@ -2,7 +2,13 @@ import { resolveResource, type ResolveResource, type ResourceRequest, type Studi
 import type { ExtensionStorage, StorageRequest, Json } from './storage.ts';
 import type { RobotInfo, RobotModel, RobotModelRequest } from './robots.ts';
 import type { Dashboard, DashboardRequest } from './dashboard.ts';
-import { createCommands, createIntents, type CommandsReply, type CommandsRequest } from './intents.ts';
+import {
+	createCommands,
+	createIntents,
+	type CommandsReply,
+	type CommandsRequest,
+	type SimulatorTarget,
+} from './intents.ts';
 import Emittery from 'emittery';
 import { createAtom } from '@tanstack/store';
 import { append, type Samples } from './history.ts';
@@ -194,6 +200,12 @@ export async function dashboard(request: DashboardRequest): Promise<Dashboard> {
 }
 const sendCommands = async (request: CommandsRequest) =>
 	(await requestStudio<{ value: unknown }>('commands', request)).value;
+export async function startSimulator(): Promise<void> {
+	await sendCommands({ action: 'startSimulator' });
+}
+export async function watchSimulator(target: SimulatorTarget = {}): Promise<void> {
+	await sendCommands({ action: 'watchSimulator', target });
+}
 export const commands = createCommands(sendCommands);
 export const intents = createIntents(sendCommands);
 const sendResource = async (request: ResourceRequest) =>
