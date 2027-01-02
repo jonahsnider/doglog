@@ -845,7 +845,7 @@ export default defineConfig({
 		include: [
 			'revlog-parser',
 			'wpilog-parser',
-			'js-aruco2',
+			'@jinsa/matar',
 			'ml-levenberg-marquardt',
 			'ml-matrix',
 			'@gltf-transform/core',

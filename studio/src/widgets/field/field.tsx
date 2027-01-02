@@ -3,11 +3,11 @@ import { useOverlayDemand } from './overlays';
 import { borderVars, radiusVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import { useHotkeys } from '@tanstack/react-hotkeys';
-import { lazy, type PointerEvent, type ReactNode, type Ref, Suspense, useRef, useState } from 'react';
+import { lazy, type PointerEvent, type ReactNode, type Ref, Suspense, useEffect, useRef, useState } from 'react';
 import { domAnimation, LazyMotion, m } from 'motion/react';
 import { duration, useMotionTransition, useReducesMotion } from '@/lib/motion';
 import type { LookDown } from '@/three/field-framing';
-import { useCameraMatch } from '@/widgets/field/camera-match';
+import { setCameraMatch, useCameraMatch, useShareFieldView } from '@/widgets/field/camera-match';
 import { useAnnotations, type Annotations } from './use-annotations';
 import { supportsExtensions } from '@/embed/mode';
 import { WidgetEmpty, WidgetLoading } from '@/widgets/widget-empty';
@@ -124,6 +124,13 @@ function SeasonWidget(props: WidgetProps & { season: FieldSeason }) {
 		return point && element.contains(elementAt(element, point.clientX, point.clientY)) ? point : undefined;
 	};
 	const view: View = props.options['view'] === '3d' ? '3d' : '2d';
+	useShareFieldView(props.paneId, view);
+	// The 2D view can still be drawn after a match, ex. while a zoomed pane hides the field, so this goes by the option
+	useEffect(() => {
+		if (view === '2d') {
+			setCameraMatch(props.paneId, undefined);
+		}
+	}, [props.paneId, view]);
 	const annotations = useAnnotations(hovered, view, props.season.id);
 	const setView = (next: string) => props.setOption('view', next);
 	useHotkeys(

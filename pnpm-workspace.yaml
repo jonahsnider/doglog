@@ -94,7 +94,6 @@ patchedDependencies:
   '@ntcore-ts/client@2.0.1': patches/@ntcore-ts__client@2.0.1.patch
   '@tanstack/react-router@1.172.1': patches/@tanstack__react-router@1.172.1.patch
   '@tanstack/store': patches/@tanstack__store.patch
-  js-aruco2@2.0.0: patches/js-aruco2@2.0.0.patch
   react-resizable-panels@4.28.2: patches/react-resizable-panels@4.28.2.patch
   three@0.188.0: patches/three@0.188.0.patch
   torph@0.2.0: patches/torph@0.2.0.patch

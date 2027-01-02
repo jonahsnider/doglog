@@ -6,7 +6,6 @@ import { type PointerEvent, useEffect, useEffectEvent, useId, useImperativeHandl
 import { type Entry, useDataVersion } from '@/data/data-store';
 import { Overlays2d } from './overlays-2d';
 import { useCursorTime, usePlaying } from '@/timeline/timeline';
-import { setCameraMatch } from '@/widgets/field/camera-match';
 import { fieldValueAt } from '@/widgets/field/data';
 import type { Field2dProps } from '@/widgets/field/field';
 import {
@@ -76,7 +75,6 @@ export function Field2d({
 	pointerIn,
 	topView,
 }: Field2dProps) {
-	useEffect(() => setCameraMatch(paneId, undefined), [paneId]);
 	// three.js and the field's model load in the background, so switching to 3D doesn't wait for them
 	useEffect(() => {
 		const timeout = setTimeout(() => preloadField3d(season), preloadDelay);

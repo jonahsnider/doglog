@@ -15,7 +15,7 @@ import { FloorPointer, type FloorProjection, SeasonField } from '@/three/field-s
 import { useRobotProjects } from '@/three/robot-projects';
 import { Scene3d, type Scene3dHandle } from '@/three/scene';
 import { useCursorTime, usePlaying } from '@/timeline/timeline';
-import { setCameraMatch, useCameraMatch } from '@/widgets/field/camera-match';
+import { setCameraMatch, useRevealedCameraMatch } from '@/widgets/field/camera-match';
 import type { Field3dProps } from '@/widgets/field/field';
 import type { FieldCoordinates } from '@/widgets/field/geometry';
 import { fieldValueAt } from '@/widgets/field/data';
@@ -79,7 +79,7 @@ export function Field3d(props: Field3dProps) {
 	const projects = useRobotProjects();
 	// Every option has a value, empty when a text option isn't set
 	const widgetRobot = options['robot']!;
-	const cameraMatch = useCameraMatch(paneId);
+	const cameraMatch = useRevealedCameraMatch(paneId, fieldReady, lookDown);
 	const exitCameraMatch = () => setCameraMatch(paneId, undefined);
 	const cameraMatched = cameraMatch !== undefined;
 	const [ResetIcon, resetLabel] = cameraMatched ? [XIcon, 'Exit camera match'] : [HouseIcon, 'Reset view'];

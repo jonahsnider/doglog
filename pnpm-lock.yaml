@@ -207,7 +207,6 @@ patchedDependencies:
   '@ntcore-ts/client@2.0.1': 9d39f5a7963f15a37dc853efa4beb87d00cc1ed1ee9b3498bbbdda39cd453c8b
   '@tanstack/react-router@1.172.1': 3b752ac33e3151723b33288c2202cf836a5d486706f45dd15fd0199c664a88bc
   '@tanstack/store': 64cb2afef9922ab9d26a86b6f2d286c58682094f87d219b442a01fe7f92dc1b7
-  js-aruco2@2.0.0: 0d3780b292d104d27be84cdd204d07eaa7b88244665cd591e94b049632bb45bc
   react-resizable-panels@4.28.2: 59a903e92ae207eaec4930bef0fe1b817e3f3f3c08505496230fee34a1499142
   three@0.188.0: bd7801fbe3b6bea445692166b2a7b8424f4bbe126fc40b44fd5b522839be9e4c
   torph@0.2.0: 3e4cc50dfd51799d7937b1aebcfcf3dc12efcd4903f624e4120189928ef150b9
@@ -630,6 +629,9 @@ importers:
       '@gltf-transform/functions':
         specifier: 4.5.1
         version: 4.5.1(@types/node@26.6.12)
+      '@jinsa/matar':
+        specifier: 0.4.0
+        version: 0.4.0(three@0.188.0(patch_hash=bd7801fbe3b6bea445692166b2a7b8424f4bbe126fc40b44fd5b522839be9e4c))
       '@lezer/common':
         specifier: ^1.5.7
         version: 1.5.7
@@ -750,9 +752,6 @@ importers:
       idb-keyval:
         specifier: 6.3.0
         version: 6.3.0
-      js-aruco2:
-        specifier: 2.0.0
-        version: 2.0.0(patch_hash=0d3780b292d104d27be84cdd204d07eaa7b88244665cd591e94b049632bb45bc)
       jsonc-parser:
         specifier: 3.3.1
         version: 3.3.1
@@ -3695,6 +3694,15 @@ packages:
 
   '@isaacs/nonrecursive-glob-match@1.1.9':
     resolution: {integrity: sha512-uXuV6TxU6czn7KUFnzIMwFCv4WJjOQWFViuBHIagewb5IVG4wvziEE6PIecZ68onEFrvfIRFoI1CqsQrKnC3tA==}
+
+  '@jinsa/matar@0.4.0':
+    resolution: {integrity: sha512-03ogPr2JxKJ8KVdXHtzwL57+V1SGwWtvH+JM//1v0i6sJi6LIPmwuWoaALmqU3Laq0MecPXeHFI7swGVYr4wIA==}
+    engines: {node: '>=24'}
+    peerDependencies:
+      three: '>=0.173.0'
+    peerDependenciesMeta:
+      three:
+        optional: true
 
   '@jridgewell/gen-mapping@0.3.13':
     resolution: {integrity: sha512-2kkt/7niJ6MgEPxF0bYdQ6etZaA+fQvDcLKckhy1yIQOzaoKjBBjSj63/aLVjYE3qhRt5dvM+uUyfCg6UKCBbA==}
@@ -9249,10 +9257,6 @@ packages:
   jose@6.3.1:
     resolution: {integrity: sha512-mk93iX+xGxYGLrE4ClUZQ7ejfBIr6BO8ZZJ0/sFHlMAA1lJJRkVTN1eOOf+OWHvX6d0yEAixxyPOE7P6oZhOEg==}
 
-  js-aruco2@2.0.0:
-    resolution: {integrity: sha512-2R9P7INqIkg1fsGBazSDLChmfwJpbaYN26gO6wFr1TLIOrvwQf0YzuhwVZAPF8frQ4cjdppAN0dRmExEd/6wqw==}
-    engines: {node: '>=12.0.0'}
-
   js-tokens@10.0.3:
     resolution: {integrity: sha512-hnxC4JqFGFv1VxK/R5b7j+0IrrwQlaGkMk/QDe6Ft3J58/5EPrsIMuvjwoxGwtemG98IKH0XtgE1nBOxfImggA==}
 
@@ -14501,6 +14505,10 @@ snapshots:
 
   '@isaacs/nonrecursive-glob-match@1.1.9': {}
 
+  '@jinsa/matar@0.4.0(three@0.188.0(patch_hash=bd7801fbe3b6bea445692166b2a7b8424f4bbe126fc40b44fd5b522839be9e4c))':
+    optionalDependencies:
+      three: 0.188.0(patch_hash=bd7801fbe3b6bea445692166b2a7b8424f4bbe126fc40b44fd5b522839be9e4c)
+
   '@jridgewell/gen-mapping@0.3.13':
     dependencies:
       '@jridgewell/sourcemap-codec': 1.6.0
@@ -19137,8 +19145,6 @@ snapshots:
   jose@5.10.0: {}
 
   jose@6.3.1: {}
-
-  js-aruco2@2.0.0(patch_hash=0d3780b292d104d27be84cdd204d07eaa7b88244665cd591e94b049632bb45bc): {}
 
   js-tokens@10.0.3: {}
 

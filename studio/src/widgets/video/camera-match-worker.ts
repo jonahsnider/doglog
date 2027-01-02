@@ -1,15 +1,11 @@
-import { AR } from 'js-aruco2';
 import { Quaternion, Vector3 } from 'three';
 import * as z from 'zod';
-import { type AprilTagFamily, aprilTagFamilies } from '@/three/apriltag-patterns';
+import { aprilTagFamilies } from '@/three/apriltag-patterns';
 import type { CameraMatch } from '@/widgets/field/camera-match';
+import { detectTags } from '@/widgets/video/detect-tags';
 import { estimateCamera } from '@/widgets/video/estimate-camera';
 
 export type CameraMatchResult = { match: CameraMatch } | { failure: 'tags' | 'pose' | 'analysis' };
-
-for (const { name, patterns } of Object.values(aprilTagFamilies)) {
-	AR.DICTIONARIES[name] = { nBits: patterns[0]!.length, codeList: patterns.map((bits) => Number.parseInt(bits, 2)) };
-}
 
 const modelSchema = z.object({
 	nodes: z.array(
@@ -21,8 +17,8 @@ const modelSchema = z.object({
 	),
 });
 
-/** The frame to match, the URL of the 3D model of the season's field it's from, and the field's tag family */
-export type CameraMatchRequest = { image: ImageData; model: string; aprilTags: AprilTagFamily['name'] };
+/** The frame to match, and the URL of the 3D model of the season's field it's from, which has tag36h11 tags */
+export type CameraMatchRequest = { image: ImageData; model: string };
 
 /** Read the same official tag poses the field renders, without decoding the model's meshes or textures. */
 async function fieldTags(model: string) {
@@ -46,25 +42,16 @@ async function fieldTags(model: string) {
 	return tags;
 }
 
-async function matchFrame({ image, model, aprilTags }: CameraMatchRequest): Promise<CameraMatchResult> {
-	const family = aprilTagFamilies[aprilTags];
-	// Detections are accepted fewer than `maxHammingDistance` bits from a code
-	const detector = new AR.Detector({ dictionaryName: family.name, maxHammingDistance: family.maxBitErrors + 1 });
-	// Don't count the same ID twice if concentric contours decoded as the same tag. Keep the better decode.
-	const detected = detector.detect(image).toSorted((a, b) => b.hammingDistance - a.hammingDistance);
-	const unique = new Map(detected.map((tag) => [tag.id, tag]));
-	if (unique.size < 2) {
-		return { failure: 'tags' };
-	}
+async function matchFrame({ image, model }: CameraMatchRequest): Promise<CameraMatchResult> {
 	const layout = await fieldTags(model);
-	const observations = [...unique.values()].flatMap(({ id, corners }) => {
+	const observations = detectTags(image, [...layout.keys()]).flatMap(({ id, corners }) => {
 		const pose = layout.get(id);
 		return pose ? [{ ...pose, corners }] : [];
 	});
 	if (observations.length < 2) {
 		return { failure: 'tags' };
 	}
-	const match = estimateCamera(observations, family.size, image.width, image.height);
+	const match = estimateCamera(observations, aprilTagFamilies.tag36h11.size, image.width, image.height);
 	return match ? { match } : { failure: 'pose' };
 }
 

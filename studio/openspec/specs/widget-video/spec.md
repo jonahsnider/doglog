@@ -225,13 +225,19 @@ The desktop app SHALL play YouTube videos like the web app, even though its page
 
 ### Requirement: Match a field view to a video frame
 
-For a local video, the context menu SHALL offer a "Match field view to this frame" submenu with "Use full frame" and "Crop frame…" when a field widget is on the dashboard. Either option SHALL let the user choose a field widget if there are several. The match MUST use at least two known AprilTags of the field widget's season to estimate the camera pose and field of view on the device. It MUST use only the displayed frame and leave the field unchanged if the estimate fails.
+For a video file, including a run's video from the team's storage, a "Match field view to this frame" command SHALL show a field widget from the video camera's point of view. The match MUST use at least two known AprilTags of the field widget's season to estimate the camera pose and field of view on the device. It MUST use only the displayed frame and leave the field unchanged if the estimate fails. A video whose storage doesn't allow reading its frames MUST still play.
 
 #### Scenario: Match a frame
 
-- **GIVEN** a local video showing a frame with clear AprilTags on different field surfaces
-- **WHEN** the user chooses "Use full frame"
-- **THEN** the chosen field widget shows the estimated camera's view in 3D
+- **GIVEN** a local video showing a frame with clear AprilTags on different field surfaces, and one field widget
+- **WHEN** the user presses "Match field view to this frame"
+- **THEN** the field widget shows the estimated camera's view in 3D
+
+#### Scenario: Match a low-resolution recording of the whole field
+
+- **GIVEN** a run's video from the team's storage, where tags are only about 20 pixels across
+- **WHEN** the user presses "Match field view to this frame" on a frame with tags on different field surfaces
+- **THEN** the field widget shows the estimated camera's view in 3D
 
 #### Scenario: Match one view in a split-screen video
 
@@ -249,6 +255,49 @@ For a local video, the context menu SHALL offer a "Match field view to this fram
 
 - **WHEN** the tags in the frame do not give a reliable pose
 - **THEN** the field keeps its view and the video suggests trying another frame
+
+### Requirement: Match field view controls
+
+When a field widget whose season has 36h11 AprilTags, ex. 2024 or later, is on the dashboard, a video file SHALL show a "Match field view to this frame" button over the video that matches the full frame, hidden in captures. The context menu SHALL offer the same command as a submenu with "Use full frame" and "Crop frame…". With several field widgets, each MUST let the user choose one.
+
+#### Scenario: Match with one press
+
+- **GIVEN** a dashboard with a local video and one field widget
+- **WHEN** the user presses the button
+- **THEN** the match starts without a menu
+
+#### Scenario: Choose a field
+
+- **GIVEN** a dashboard with a local video and two field widgets
+- **WHEN** the user presses the button
+- **THEN** a menu lists Field 1 and Field 2, and choosing one starts the match
+
+#### Scenario: Match a field that's off screen
+
+- **GIVEN** the video pane is zoomed, or the phone layout shows only the video
+- **WHEN** a match succeeds
+- **THEN** a toast says so, and offers to show the field except in native apps
+
+#### Scenario: Only a 2023 field
+
+- **GIVEN** a dashboard with a local video and one field widget showing the 2023 field
+- **THEN** the video has no button or command to match the field view
+
+### Requirement: Match field view on locked dashboards
+
+Matching a field shown in 2D switches it to 3D, which edits the dashboard. On a locked dashboard, it MUST show the locked toast instead of matching. Where dashboards can't be edited at all, only fields already in 3D SHALL be offered.
+
+#### Scenario: Match a 2D field on a locked dashboard
+
+- **GIVEN** a locked dashboard with a local video and a field shown in 2D
+- **WHEN** the user presses the button
+- **THEN** a toast says the dashboard is locked and offers Unlock, and the field stays in 2D without a match
+
+#### Scenario: Match a 3D field on a locked dashboard
+
+- **GIVEN** a locked dashboard with a local video and a field shown in 3D
+- **WHEN** the user presses the button
+- **THEN** the field shows the estimated camera's view, and the dashboard stays locked
 
 ### Requirement: Crop frame controls
 

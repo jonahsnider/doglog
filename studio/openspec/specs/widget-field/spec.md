@@ -1269,6 +1269,12 @@ A field widget matched from a video frame SHALL switch to 3D and show the estima
 - **WHEN** the user scrubs the log
 - **THEN** the drawings update without moving the matched camera
 
+#### Scenario: Match a field showing 2D
+
+- **GIVEN** a field widget showing 2D
+- **WHEN** it's matched to a video frame
+- **THEN** it keeps showing 2D until the 3D model is drawn, then fades to the matched camera's view
+
 ### Requirement: Extension field overlays
 
 On web and desktop, each field widget SHALL let users select named overlays in Widget options. Overlays start hidden. Studio MUST save the selected extension IDs and overlay names with that widget, preserve selections when an extension is missing and respect dashboard locks. Native mobile and public embeds MUST preserve selections without running extension code.

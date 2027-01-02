@@ -166,6 +166,8 @@ export function LocalPlayer({ url, muted, ref, onInfo }: PlayerProps & { url: st
 		<video
 			ref={videoRef}
 			src={url}
+			// Frames of videos from other origins, ex. the team's storage, can only be read when they're loaded with CORS
+			crossOrigin="anonymous"
 			muted={muted}
 			playsInline
 			disablePictureInPicture
@@ -200,9 +202,19 @@ export function LocalPlayer({ url, muted, ref, onInfo }: PlayerProps & { url: st
 					finishSeek();
 				}
 			}}
-			onError={(event) => {
+			onError={({ currentTarget: video }) => {
+				// Android's placeholder poster can't load with CORS, which fires this event without an error in the video
+				if (!video.error) {
+					return;
+				}
+				const { code } = video.error;
+				// A bucket without CORS rules can still play its videos, without reading their frames
+				if (video.crossOrigin !== null && code === MediaError.MEDIA_ERR_SRC_NOT_SUPPORTED) {
+					video.crossOrigin = null;
+					video.load();
+					return;
+				}
 				setPending(false);
-				const code = event.currentTarget.error?.code;
 				onInfo({
 					error:
 						code === MediaError.MEDIA_ERR_SRC_NOT_SUPPORTED || code === MediaError.MEDIA_ERR_DECODE

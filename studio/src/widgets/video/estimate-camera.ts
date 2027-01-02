@@ -41,6 +41,9 @@ function initialPose(tag: TagObservation, tagCorners: TagCorners, pixels: readon
 	return { position, rotation };
 }
 
+/** How far off (pixels) a detected tag's corners usually are */
+const cornerError = 0.25;
+
 const diagonal = (corners: readonly Pixel[]) =>
 	Math.hypot(corners[0]!.x - corners[2]!.x, corners[0]!.y - corners[2]!.y);
 
@@ -133,7 +136,14 @@ export function estimateCamera(
 	}
 	// A straight-on view of a flat wall can fit just as well from farther away with a longer lens. Reject it instead of
 	// pretending to know the camera's position when a materially different focal length fits within corner-detection error.
-	if ([match.focal / 1.25, match.focal * 1.25].some((focal) => fit(focal, match).error < match.error + 0.5)) {
+	// Errors add in quadrature, so this is the error from the focal length alone. A worse fit, ex. from lens distortion,
+	// has to tell focal lengths apart more clearly.
+	const distinct = Math.max(cornerError, match.error / 2);
+	if (
+		[match.focal / 1.25, match.focal * 1.25].some(
+			(focal) => fit(focal, match).error ** 2 < match.error ** 2 + distinct ** 2,
+		)
+	) {
 		return undefined;
 	}
 	return {

@@ -106,10 +106,7 @@ export function SyncedVideo({
 					{video.kind === 'youtube' ? (
 						<YouTubePlayer id={video.id} muted={muted} ref={player} onInfo={onInfo} />
 					) : (
-						<>
-							<LocalPlayer url={video.url} muted={muted} ref={player} onInfo={onInfo} />
-							<MatchFieldMenu key={video.url} player={player} />
-						</>
+						<LocalPlayer url={video.url} muted={muted} ref={player} onInfo={onInfo} />
 					)}
 				</div>
 				{outside !== undefined && <span {...stylex.props(styles.outside)}>{outside}</span>}
@@ -124,6 +121,7 @@ export function SyncedVideo({
 						onClick={togglePlayback}
 					/>
 				)}
+				{video.kind === 'file' && <MatchFieldMenu key={video.url} player={player} />}
 			</div>
 			{syncing && (
 				<SyncBar

@@ -1,12 +1,10 @@
-/** A field's AprilTags, shared by the renderer and detector */
+/** A field's AprilTags, drawn on the field and matched to a video's */
 export type AprilTagFamily = {
 	readonly name: 'tag16h5' | 'tag36h11';
 	/** The tag's black square across, in meters */
 	readonly size: number;
 	/** Squares across the tag's black square, its payload and black border */
 	readonly squares: number;
-	/** Wrong bits a detection can correct. 16h5 corrects none, since its few bits make other shapes decode as tags. */
-	readonly maxBitErrors: number;
 	/** The payload of each tag by ID, left to right and top to bottom */
 	readonly patterns: readonly string[];
 };
@@ -31,7 +29,6 @@ const tag16h5: AprilTagFamily = {
 	name: 'tag16h5',
 	size: 6 * 0.0254,
 	squares: 6,
-	maxBitErrors: 0,
 	patterns: patterns(
 		[0x27c8, 0x31b6, 0x3859, 0x569c, 0x6c76, 0x7ddb, 0xaf09, 0xf5a1, 0xfb8b],
 		[0, 1, 2, 5, 3, 7, 11, 6, 15, 14, 13, 10, 12, 8, 4, 9],
@@ -43,7 +40,6 @@ const tag36h11: AprilTagFamily = {
 	name: 'tag36h11',
 	size: 6.5 * 0.0254,
 	squares: 8,
-	maxBitErrors: 2,
 	patterns: patterns(
 		[
 			0xd7e00984b, 0xdda664ca7, 0xdc4a1c821, 0xe17b470e9, 0xef91d01b1, 0xf429cdd73, 0x05da29225, 0x1106cba43,
