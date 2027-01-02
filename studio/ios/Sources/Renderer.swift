@@ -190,6 +190,7 @@ final class Renderer: NSObject, WKNavigationDelegate {
       config.applicationNameForUserAgent = "StudioDev"
     #endif
     config.mediaTypesRequiringUserActionForPlayback = .video
+    config.allowsInlineMediaPlayback = true
     config.userContentController.addScriptMessageHandler(CameraStream(), contentWorld: .page, name: "camera")
     config.setURLSchemeHandler(resources, forURLScheme: "studio")
     config.userContentController.add(transport, name: "ntSocket")
