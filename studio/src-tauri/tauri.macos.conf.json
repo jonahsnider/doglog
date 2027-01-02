@@ -1,13 +1,19 @@
 {
 	"$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
-	"build": {
-		"beforeBundleCommand": "sh scripts/compile-macos-assets.sh"
-	},
+	"build": { "beforeBundleCommand": "sh scripts/compile-macos-assets.sh" },
 	"bundle": {
 		"macOS": {
 			"entitlements": "Entitlements.plist",
 			"files": { "embedded.provisionprofile": "embedded.provisionprofile" }
 		},
-		"icon": ["icons/32x32.png", "icons/icon.icns", "target/macos-assets/Assets.car"]
+		"icon": ["icons/32x32.png", "icons/icon.icns", "target/macos-assets/Assets.car"],
+		"fileAssociations": [
+			{ "ext": ["doglogx"], "name": "DOGLOGX", "role": "Viewer", "contentTypes": ["studio.doglog.doglogx"] },
+			{ "ext": ["wpilog"], "name": "WPILOG", "role": "Viewer", "contentTypes": ["studio.doglog.wpilog"] },
+			{ "ext": ["wpilogxz"], "name": "WPILOGXZ", "role": "Viewer", "contentTypes": ["studio.doglog.wpilogxz"] },
+			{ "ext": ["hoot"], "name": "HOOT", "role": "Viewer", "contentTypes": ["studio.doglog.hoot"] },
+			{ "ext": ["revlog"], "name": "REVLOG", "role": "Viewer", "contentTypes": ["studio.doglog.revlog"] },
+			{ "ext": ["zst"], "name": "Zstandard archive", "role": "Viewer", "rank": "Alternate" }
+		]
 	}
 }
