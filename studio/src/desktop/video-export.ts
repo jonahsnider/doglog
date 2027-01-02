@@ -2,7 +2,6 @@ import { detectPlatform } from '@tanstack/react-hotkeys';
 import type { RegisteredRouter } from '@tanstack/react-router';
 import { useSelector } from '@tanstack/react-store';
 import { createAtom } from '@tanstack/store';
-import { getCurrentWindow } from '@tauri-apps/api/window';
 import { save } from '@tauri-apps/plugin-dialog';
 import { revealItemInDir } from '@tauri-apps/plugin-opener';
 import { toastManager } from '@/components/toast';
@@ -10,7 +9,7 @@ import { type Dashboard, getDashboard } from '@/dashboards/dashboards';
 import { dashboardName } from '@doglog/dashboards/dashboards/label';
 import { flushData, getTimeRange, replayLiveHistory } from '@/data/data-store';
 import { getSource, type Source, subscribeSource } from '@/data/source';
-import { canCaptureDashboard, dashboardCaptureTarget, saveVideo } from '@/desktop/capture';
+import { canCaptureDashboard, dashboardCaptureTarget, saveVideo, showCaptureWindow } from '@/desktop/capture';
 import { getTimeline, setVideoRange, type Timeline } from '@/timeline/timeline';
 
 /** Frames a second in a saved video */
@@ -192,10 +191,7 @@ export async function saveDashboardVideo(
 	if (store.get()) {
 		throw new Error('The window is already in video export mode, try again once the user leaves it.');
 	}
-	// A minimized window doesn't paint, so the video would wait until the user restores it
-	if (document.visibilityState === 'hidden') {
-		await getCurrentWindow().unminimize();
-	}
+	await showCaptureWindow();
 	await router.navigate({ to: '/dashboards/$dashboardId', params: { dashboardId } });
 	startVideoExport(router, dashboardId);
 	const videoExport = store.get();

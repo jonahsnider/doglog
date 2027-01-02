@@ -171,7 +171,7 @@ function SeasonWidget(props: WidgetProps & { season: FieldSeason }) {
 			<LazyMotion features={domAnimation} strict>
 				{(view === '3d' || shown === '3d') && (
 					<div key="3d" {...stylex.props(styles.layer, front !== '3d' && shown !== '3d' && styles.hidden)}>
-						<Suspense fallback={null}>
+						<Suspense fallback={<div data-capture-pending />}>
 							<Field3d
 								{...props}
 								annotations={annotations}

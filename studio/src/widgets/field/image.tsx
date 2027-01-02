@@ -8,7 +8,6 @@ import {
 	typeScaleVars,
 } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
-import { useState } from 'react';
 import { fieldBackground, type FieldSize, type FieldView } from '@/widgets/field/geometry';
 import type { FieldSeason } from '@/widgets/field/seasons';
 import { fieldMargin } from '@/widgets/field/seasons/season';
@@ -81,9 +80,7 @@ export function FieldImage({
 	image: string | undefined;
 	gamePieces: string | undefined;
 }) {
-	const [loaded, setLoaded] = useState<ReadonlySet<string>>(new Set());
 	const shown = image === undefined ? [] : [image, ...(gamePieces === undefined ? [] : [gamePieces])];
-	const done = (url: string) => () => setLoaded((current) => new Set(current).add(url));
 	const covered = {
 		x: -fieldMargin,
 		y: -width - fieldMargin,
@@ -91,7 +88,7 @@ export function FieldImage({
 		height: width + fieldMargin * 2,
 	};
 	return (
-		<g data-capture-pending={shown.some((url) => !loaded.has(url)) ? '' : undefined}>
+		<g>
 			<rect {...covered} fill={fieldBackground} />
 			{image === undefined ? (
 				<rect
@@ -104,10 +101,7 @@ export function FieldImage({
 					strokeWidth={boundaryWidth}
 				/>
 			) : (
-				shown.map((url) => (
-					// oxlint-disable-next-line react/no-unknown-property -- SVG image elements fire load and error events.
-					<image key={url} href={url} {...covered} preserveAspectRatio="none" onLoad={done(url)} onError={done(url)} />
-				))
+				shown.map((url) => <image key={url} href={url} {...covered} preserveAspectRatio="none" />)
 			)}
 		</g>
 	);

@@ -3,7 +3,7 @@ import { isGamePiece } from '@doglog/dashboards/widgets/field/roles';
 import { GamePieces } from '@/three/game-pieces';
 import { Line } from '@react-three/drei';
 import type { ThreeEvent } from '@react-three/fiber';
-import type { ReactNode } from 'react';
+import { type ReactNode, useLayoutEffect } from 'react';
 import { PlaneGeometry, Vector3 } from 'three';
 import type { Mechanism } from '@/data/mechanism';
 import type { Value } from '@/data/samples';
@@ -80,6 +80,7 @@ function Shapes({ value, color, opacity }: { value: Value; color: string; opacit
 
 /** What's drawn on a robot: its Robot, the poses of its parts, and its mechanisms */
 export type RobotDrawing = {
+	changeLoading: (delta: 1 | -1) => void;
 	name: string;
 	/** A `Pose3d[]` value placing parts by index */
 	parts: Value | undefined;
@@ -93,7 +94,7 @@ function Robot({
 	value,
 	color,
 	ghost,
-	robot: { name, parts, partValues, mechanisms },
+	robot: { changeLoading, name, parts, partValues, mechanisms },
 }: {
 	value: Value;
 	color: string;
@@ -102,6 +103,14 @@ function Robot({
 }) {
 	const project = useRobotProject(name === defaultRobot ? '' : name);
 	const { state } = useLoadedRobot(name === defaultRobot ? undefined : (project ?? undefined));
+	const loading = name !== defaultRobot && (project === undefined || state?.status === 'loading');
+	useLayoutEffect(() => {
+		if (!loading) {
+			return undefined;
+		}
+		changeLoading(1);
+		return () => changeLoading(-1);
+	}, [loading, changeLoading]);
 	const dimensions = useRobotDimensions(name);
 	const poses =
 		state?.status === 'loaded' && state.robot

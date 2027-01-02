@@ -62,6 +62,16 @@ export async function copyImage(target: Element | null): Promise<void> {
 	}
 }
 
+/** A minimized or fully covered window can suspend animation frames until it's brought forward. */
+export async function showCaptureWindow(): Promise<void> {
+	if (document.visibilityState === 'hidden') {
+		const window = getCurrentWindow();
+		await window.unminimize();
+		await window.show();
+		await window.setFocus();
+	}
+}
+
 /**
  * Save an image of a dashboard, or one of its panes, to `path` or a temporary file, for agents. Shows the dashboard
  * first, like copying its image, and restores the window if it's minimized. Returns where the image was saved.
@@ -70,10 +80,7 @@ export async function saveCaptureImage(
 	router: RegisteredRouter,
 	{ dashboardId, paneId, path }: { dashboardId: string; paneId?: string | undefined; path?: string | undefined },
 ): Promise<string> {
-	// A minimized window doesn't paint, so the capture would wait until the user restores it
-	if (document.visibilityState === 'hidden') {
-		await getCurrentWindow().unminimize();
-	}
+	await showCaptureWindow();
 	const dashboard = await showDashboard(router, dashboardId);
 	const target =
 		paneId === undefined ? dashboard : dashboard.querySelector<HTMLElement>(`[data-pane-id="${CSS.escape(paneId)}"]`);
@@ -92,22 +99,7 @@ async function showDashboard(router: RegisteredRouter, dashboardId: string): Pro
 	if (!dashboardCaptureTarget(dashboardId)) {
 		await router.navigate({ to: '/dashboards/$dashboardId', params: { dashboardId } });
 	}
-	const deadline = performance.now() + 10_000;
-	await afterPaint();
-	let target = dashboardCaptureTarget(dashboardId);
-	while (
-		target &&
-		Array.from(target.querySelectorAll('[data-capture-pending]')).some((pending) =>
-			pending.checkVisibility({ visibilityProperty: true }),
-		)
-	) {
-		if (performance.now() >= deadline) {
-			throw new Error('The dashboard didn’t finish loading in time.');
-		}
-		// oxlint-disable-next-line no-await-in-loop -- Each check needs a fresh paint.
-		await afterPaint();
-		target = dashboardCaptureTarget(dashboardId);
-	}
+	const target = await widgetsLoaded(() => dashboardCaptureTarget(dashboardId));
 	if (!(target instanceof HTMLElement)) {
 		throw new TypeError('The dashboard isn’t shown.');
 	}
@@ -244,7 +236,7 @@ export async function saveVideo(
 			}
 			showVideoFrame(time);
 			// oxlint-disable-next-line no-await-in-loop -- Each frame has to be shown before it's captured.
-			await widgetsLoaded(target);
+			await widgetsLoaded(() => target);
 			// oxlint-disable-next-line no-await-in-loop -- The encoder takes frames in order.
 			await invoke('add_video_frame', { rect });
 			onProgress((index + 1) / times.length);
@@ -283,10 +275,12 @@ async function layoutSettled(target: Element): Promise<void> {
 }
 
 /** Let the webview paint `target`, then wait for its visible widgets to finish loading */
-async function widgetsLoaded(target: Element): Promise<void> {
+async function widgetsLoaded(getTarget: () => Element | null): Promise<Element | null> {
 	const deadline = performance.now() + 10_000;
 	await afterPaint();
+	let target = getTarget();
 	while (
+		target &&
 		Array.from(target.querySelectorAll('[data-capture-pending]')).some((pending) =>
 			pending.checkVisibility({ visibilityProperty: true }),
 		)
@@ -296,5 +290,7 @@ async function widgetsLoaded(target: Element): Promise<void> {
 		}
 		// oxlint-disable-next-line no-await-in-loop -- Each check needs a fresh paint.
 		await afterPaint();
+		target = getTarget();
 	}
+	return target;
 }

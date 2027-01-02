@@ -21,7 +21,7 @@ import type { FieldCoordinates } from '@/widgets/field/geometry';
 import { fieldValueAt } from '@/widgets/field/data';
 import { UnavailableNote } from '@/widgets/field/image';
 import { fieldLegendItems, usePartGroups } from '@/widgets/field/legend-items';
-import { robotDrawings } from '@/widgets/field/robot-drawings';
+import { useRobotDrawings } from '@/widgets/field/robot-drawings';
 import { Readout } from '@/widgets/field/readout';
 
 import { isRobotBinding, missingRobotNotes } from '@/widgets/field/robots';
@@ -96,8 +96,7 @@ export function Field3d(props: Field3dProps) {
 			? undefined
 			: fieldValueAt(binding.entry, time, playing, dataVersion);
 
-	// Parts and mechanisms are drawn on the robots they're connected to, or on the only robot
-	const robotDrawing = robotDrawings(bindings, valueOf, mechanisms, widgetRobot);
+	const { robotDrawing, loadingRobots } = useRobotDrawings(bindings, valueOf, mechanisms, widgetRobot);
 	const notes = missingRobotNotes(bindings, projects, widgetRobot);
 	const {
 		controls: followControls,
@@ -217,6 +216,7 @@ export function Field3d(props: Field3dProps) {
 				<Scene3d
 					ref={scene}
 					field={field}
+					capturePending={!fieldReady || loadingRobots}
 					label={`Robot poses on the ${season.name} field`}
 					following={followTarget?.(drawings)}
 					onStopFollowing={stopFollowing}

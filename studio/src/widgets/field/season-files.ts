@@ -1,5 +1,6 @@
 // Past seasons' fields, downloaded when a field widget shows them and kept on the device until they go unused for 30
 // days, see the widget-field spec's past seasons offline. The current season is bundled, so it's used as is.
+import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { lookup } from 'mrmime';
 import { type ExtensionFiles, readModel } from '@/extensions/files';
@@ -96,6 +97,37 @@ export function useSeasonFile(season: FieldSeason, kind: 'model' | 'image' | 'ga
 	const past = url !== undefined && !bundled(season);
 	const { data, isError } = useQuery({ ...fileQuery(url ?? '', season.files), enabled: past });
 	return past ? { url: data, failed: isError } : { url, failed: false };
+}
+
+/** SVG image load events can be missed. Check the URL once for the field and its minimap. */
+function useFieldImage(season: FieldSeason, kind: 'image' | 'gamePieces', shown: boolean) {
+	const { url, failed } = useSeasonFile(season, kind);
+	const [loaded, setLoaded] = useState<string>();
+	useEffect(() => {
+		if (!STUDIO_DESKTOP || !shown || url === undefined) {
+			return undefined;
+		}
+		let cancelled = false;
+		const load = async () => {
+			await checkImage(url).catch(() => undefined);
+			if (!cancelled) {
+				setLoaded(url);
+			}
+		};
+		void load();
+		return () => {
+			cancelled = true;
+		};
+	}, [shown, url]);
+	const pending =
+		STUDIO_DESKTOP && shown && season[kind] !== undefined && !failed && (url === undefined || loaded !== url);
+	return { url, failed, pending };
+}
+
+export function useFieldImages(season: FieldSeason, showPieces: boolean) {
+	const image = useFieldImage(season, 'image', true);
+	const pieces = useFieldImage(season, 'gamePieces', showPieces && !image.failed);
+	return { image, gamePieces: showPieces ? pieces.url : undefined, pending: image.pending || pieces.pending };
 }
 
 /** A URL of a season's model to fetch, ex. from a worker, downloading and keeping a past season's */

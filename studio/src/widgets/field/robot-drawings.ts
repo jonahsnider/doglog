@@ -1,4 +1,5 @@
 // What's drawn on each of the field's robots and ghosts in 3D, see `RobotDrawing`
+import { useReducer } from 'react';
 import type { Mechanism } from '@/data/mechanism';
 import type { Value } from '@/data/samples';
 import type { RobotDrawing } from '@/three/field-drawings';
@@ -13,15 +14,16 @@ import type { WidgetBinding } from '@/widgets/widget-type';
  * What's drawn on a robot or ghost binding: parts and mechanisms connected to it, or on the only robot when they aren't
  * connected. Each part is moved by the first binding in its role that has a value.
  */
-export function robotDrawings(
+export function useRobotDrawings(
 	bindings: readonly WidgetBinding[],
 	valueOf: (binding: WidgetBinding) => Value | undefined,
 	mechanisms: ReadonlyMap<string, Mechanism | undefined>,
 	widgetRobot: string,
-): (robot: WidgetBinding) => RobotDrawing {
+) {
+	const [loading, changeLoading] = useReducer((count: number, delta: 1 | -1) => count + delta, 0);
 	const robots = bindings.filter((binding) => binding.role?.id === 'robot');
 	const onlyRobot = robots.length === 1 ? robots[0] : undefined;
-	return (robot) => {
+	const robotDrawing = (robot: WidgetBinding): RobotDrawing => {
 		const attached = bindings.filter(
 			(binding) =>
 				isAttachedRole(binding.role?.id) &&
@@ -38,6 +40,7 @@ export function robotDrawings(
 			}
 		}
 		return {
+			changeLoading,
 			name: fieldRobot(robot, bindings, widgetRobot),
 			parts: parts && valueOf(parts),
 			partValues,
@@ -47,4 +50,5 @@ export function robotDrawings(
 			}),
 		};
 	};
+	return { robotDrawing, loadingRobots: loading > 0 };
 }

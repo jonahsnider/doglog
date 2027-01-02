@@ -25,7 +25,7 @@ import { fieldLegendItems } from '@/widgets/field/legend-items';
 import { Readout } from '@/widgets/field/readout';
 import { useCopyPosition2d } from '@/widgets/field/copy-position';
 import { fieldDrawings } from '@/widgets/field/role-drawings';
-import { useSeasonFile } from '@/widgets/field/season-files';
+import { useFieldImages } from '@/widgets/field/season-files';
 import { useShared2dView } from '@/widgets/field/shared-view';
 import { useFieldBox } from '@/widgets/field/use-field-box';
 import { useFieldZoom } from '@/widgets/field/zoom';
@@ -80,9 +80,7 @@ export function Field2d({
 		const timeout = setTimeout(() => preloadField3d(season), preloadDelay);
 		return () => clearTimeout(timeout);
 	}, [season]);
-	const image = useSeasonFile(season, 'image');
-	const gamePieceImage = useSeasonFile(season, 'gamePieces');
-	const gamePieces = options['stagedGamePieces'] === 'hidden' ? undefined : gamePieceImage.url;
+	const { image, gamePieces, pending } = useFieldImages(season, options['stagedGamePieces'] !== 'hidden');
 	const coordinates: FieldCoordinates = options['coordinates'] === 'center' ? 'center' : 'blue-wall';
 	const field = orientedField(options['orientation'], season);
 	const { bounds, vertical } = field;
@@ -239,6 +237,7 @@ export function Field2d({
 			>
 				<svg
 					ref={svgRef}
+					data-capture-pending={pending ? '' : undefined}
 					{...stylex.props(styles.svg)}
 					viewBox={`${view.x} ${view.y} ${view.width} ${view.height}`}
 					role="img"

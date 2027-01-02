@@ -1,6 +1,7 @@
 // oxlint-disable max-lines -- The scene's canvas, camera, and input handling share its state
 // A 3D scene in WPILib's robot coordinates (meters, +X forward, +Y left, +Z up), with an orbiting orthographic camera.
 import { colorVars, durationVars, radiusVars, typeScaleVars } from '@astryxdesign/core/theme/tokens.stylex';
+import { useCaptureFrame } from '@/desktop/capture';
 import { SceneBoundary } from '@/three/scene-boundary';
 import { PerspectiveCamera } from '@react-three/drei';
 import { Canvas, type RootState, useFrame } from '@react-three/fiber';
@@ -81,6 +82,7 @@ export type Scene3dHandle = Pick<Rig, 'reset'>;
 type SceneProps = {
 	ref?: Ref<Scene3dHandle>;
 	label: string;
+	capturePending?: boolean;
 	/** Shows a field with a perspective camera instead of a robot, without the robot's floor grid and view cube */
 	field?: FieldFraming;
 	/** The camera follows a robot: moving with it, or from a driver station until it's moved */
@@ -111,6 +113,7 @@ export function Scene3d(props: SceneProps) {
 function SceneCanvas({
 	ref,
 	label,
+	capturePending = false,
 	field,
 	following,
 	onStopFollowing,
@@ -134,6 +137,7 @@ function SceneCanvas({
 	// Hidden until the canvas is sized and drawn, it starts at the browser's default size with the labels in the corner.
 	// Then it fades in like the app over the app shell, since loading models can keep the scene from drawing for a moment.
 	const [drawn, setDrawn] = useState(false);
+	const capture = useCaptureFrame();
 	// A field that starts looking down like the 2D view replaces it in place, instead of fading in
 	const [fadesIn] = useState(lookDown?.active !== true);
 	/** Positions the floor labels under the transparent canvas, so the robot and cube can cover them */
@@ -211,12 +215,12 @@ function SceneCanvas({
 			role="application"
 			// oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- Focused for its keyboard controls
 			tabIndex={0}
-			data-capture-pending={drawn ? undefined : ''}
+			data-capture-pending={drawn && !capturePending ? undefined : ''}
 			aria-label={`${label}. ${cameraMatch ? 'Camera matched to video.' : scene3dNavigationHints[hintInput]}`}
 			{...stylex.props(
 				styles.scene,
 				styles.frame,
-				fadesIn && styles.fadeIn,
+				fadesIn && !capture && styles.fadeIn,
 				keyboardFocus && styles.keyboardFocus,
 				!drawn && styles.hidden,
 				drag !== undefined && styles[drag],
