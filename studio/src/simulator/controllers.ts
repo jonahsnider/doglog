@@ -76,8 +76,11 @@ function assignPressedGamepads(pads: readonly GamepadInput[], settings: Simulato
 }
 
 /** Each port's inputs, leaving out ports without a plugged in controller. Keys only drive an `enabled` robot. */
-export function readControllers(settings: SimulatorSettings, enabled: boolean): Map<number, ControllerState> {
-	const pads = gamepads();
+export function readControllers(
+	settings: SimulatorSettings,
+	enabled: boolean,
+	pads: readonly GamepadInput[],
+): Map<number, ControllerState> {
 	assignPressedGamepads(pads, settings);
 	const inputs = new Map<number, ControllerState>();
 	for (const controller of settings.controllers) {

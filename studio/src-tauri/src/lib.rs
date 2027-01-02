@@ -697,6 +697,8 @@ pub fn run() -> ExitCode {
             #[cfg(target_os = "macos")]
             gamepads::usb_gamepads,
             #[cfg(target_os = "macos")]
+            gamepads::rumble_usb_gamepad,
+            #[cfg(target_os = "macos")]
             cli::cli_status,
             #[cfg(target_os = "macos")]
             cli::install_cli,

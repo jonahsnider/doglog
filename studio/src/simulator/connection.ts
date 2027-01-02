@@ -1,7 +1,8 @@
 // Controls a simulation through WPILib's single-client WebSocket server, see the simulator-controls spec
+import { playRumble, Rumble } from '@/simulator/rumble';
 import { watchUsbGamepads } from '@/simulator/usb-gamepads';
 import { createAtom } from '@tanstack/store';
-import * as z from 'zod';
+import { parseMessage } from '@/simulator/messages';
 import { sourcesStore } from '@/data/source-store';
 import { controlsTarget } from '@/simulator/target';
 import {
@@ -28,6 +29,7 @@ import {
 } from '@/simulator/settings';
 import type { ControllerState } from '@/widgets/controller/data';
 
+const rumble = new Rumble();
 let server = controlsTarget(undefined, '', '');
 /** Like the Driver Station, which sends the robot its state every 20 ms */
 const period = 20;
@@ -35,8 +37,6 @@ const period = 20;
 const fallbackVersion: SimulatorVersion = 2026;
 /** Wait for the initial state messages before sending inputs so a robot left enabled stays enabled. */
 const settleTime = 200;
-
-const driverStationMessage = z.object({ type: z.literal('DriverStation'), data: z.record(z.string(), z.unknown()) });
 
 let status: ControlStatus = 'off';
 let socket: WebSocket | undefined;
@@ -118,7 +118,9 @@ function tick(): void {
 		robot = running(fullRequest(settings), practiceTimings(settings), now);
 	}
 	const mapping = version() === 2027 ? 'sdl' : 'ni';
-	const sent = readControllers(settings, robot.enabled);
+	const pads = gamepads();
+	const sent = readControllers(settings, robot.enabled, pads);
+	playRumble(rumble.update(settings.controllers, pads, performance.now()));
 	sendState(
 		(port) => {
 			const input = sent.get(port);
@@ -136,6 +138,7 @@ function tick(): void {
 }
 
 function stopSending(): void {
+	playRumble(rumble.clear());
 	stopGamepads?.();
 	stopGamepads = undefined;
 	clearInterval(timer);
@@ -153,6 +156,7 @@ function setStatus(next: ControlStatus): void {
 
 /** Disable the robot and release every input, since the simulator keeps the last state a client sent */
 function release(): void {
+	playRumble(rumble.clear());
 	releaseKeys();
 	requested = { ...requested, enabled: false, practiceStart: undefined };
 	if (timer !== undefined) {
@@ -214,21 +218,16 @@ export function connectControls(): void {
 				}
 			}, settleTime);
 		}
-		let message: unknown;
-		try {
-			message = JSON.parse(event.data);
-		} catch {
-			return;
+		const message = parseMessage(event.data);
+		if (message?.type === 'Joystick') {
+			rumble.receive(message);
+		} else if (message !== undefined) {
+			reported = readReport(reported, message.data);
+			if (timer === undefined) {
+				requested = { ...requested, enabled: reported.enabled, mode: reported.mode };
+			}
+			publish();
 		}
-		const driverStation = driverStationMessage.safeParse(message);
-		if (!driverStation.success) {
-			return;
-		}
-		reported = readReport(reported, driverStation.data.data);
-		if (timer === undefined) {
-			requested = { ...requested, enabled: reported.enabled, mode: reported.mode };
-		}
-		publish();
 	});
 	ws.addEventListener('close', () => {
 		if (socket !== ws) {

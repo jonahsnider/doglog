@@ -370,6 +370,17 @@ On macOS, the desktop app SHALL also read wired gamepads using the USB Game Inpu
 - **THEN** port 2 keeps receiving only the second gamepad's inputs
 - **AND** reconnecting the first gamepad to the same USB port restores it on port 1
 
+### Requirement: Controller rumble
+
+Studio SHALL play each port's left and right rumble on the gamepad assigned to that port when the browser supports dual rumble or the macOS desktop app reads the gamepad over USB. Each motor MUST keep its last strength until the simulator changes it. Studio SHALL stop rumble when controls disconnect or the gamepad loses its assignment.
+
+#### Scenario: Change one motor
+
+- **GIVEN** a keyboard on port 0 and a gamepad on port 2
+- **WHEN** the simulator requests full rumble on both motors of port 2 and then sets only the left motor to zero
+- **THEN** only the right motor continues to rumble
+- **AND** moving the gamepad to a port with no rumble stops it
+
 ### Requirement: Keyboard controllers
 
 A keyboard controller SHALL act as an Xbox controller driven by keys, and any number of ports MAY have one, each with its own key bindings. The initial keyboard and one restored from the empty card MUST use the default key layout. Keyboards added in Settings MUST start with no keys bound. A key MUST drive only one control across all keyboard controllers.

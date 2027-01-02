@@ -28,6 +28,7 @@ async function poll(current: number): Promise<void> {
 	latest = pads.map(({ id, axes, buttons }) => ({
 		id,
 		axes,
+		rumbleUsb: (left, right) => invoke<void>('rumble_usb_gamepad', { id, left, right }),
 		buttons: buttons.map((value) => ({ pressed: value > 0.5, value })),
 	}));
 	sampledAt = start;

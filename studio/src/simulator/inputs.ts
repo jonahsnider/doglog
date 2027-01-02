@@ -136,6 +136,8 @@ export function keyboardState(bindings: KeyBindings, held: ReadonlySet<string>):
 }
 
 export type GamepadInput = Pick<Gamepad, 'id' | 'axes'> & {
+	vibrationActuator?: Pick<GamepadHapticActuator, 'playEffect' | 'reset'>;
+	rumbleUsb?: (left: number, right: number) => Promise<void>;
 	buttons: readonly Pick<GamepadButton, 'pressed' | 'value'>[];
 };
 

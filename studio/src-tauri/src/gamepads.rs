@@ -17,6 +17,8 @@ pub struct Gamepad {
     id: String,
     axes: [f32; 4],
     buttons: [f32; 16],
+    #[serde(skip)]
+    rumble: Option<[u8; 9]>,
 }
 
 impl Gamepad {
@@ -72,6 +74,21 @@ pub fn usb_gamepads(state: tauri::State<Gamepads>) -> Vec<Gamepad> {
         thread::spawn(move || scan(shared));
     }
     readers.pads.values().cloned().collect()
+}
+
+// Same payload as gip_pad's rumble helper, with independent main motors.
+// Leave trigger motors off and expire after 500 ms if Studio stops refreshing.
+fn rumble_packet(left: u16, right: u16) -> [u8; 9] {
+    let percent = |value: u16| ((u32::from(value) * 100 + 32767) / 65535) as u8;
+    [0, 0x0f, 0, 0, percent(left), percent(right), 50, 0, 0]
+}
+
+#[tauri::command]
+pub fn rumble_usb_gamepad(state: tauri::State<Gamepads>, id: String, left: u16, right: u16) {
+    let mut readers = state.0.lock().unwrap();
+    if let Some(pad) = readers.pads.values_mut().find(|pad| pad.id == id) {
+        pad.rumble = Some(rumble_packet(left, right));
+    }
 }
 
 fn scan(shared: Gamepads) {
@@ -176,13 +193,23 @@ fn read(found: &Found, shared: &Gamepads, location: u32) -> anyhow::Result<()> {
         id: format!("{name} (USB {location:x})"),
         axes: [0.; 4],
         buttons: [0.; 16],
+        rumble: None,
     };
     shared.0.lock().unwrap().pads.insert(location, gamepad);
     loop {
-        if !shared.0.lock().unwrap().active() {
-            return Ok(());
+        let rumble = {
+            let mut readers = shared.0.lock().unwrap();
+            if !readers.active() {
+                return Ok(());
+            }
+            readers.pads.get_mut(&location).unwrap().rumble.take()
+        };
+        if let Some(payload) = rumble
+            && let Err(error) = usb.send(gip_pad::CMD_RUMBLE, 0, &payload)
+        {
+            log::debug!("USB gamepad rumble failed: {error:#}");
         }
-        let Some(packet) = usb.read(Duration::from_millis(100))? else {
+        let Some(packet) = usb.read(Duration::from_millis(20))? else {
             continue;
         };
         let Some(header) = Header::parse(&packet) else { continue };
@@ -211,6 +238,13 @@ fn read(found: &Found, shared: &Gamepads, location: u32) -> anyhow::Result<()> {
 mod tests {
     use super::*;
 
+    #[test]
+    fn rumble_scales_each_main_motor_independently() {
+        assert_eq!(rumble_packet(65535, 32768), [0, 15, 0, 0, 100, 50, 50, 0, 0]);
+        assert_eq!(rumble_packet(0, 65535)[4..6], [0, 100]);
+        assert_eq!(rumble_packet(0, 0)[4..6], [0, 0]);
+    }
+
     // A, View, right bumper, left stick click, D-pad down and left, both triggers and both sticks.
     const REPORT: [u8; 18] = [
         0x20, 0, 1, 14, 0x18, 0x66, 0, 2, 0xff, 3, 0, 0x80, 0xff, 0x7f, 0xff, 0x7f, 0, 0x80,
@@ -222,6 +256,7 @@ mod tests {
             id: String::new(),
             axes: [0.; 4],
             buttons: [0.; 16],
+            rumble: None,
         };
         gamepad.update(input(&REPORT).unwrap());
         assert_eq!(gamepad.axes, [-1., -1., 1., 1.]);
