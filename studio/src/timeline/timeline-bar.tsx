@@ -6,6 +6,7 @@ import * as stylex from '@stylexjs/stylex';
 import PauseIcon from 'lucide-react/icons/pause';
 import PlayIcon from 'lucide-react/icons/play';
 import { type Hotkey, type UseHotkeyDefinition, useHotkeys } from '@tanstack/react-hotkeys';
+import { useSelector } from '@tanstack/react-store';
 import { AnimatePresence, domAnimation, LazyMotion, m, useIsPresent } from 'motion/react';
 import { type ReactNode, type RefObject, useLayoutEffect, useRef, useState } from 'react';
 import { CursorTime } from '@/timeline/cursor-time';
@@ -16,6 +17,7 @@ import { TimelineOptions } from '@/timeline/timeline-options';
 import { Duration, TimelineTrack } from '@/timeline/timeline-track';
 import { TooltipLabel } from '@/components/tooltip-label';
 import { type SourcesRange, useTimeRange } from '@/data/data-store';
+import { restoringLiveStore } from '@/data/restoring-live';
 import { type Source, useSource } from '@/data/source';
 import { useCaptureFrame } from '@/desktop/capture';
 import { useMediaQuery } from '@/hooks/use-media-query';
@@ -213,13 +215,15 @@ function TimelineControls({
 	);
 }
 
-function TimelineContent({ source, range }: { source: Source; range: SourcesRange | undefined }) {
+/** Empty without a `source`, while the live session is being restored */
+function TimelineContent({ source, range }: { source: Source | undefined; range: SourcesRange | undefined }) {
 	const bar = useRef<HTMLElement>(null);
 	const layout = useBarLayout(bar);
 	const capture = useCaptureFrame();
 	const present = useIsPresent();
-	const loading = source.type === 'log' && source.status === 'loading' && range === undefined;
-	// Only fade the controls in when they replace progress in this bar.
+	const loading = source?.type === 'log' && source.status === 'loading' && range === undefined;
+	// Only fade the controls in when they replace progress or an empty bar.
+	const [startedEmpty] = useState(source === undefined);
 	const [showedProgress, setShowedProgress] = useState(loading);
 	if (loading && !showedProgress) {
 		setShowedProgress(true);
@@ -236,24 +240,28 @@ function TimelineContent({ source, range }: { source: Source; range: SourcesRang
 		<footer
 			ref={bar}
 			aria-label="Timeline"
-			inert={!present}
+			inert={!present || source === undefined}
 			{...stylex.props(layout.barStyle)}
 			style={capture?.timelinePadding}
 		>
 			<AnimatePresence propagate>
 				{loading && <LogProgress id={source.id} fileName={source.fileName} cancelable={source.cancelable} />}
 			</AnimatePresence>
-			{!loading && <TimelineControls layout={layout} fadeIn={showedProgress} range={range} source={source} />}
+			{source && !loading && (
+				<TimelineControls layout={layout} fadeIn={showedProgress || startedEmpty} range={range} source={source} />
+			)}
 		</footer>
 	);
 }
 
 /**
- * Playback controls and scrubber for the global time cursor, shown while a source is active. Slides out when `hidden`,
- * ex. while video export mode shows its own timeline.
+ * Playback controls and scrubber for the global time cursor, shown while a source is active. Its place is kept while
+ * the live session is being restored at launch. Slides out when `hidden`, ex. while video export mode shows its own
+ * timeline.
  */
 export function TimelineBar({ hidden = false }: { hidden?: boolean }) {
 	const source = useSource();
+	const restoring = useSelector(restoringLiveStore);
 	// Pass this in so the exiting controls still show the last range after the source clears it, see
 	// `useTimelineBarState()` for the cursor
 	const range = useTimeRange();
@@ -264,7 +272,7 @@ export function TimelineBar({ hidden = false }: { hidden?: boolean }) {
 		<LazyMotion features={domAnimation} strict>
 			{/* Tells the exiting bar whether it was hidden, see its `exit` variant */}
 			<AnimatePresence initial={false} custom={hidden}>
-				{source && !hidden && (
+				{(source !== undefined || restoring) && !hidden && (
 					<m.div
 						// The peeking sidebar stops above it, see `app-sidebar.css`
 						data-timeline-bar=""

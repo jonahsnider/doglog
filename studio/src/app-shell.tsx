@@ -29,7 +29,8 @@ function AppShell() {
 
 /**
  * Matches the shell to the layout the sidebar and entry browser saved, runs as the page parses so the first paint has it.
- * Reads their stored values directly, keep the keys and defaults in sync with `sidebar.ts` and `entry-browser.tsx`.
+ * Reads their stored values directly, keep the keys and defaults in sync with `sidebar.ts`, `entry-browser.tsx`,
+ * `last-page.ts`, and `restoring-live.ts`.
  *
  * In the desktop app it also sets up the window the way `main.tsx` and `settings.ts` would, then shows and reveals it
  * once the shell paints, see `window_state.rs`.
@@ -46,13 +47,24 @@ function applySavedLayout(shell: HTMLElement, desktop: boolean, mobileQuery: str
 	if (read('sidebar-collapsed') === true) {
 		shell.dataset['sidebarCollapsed'] = '';
 	}
+	// The desktop app's start page reopens the last page
+	const lastPage = desktop && location.pathname === '/' ? read('last-page') : undefined;
+	const page = typeof lastPage === 'string' ? lastPage.replace(/[?#].*$/u, '') : location.pathname;
 	// Dashboards have the entry browser at the end, or its rail when it's closed. `/` opens a dashboard.
-	if (/^\/(?:dashboards\/[^/]+)?\/?$/u.test(location.pathname)) {
+	if (/^\/(?:dashboards\/[^/]+)?\/?$/u.test(page)) {
 		if (read('entry-browser-open') === false) {
 			shell.dataset['entryBrowserRail'] = '';
 		} else {
 			const width = read('entry-browser-width');
 			shell.style.setProperty('--app-shell-entry-browser', `${typeof width === 'number' ? width : 320}px`);
+		}
+		// The timeline keeps its place while the first window restores its live session
+		if (
+			desktop &&
+			window['__TAURI_INTERNALS__']?.metadata.currentWindow.label === 'main' &&
+			read('live-session') === true
+		) {
+			shell.dataset['timeline'] = '';
 		}
 	}
 	if (!desktop) {
@@ -111,6 +123,7 @@ const shellCss = `
 [data-sidebar-collapsed] [data-app-shell-sidebar]{width:var(--sidebar-width-icon)}
 [data-app-shell] [data-app-shell-page]{margin-right:calc(var(--app-shell-entry-browser,0px) + 0.375rem)}
 [data-entry-browser-rail] [data-app-shell-page]{margin-right:calc(var(--sidebar-width-icon) + 0.375rem)}
+[data-timeline] [data-app-shell-page]{margin-bottom:calc(3.5rem + 0.375rem)}
 @media ${mobileLayoutQuery}{[data-app-shell]{display:none}}
 `;
 

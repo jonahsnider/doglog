@@ -29,6 +29,7 @@ import { embedded, iosCloud, supportsExtensions } from './embed/mode.ts';
 import { handleDroppedLogPaths, handleLaunchedLogFiles, handleOpenedLogFiles } from './data/open-log.tsx';
 import { setupLogPriority } from './data/setup-log-priority.ts';
 import { restoreLive } from './data/restore-live.ts';
+import { finishRestoringLive, trackLiveSession } from './data/restoring-live.ts';
 import { isSourceWindow, startSourceWindows } from './desktop/source-windows.ts';
 import { connect, getSources, reopenDevLog, subscribeSource } from './data/source.ts';
 import { reducesMotion } from './lib/motion.ts';
@@ -118,6 +119,7 @@ if (STUDIO_DESKTOP) {
 	void handleDroppedLogPaths();
 	void watchSimulator();
 	startSourceWindows();
+	trackLiveSession();
 	let lastHasSource = false;
 	subscribeSource(() => {
 		const { logs, live } = getSources();
@@ -150,7 +152,7 @@ if (STUDIO_DESKTOP) {
 if (STUDIO_SYSTEMCORE) {
 	void connect(location.hostname);
 } else if (!isSourceWindow && !embedded && !iosCloud) {
-	void restoreLive();
+	void restoreLive().finally(finishRestoringLive);
 }
 if (import.meta.env.DEV && !embedded) {
 	void reopenDevLog();

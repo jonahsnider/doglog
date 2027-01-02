@@ -848,6 +848,17 @@ When Studio reopens after closing with a live session, including after a crash, 
 - **THEN** the first window restores the session that received data most recently
 - **AND** the new window restores the other session
 
+### Requirement: Keep the timeline's place while restoring
+
+When the desktop app launches after closing with a live session, its first window SHALL keep the timeline's place on dashboards from the first paint until the session is restored, so the panes don't resize. If there's nothing to restore, the timeline MUST slide out. Studio on the web doesn't keep its place, since a new tab can't tell whether another tab is using the session.
+
+#### Scenario: Relaunch the desktop app with a live session
+
+- **GIVEN** the user quit the desktop app on a dashboard with a live session
+- **WHEN** they open it again
+- **THEN** the window opens with space for the timeline below the panes
+- **AND** the timeline's controls fade into that space once the session is restored, without moving the panes
+
 ### Requirement: Export live data
 
 Studio SHALL save a snapshot of the entire live recording, including history no longer in memory, without interrupting the session. Both formats MUST preserve the original WPILOG bytes. The suggested name MUST use the UTC session start time, with `WPILIB_<date>_<time>.wpilog` for plain files and an additional `.zst` suffix for Zstd compression.
