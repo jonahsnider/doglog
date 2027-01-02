@@ -528,6 +528,68 @@
 					"pattern": "^(/[^/]+)+$"
 				}
 			}
+		},
+		"fields": {
+			"type": "array",
+			"items": {
+				"type": "object",
+				"properties": {
+					"id": {
+						"type": "string",
+						"pattern": "^[a-zA-Z0-9][\\w.-]*$"
+					},
+					"name": {
+						"type": "string",
+						"minLength": 1
+					},
+					"length": {
+						"type": "number",
+						"exclusiveMinimum": 0
+					},
+					"width": {
+						"type": "number",
+						"exclusiveMinimum": 0
+					},
+					"image": {
+						"type": "string",
+						"allOf": [
+							{
+								"pattern": "^(?:\\.\\/)?(?:[\\w@+ -][\\w@+. -]*\\/)*[\\w@+ -][\\w@+. -]*$"
+							},
+							{
+								"pattern": "\\.([sS][vV][gG]|[pP][nN][gG]|[jJ][pP][eE]?[gG]|[wW][eE][bB][pP])$"
+							}
+						]
+					},
+					"model": {
+						"type": "string",
+						"allOf": [
+							{
+								"pattern": "^(?:\\.\\/)?(?:[\\w@+ -][\\w@+. -]*\\/)*[\\w@+ -][\\w@+. -]*$"
+							},
+							{
+								"pattern": "\\.[gG][lL][bB]$"
+							}
+						]
+					},
+					"aprilTagFamily": {
+						"enum": ["tag16h5", "tag36h11"]
+					},
+					"driverStations": {
+						"type": "array",
+						"items": {
+							"type": "number"
+						},
+						"minItems": 3,
+						"maxItems": 3
+					},
+					"mirrored": {
+						"type": "boolean"
+					}
+				},
+				"required": ["id", "name", "length", "width"],
+				"additionalProperties": false
+			}
 		}
 	},
 	"required": ["id", "name", "version", "studioVersion"],
@@ -570,6 +632,14 @@
 		},
 		{
 			"required": ["aliases"]
+		},
+		{
+			"required": ["fields"],
+			"properties": {
+				"fields": {
+					"minItems": 1
+				}
+			}
 		}
 	]
 }

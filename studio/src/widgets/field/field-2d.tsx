@@ -28,7 +28,6 @@ import { useCopyPosition2d } from '@/widgets/field/copy-position';
 import { fieldDrawings } from '@/widgets/field/role-drawings';
 import { useSeasonFile } from '@/widgets/field/season-files';
 import { useShared2dView } from '@/widgets/field/shared-view';
-import { fieldSeason } from '@/widgets/field/seasons';
 import { useFieldBox } from '@/widgets/field/use-field-box';
 import { useFieldZoom } from '@/widgets/field/zoom';
 import { SceneControls } from '@/widgets/scene-controls';
@@ -67,9 +66,17 @@ const styles = stylex.create({
 /** Milliseconds after a field appears in 2D that its 3D view starts loading, so it doesn't slow down opening the log */
 const preloadDelay = 2000;
 
-export function Field2d({ annotations, bindings, options, paneId, viewToggle, pointerIn, topView }: Field2dProps) {
+export function Field2d({
+	annotations,
+	bindings,
+	options,
+	paneId,
+	season,
+	viewToggle,
+	pointerIn,
+	topView,
+}: Field2dProps) {
 	useEffect(() => setCameraMatch(paneId, undefined), [paneId]);
-	const season = fieldSeason(options['season']);
 	// three.js and the field's model load in the background, so switching to 3D doesn't wait for them
 	useEffect(() => {
 		const timeout = setTimeout(() => preloadField3d(season), preloadDelay);
@@ -237,7 +244,7 @@ export function Field2d({ annotations, bindings, options, paneId, viewToggle, po
 					{...stylex.props(styles.svg)}
 					viewBox={`${view.x} ${view.y} ${view.width} ${view.height}`}
 					role="img"
-					aria-label={`Robot poses on the ${season.year} field`}
+					aria-label={`Robot poses on the ${season.name} field`}
 				>
 					<clipPath id={clipId}>
 						<rect {...bounds} />
@@ -279,7 +286,7 @@ export function Field2d({ annotations, bindings, options, paneId, viewToggle, po
 				isUnderZoom={underLegend}
 				bottomInset={box.bottomInset}
 			/>
-			{image.failed && <UnavailableNote year={season.year} />}
+			{image.failed && <UnavailableNote season={season} />}
 			<div {...stylex.props(styles.overlay)}>
 				{unbound && <SceneControls view="2d" visible={controls.visible} />}
 				<Readout ref={readoutRef} pointer={readout} hovered={hovered} copied={copied} tool={tool} onToggle={toggleTool}>

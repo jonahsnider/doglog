@@ -151,7 +151,7 @@ export function connectBridge(
 			rendererPort.close();
 			return;
 		}
-		renderers.push(connectRenderer(rendererPort, () => visible && !document.hidden));
+		renderers.push(connectRenderer(rendererPort, extensionId, () => visible && !document.hidden));
 	}
 	function onMessage({
 		data: message,

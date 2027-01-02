@@ -8,9 +8,9 @@ type Waypoint = { name: string; x: number; y: number; z: number };
  * FIRST field models in seasons/field-*.glb. Each seasons/<year>.ts links the original
  * CAD and the WPILib AprilTag layout used by scripts/field.ts to align it.
  */
-export function fieldWaypoints(year: number, stagedGamePieces = true): Waypoint[] {
+export function fieldWaypoints(year: number | undefined, stagedGamePieces = true): Waypoint[] {
 	const season = fieldSeasons.find((field) => field.year === year);
-	if (!season) {
+	if (year === undefined || !season) {
 		return [];
 	}
 	const { length, width, mirrored } = season;

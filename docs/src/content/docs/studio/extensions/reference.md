@@ -5,7 +5,7 @@ sidebar:
   label: Manifest and SDK
 ---
 
-Extensions can supply entry aliases, background workers, commands, log parsers, data processors, dashboard widgets and pages on the web and desktop. Each widget runs in its own iframe with `sandbox="allow-scripts"`. The SDK can read entries in every visible source, including entries outside the widget's bindings. It has no API for writing to the robot.
+Extensions can supply entry aliases, background workers, commands, fields, log parsers, data processors, dashboard widgets and pages on the web and desktop. Each widget runs in its own iframe with `sandbox="allow-scripts"`. The SDK can read entries in every visible source, including entries outside the widget's bindings. It has no API for writing to the robot.
 
 Commands, processors, background workers and log parsers each run in an isolated worker without access to the DOM. They can't start other workers. Everything except log parsers can make network requests. Requests come from an opaque origin, so servers must allow `Origin: null`. Browsers can also block HTTP requests when Studio runs over HTTPS.
 
@@ -53,6 +53,7 @@ Studio uses one copy of each extension ID. A connected development server takes 
 | `studioVersion` | Exact Studio release targeted by this build. Released builds accept targets from `2026.7.0` through the installed version. Desktop preview builds skip this check. |
 | `background`    | One background worker with an `entrypoint` path.                                                                                                                   |
 | `commands`      | Array of commands.                                                                                                                                                 |
+| `fields`        | Array of [fields](#fields) for the field widget.                                                                                                                   |
 | `aliases`       | Object mapping each alias to an ordered list of candidate entry or folder paths.                                                                                   |
 | `processors`    | Array of data processors.                                                                                                                                          |
 | `logParsers`    | Array of log parsers.                                                                                                                                              |
@@ -576,6 +577,29 @@ A `FieldPoint` has `x`, `y` and optional elevation `z` in meters, using the fiel
 | `model`           | `position` and a package-relative `path` to a self-contained GLB. Optional `scale` defaults to 1. Optional `yaw`, `pitch` and `roll` use radians and default to zero. The 2D view shows a position and heading marker. |
 
 Optional fields include `opacity` from 0 to 1, a `#RRGGBB` `color` for text, geometry and 2D model markers, and a hover `description`. On click, `seekTime` seeks to a nonnegative time in seconds from the timeline start for widgets and background workers or the source start for processors. Clicking a shape with an `id` also sends the overlay name and ID to the click listeners of the widget or background worker that published it. Processors receive no clicks.
+
+These overlays only show on the field widgets in dashboards. To draw on a field in your own widget, pass the shapes to [`Field`](/studio/extensions/ui-reference#shapes).
+
+### Fields
+
+Each item in `fields` adds a field to the field widget's **Season** option, ex. one from an older game:
+
+```json
+"fields": [
+	{
+		"id": "2019",
+		"name": "2019 Deep Space",
+		"length": 16.46,
+		"width": 8.23,
+		"image": "fields/2019.svg",
+		"model": "fields/2019.glb"
+	}
+]
+```
+
+`id`, `name`, `length` and `width` are required, with sizes in meters. An extension can contain only fields. Dashboards save the field as `extensionId:fieldId`. Someone without the extension sees a message that names it instead of the field.
+
+The SDK's `FieldDefinition` type documents every property, the area the image covers, and the coordinates and node names Studio looks for in the model.
 
 ### Appearance and diagnostics
 

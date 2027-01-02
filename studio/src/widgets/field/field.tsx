@@ -9,7 +9,10 @@ import { duration, useMotionTransition, useReducesMotion } from '@/lib/motion';
 import type { LookDown } from '@/three/field-framing';
 import { useCameraMatch } from '@/widgets/field/camera-match';
 import { useAnnotations, type Annotations } from './use-annotations';
-import { fieldSeason } from './seasons';
+import { supportsExtensions } from '@/embed/mode';
+import { WidgetEmpty, WidgetLoading } from '@/widgets/widget-empty';
+import MapPinOffIcon from 'lucide-react/icons/map-pin-off';
+import { type FieldSeason, useFieldSeason } from './seasons';
 import { Field2d } from '@/widgets/field/field-2d';
 import type { TopView } from '@/widgets/field/geometry';
 import { loadField3d } from '@/widgets/field/load-3d';
@@ -37,7 +40,12 @@ const viewShortcuts = { '2d': '2', '3d': '3' } as const;
 
 type ClientPoint = Pick<PointerEvent, 'clientX' | 'clientY'>;
 export type PointerInField = (element: Element) => ClientPoint | undefined;
-type FieldViewProps = WidgetProps & { annotations: Annotations; viewToggle: ReactNode; pointerIn: PointerInField };
+type FieldViewProps = WidgetProps & {
+	season: FieldSeason;
+	annotations: Annotations;
+	viewToggle: ReactNode;
+	pointerIn: PointerInField;
+};
 /** `topView` says what the 2D view shows, for the 3D camera to look down at when switching views */
 export type Field2dProps = FieldViewProps & { topView: Ref<() => TopView | undefined> };
 export type Field3dProps = FieldViewProps & { lookDown: Omit<LookDown, 'ready'> };
@@ -71,12 +79,40 @@ function useShownView(view: View, paneId: string) {
 	};
 }
 
+/** Says why the picked season can't be drawn, instead of drawing another season's field under the poses */
+function MissingSeason({ id }: { id: string }) {
+	const [extension, field] = id.split(':', 2);
+	// An extension picks the season of the fields it shows, so they have no widget options
+	const isEmbedded = import.meta.env.VITE_DOGLOG_WIDGETS === '1';
+	const pickAnother = isEmbedded ? '.' : ', or pick another season in the widget options.';
+	let title = `No ${id} field`;
+	let description = `Update Studio${pickAnother}`;
+	if (field !== undefined) {
+		title = 'Field not available';
+		description =
+			supportsExtensions || isEmbedded
+				? `Install or enable an extension with the ID “${extension}” that has the field “${field}”${pickAnother}`
+				: `This field is from an extension. Open the dashboard in Studio on the web or desktop${pickAnother}`;
+	}
+	return <WidgetEmpty icon={<MapPinOffIcon aria-hidden />} title={title} description={description} />;
+}
+
+/** The field of the picked season, or why it can't be drawn */
+export function Field(props: WidgetProps) {
+	const id = props.options['season'];
+	const season = useFieldSeason(id);
+	if (season === 'loading') {
+		return <WidgetLoading label="Loading field" hasVisibleLabel={false} isCapturePending />;
+	}
+	return season ? <SeasonWidget {...props} season={season} /> : <MissingSeason id={id!} />;
+}
+
 /**
  * The field in 2D, or in 3D once its renderer has loaded. Switching views moves the 3D camera between its orbit and
  * looking straight down like the 2D view, which is drawn from the same model, and fades between them while it looks
  * down. The 2D view is over the 3D one, so its opacity fades both ways.
  */
-export function Field(props: WidgetProps) {
+function SeasonWidget(props: WidgetProps & { season: FieldSeason }) {
 	useOverlayDemand(props.options['overlays']);
 	const [hovered, setHovered] = useState(false);
 	const clientPoint = useRef<ClientPoint>(undefined);
@@ -88,7 +124,7 @@ export function Field(props: WidgetProps) {
 		return point && element.contains(elementAt(element, point.clientX, point.clientY)) ? point : undefined;
 	};
 	const view: View = props.options['view'] === '3d' ? '3d' : '2d';
-	const annotations = useAnnotations(hovered, view, fieldSeason(props.options['season']).year);
+	const annotations = useAnnotations(hovered, view, props.season.id);
 	const setView = (next: string) => props.setOption('view', next);
 	useHotkeys(
 		Object.entries(viewShortcuts).map(([value, hotkey]) => ({

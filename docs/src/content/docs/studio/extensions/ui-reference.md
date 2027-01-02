@@ -13,21 +13,21 @@ Times are in seconds from the start of the timeline.
 
 ## Widgets
 
-| Component    | Own props                                                                                          |
-| ------------ | -------------------------------------------------------------------------------------------------- |
-| `Value`      | `entry`, in place of `entries`                                                                     |
-| `Graph`      | `angleWrap`                                                                                        |
-| `Field`      | `view`, `season`, `coordinates`, `orientation`, `stagedGamePieces`, `fieldBorder`, `fov`           |
-| `Robot`      | `robot`, `view`                                                                                    |
-| `Swerve`     | `robot`                                                                                            |
-| `Histogram`  | None                                                                                               |
-| `Table`      | None                                                                                               |
-| `Console`    | None. Shows the usual console entries when `entries` is left out.                                  |
-| `Controller` | `controller`, `layout`, `axisValues`. Doesn't take `entries`.                                      |
-| `Leds`       | `columns`, `order`, `start`, `serpentine`                                                          |
-| `Widget`     | `type`, one of the names above in lowercase, and `options`, an object with that widget's own props |
+| Component    | Own props                                                                                                          |
+| ------------ | ------------------------------------------------------------------------------------------------------------------ |
+| `Value`      | `entry`, in place of `entries`                                                                                     |
+| `Graph`      | `angleWrap`                                                                                                        |
+| `Field`      | `view`, `season`, `coordinates`, `orientation`, `stagedGamePieces`, `fieldBorder`, `fov`, `shapes`, `onShapeClick` |
+| `Robot`      | `robot`, `view`                                                                                                    |
+| `Swerve`     | `robot`                                                                                                            |
+| `Histogram`  | None                                                                                                               |
+| `Table`      | None                                                                                                               |
+| `Console`    | None. Shows the usual console entries when `entries` is left out.                                                  |
+| `Controller` | `controller`, `layout`, `axisValues`. Doesn't take `entries`.                                                      |
+| `Leds`       | `columns`, `order`, `start`, `serpentine`                                                                          |
+| `Widget`     | `type`, one of the names above in lowercase, and `options`, an object with that widget's own props                 |
 
-`Field`, `Robot` and `Swerve` show the robot the user picked last in Studio unless you name one. A robot's legend lists the entries that move its parts. `Field` doesn't show [field overlays](/studio/extensions/reference#field-overlays) from extensions.
+`Field`, `Robot` and `Swerve` show the robot the user picked last in Studio unless you name one. A robot's legend lists the entries that move its parts.
 
 A widget has the height of its container. It scrolls its own content, and its menus and tooltips stay inside the extension's frame.
 
@@ -69,26 +69,41 @@ An entry name, an `Entry` or an entry reference, or an object with one of them a
 
 An entry only takes the roles its type supports.
 
+### Shapes
+
+`Field` draws `shapes` in its 2D and 3D views. They have the same format as [field overlays](/studio/extensions/reference#field-overlays), so you can pass the same array to both. If any shape is invalid, the field draws none of them. Clicking a shape with an `id` calls `onShapeClick(id)`.
+
+```jsx
+<Field
+	season="2019"
+	entries={['/Robot/Pose']}
+	shapes={[{ type: 'point', center: { x: 4, y: 2 }, id: 'shot-1', description: 'First shot', seekTime: 12.4 }]}
+	onShapeClick={(id) => selectShot(id)}
+/>
+```
+
+`Field` doesn't show overlays published with `setFieldOverlay` or by processors.
+
 ### Options
 
-| Option             | Values                                                                             |
-| ------------------ | ---------------------------------------------------------------------------------- |
-| `angleWrap`        | `off`, `signed` (−180° to 180°) or `positive` (0° to 360°)                         |
-| `view`             | `2d` or `3d`                                                                       |
-| `robot`            | A robot's name, or `swerve-drivebase` for Studio's drivebase                       |
-| `season`           | The field's year. Picked from the log by default.                                  |
-| `coordinates`      | Where the origin is: `blue-wall` or `center`                                       |
-| `orientation`      | `blue-left`, `red-left`, `blue-top` or `red-top`                                   |
-| `stagedGamePieces` | `shown` or `hidden`                                                                |
-| `fieldBorder`      | `solid` or `see-through`                                                           |
-| `fov`              | Vertical field of view of the 3D camera, from 30 to 90 degrees                     |
-| `controller`       | Driver Station port, from 0 to 5                                                   |
-| `layout`           | `xbox` or `playstation`                                                            |
-| `axisValues`       | `true` to show each axis as a number                                               |
-| `columns`          | Number of columns the LED strip is folded into                                     |
-| `order`            | `row` or `column`                                                                  |
-| `start`            | The first LED's corner: `upper-left`, `lower-left`, `upper-right` or `lower-right` |
-| `serpentine`       | `true` if the strip turns back at the end of each row or column                    |
+| Option             | Values                                                                                                                                |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `angleWrap`        | `off`, `signed` (−180° to 180°) or `positive` (0° to 360°)                                                                            |
+| `view`             | `2d` or `3d`                                                                                                                          |
+| `robot`            | A robot's name, or `swerve-drivebase` for Studio's drivebase                                                                          |
+| `season`           | The field's year, or the ID of one of your extension's [fields](/studio/extensions/reference#fields). Picked from the log by default. |
+| `coordinates`      | Where the origin is: `blue-wall` or `center`                                                                                          |
+| `orientation`      | `blue-left`, `red-left`, `blue-top` or `red-top`                                                                                      |
+| `stagedGamePieces` | `shown` or `hidden`                                                                                                                   |
+| `fieldBorder`      | `solid` or `see-through`                                                                                                              |
+| `fov`              | Vertical field of view of the 3D camera, from 30 to 90 degrees                                                                        |
+| `controller`       | Driver Station port, from 0 to 5                                                                                                      |
+| `layout`           | `xbox` or `playstation`                                                                                                               |
+| `axisValues`       | `true` to show each axis as a number                                                                                                  |
+| `columns`          | Number of columns the LED strip is folded into                                                                                        |
+| `order`            | `row` or `column`                                                                                                                     |
+| `start`            | The first LED's corner: `upper-left`, `lower-left`, `upper-right` or `lower-right`                                                    |
+| `serpentine`       | `true` if the strip turns back at the end of each row or column                                                                       |
 
 ## Pickers
 

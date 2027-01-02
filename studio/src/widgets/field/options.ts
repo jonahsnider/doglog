@@ -1,3 +1,4 @@
+import { createAtom } from '@tanstack/store';
 import { getEntry } from '@/data/data-store';
 import { getSource } from '@/data/source-store';
 import { getSourceYear } from '@/timeline/shifts';
@@ -8,7 +9,7 @@ import { orientedField, wpilibCoordinates, xAxisAngle } from '@/widgets/field/ge
 import { widgetDefinitions } from '@doglog/dashboards/widgets/definitions';
 import { withDeviceOptions } from '@/widgets/device-options';
 import { FieldOfView } from '@/widgets/field/field-of-view';
-import { fieldSeason } from '@/widgets/field/seasons';
+import { extensionSeasons, fieldSeason, fieldSeasons } from '@/widgets/field/seasons';
 import { optionValues } from '@doglog/dashboards/widgets/options';
 import type { WidgetTypeId } from '@doglog/dashboards/widgets/widget-info';
 
@@ -30,6 +31,8 @@ function wpilibVersion(): unknown {
 		?.samples.valueAt(Infinity);
 }
 
+const extensionChoices = createAtom(() => (extensionSeasons.get() ?? []).map(({ id, name }) => ({ id, label: name })));
+
 export const fieldOptions = withDeviceOptions(widgetDefinitions.field, {
 	// Years without a season's field use the default, the newest season
 	season: {
@@ -37,8 +40,9 @@ export const fieldOptions = withDeviceOptions(widgetDefinitions.field, {
 		infer: () => {
 			const source = getSource();
 			const year = source && getSourceYear(source);
-			return year === undefined ? undefined : String(year);
+			return fieldSeasons.some((season) => season.year === year) ? String(year) : undefined;
 		},
+		moreChoices: extensionChoices,
 	},
 	coordinates: { infer: () => wpilibCoordinates(wpilibVersion()) },
 	orientation: { dropdown: true },
@@ -63,8 +67,12 @@ export function fieldXAxisAngle(layout: PaneNode, entryName: string, mobile: boo
 	}
 	// None of these options are inferred from bindings
 	const options = optionValues({ options: fieldOptions }, widget, [], mobile);
-	return xAxisAngle(
-		orientedField(options['orientation'], fieldSeason(options['season'])),
-		options['coordinates'] === 'center' ? 'center' : 'blue-wall',
+	const season = fieldSeason(options['season']);
+	return (
+		season &&
+		xAxisAngle(
+			orientedField(options['orientation'], season),
+			options['coordinates'] === 'center' ? 'center' : 'blue-wall',
+		)
 	);
 }

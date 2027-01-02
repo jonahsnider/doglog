@@ -16,7 +16,8 @@ import type { CameraMatchRequest, CameraMatchResult } from '@/widgets/video/came
 import type { Player } from '@/widgets/video/player';
 
 const failureMessages = {
-	tags: (year: number) => `Pause on a frame with at least two clear AprilTags from the ${year} field.`,
+	tags: (field: string) => `Pause on a frame with at least two clear AprilTags from the ${field} field.`,
+	field: (field: string) => `The ${field} field has no 3D model with AprilTags.`,
 	pose: () => 'Try a frame with tags on different surfaces or farther apart.',
 	analysis: () => 'The frame could not be analyzed. Try again with a local video file.',
 };
@@ -48,7 +49,7 @@ export function MatchFieldMenu({ player }: { player: RefObject<Player | null> })
 				cancel.current = undefined;
 			};
 			cancel.current = stop;
-			const finish = (result: CameraMatchResult) => {
+			const finish = (result: CameraMatchResult | { failure: 'field' }) => {
 				if (cancel.current !== stop) {
 					return;
 				}
@@ -57,7 +58,7 @@ export function MatchFieldMenu({ player }: { player: RefObject<Player | null> })
 					toastManager.add({
 						type: 'error',
 						title: 'Couldn’t match the field view',
-						description: failureMessages[result.failure](season.year),
+						description: failureMessages[result.failure](season?.name ?? 'selected'),
 					});
 					return;
 				}
@@ -74,12 +75,17 @@ export function MatchFieldMenu({ player }: { player: RefObject<Player | null> })
 			const onError = () => finish({ failure: 'analysis' });
 			worker.addEventListener('message', onMessage);
 			worker.addEventListener('error', onError);
+			const aprilTags = season?.aprilTags;
+			if (!aprilTags || season.model === undefined) {
+				finish({ failure: 'field' });
+				return;
+			}
 			seasonModelUrl(season)
 				.then((model) => {
 					if (model === undefined) {
-						throw new Error(`The ${season.year} field has no model`);
+						throw new Error(`The ${season.name} field has no model`);
 					}
-					worker.postMessage({ image, model, aprilTags: season.aprilTags.name } satisfies CameraMatchRequest, [
+					worker.postMessage({ image, model, aprilTags: aprilTags.name } satisfies CameraMatchRequest, [
 						image.data.buffer,
 					]);
 					return undefined;

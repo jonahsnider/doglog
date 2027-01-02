@@ -159,6 +159,38 @@ The field widget SHALL have a Season option listing each season's year from 2023
 - **WHEN** the user picks 2024 for Season
 - **THEN** the 2024 field is drawn, at its size, and poses keep their field coordinates
 
+### Requirement: Fields from extensions
+
+On web and desktop, the Season option SHALL list the fields of active extensions after the built-in seasons, by name. They MUST NOT be inferred. Each SHALL be drawn at its size from its top-down image and 3D model, or as an [unavailable field](#requirement-unavailable-field) without them. When reading one fails, the widget MUST say the field couldn't be loaded.
+
+#### Scenario: Pick an older game's field
+
+- **GIVEN** an installed extension with a field named "2019 Deep Space"
+- **WHEN** the user picks it for Season
+- **THEN** the field is drawn at its size in 2D and 3D, and poses keep their field coordinates
+
+#### Scenario: Field without a model
+
+- **GIVEN** an extension's field with only a size
+- **THEN** both views draw its boundary with the widget's drawings on it
+
+### Requirement: Missing season
+
+A picked season that Studio doesn't have SHALL stay picked and listed in the Season option. The widget MUST say the field isn't available instead of drawing another one, and draw it once Studio has it. For an extension's field, it MUST name the extension and field, or on mobile and in embeds, say that it needs Studio on the web or desktop.
+
+#### Scenario: Teammate without the extension
+
+- **GIVEN** a shared dashboard whose field widget uses an extension's 2019 field
+- **WHEN** a teammate without the extension opens it
+- **THEN** the widget says which extension and field it needs, and the dashboard keeps the 2019 field
+- **WHEN** they install the extension
+- **THEN** the 2019 field is drawn
+
+#### Scenario: Season from a newer version
+
+- **GIVEN** a dashboard with a season newer than this version of Studio has
+- **THEN** the widget says it has no field for that year and to update Studio
+
 ### Requirement: Season match timings
 
 Each season SHALL have its match timings: how long auto lasts, the delay before teleop, and how long teleop lasts, including its end game. 2023 through 2025 MUST be 15 s, 3 s, and 135 s, and 2026 MUST be 20 s, 3 s, and 140 s. Practice matches (see the simulator-controls spec's practice timings) and the timeline's active hub shifts MUST use them.

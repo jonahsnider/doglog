@@ -18,6 +18,7 @@ export { createAtom, type ReadonlyAtom } from '@tanstack/store';
 export type { Samples } from './history.ts';
 export { events };
 export type {
+	FieldDefinition,
 	FieldShape,
 	FieldPoint,
 	FieldOverlayClick,

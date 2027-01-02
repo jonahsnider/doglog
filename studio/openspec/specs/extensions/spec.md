@@ -472,6 +472,17 @@ Background workers SHALL receive an initial snapshot of open sources, live conne
 - **THEN** the worker receives both connection events in order
 - **AND** hiding the source does not emit a close event
 
+### Requirement: Contribute fields
+
+An extension SHALL be able to declare fields for the field widget in its manifest, without a widget of its own. Each MUST have an ID, a name, and a size in meters, and MAY have a top-down image, a 3D model, an AprilTag family, driver station positions, and whether its halves are mirrored. Packages missing a field's files MUST be rejected, and models MUST embed everything they use. See the widget-field spec for how fields are shown.
+
+#### Scenario: Extension with only a field
+
+- **WHEN** the user installs an extension that only declares a field
+- **THEN** the field is listed in the Season option of field widgets
+- **WHEN** they disable the extension
+- **THEN** widgets showing the field say it isn't available
+
 ### Requirement: Entry aliases
 
 Web and desktop Studio SHALL accept an extension with only a manifest mapping aliases to ordered lists of absolute entry paths. Each source SHALL use the first available entry or folder and expose all descendants, including struct fields. Aliases SHALL share original samples and work in the entry browser, widget bindings, formulas, processors and MCP. Original names SHALL remain available and take precedence. Studio SHALL resolve chains and reject cycles.

@@ -1,3 +1,4 @@
+import { createAtom } from '@tanstack/store';
 import { OverlayOptions } from '@/widgets/field/overlay-options';
 import { ValueControl } from './value-control';
 import { Icon } from '@astryxdesign/core/Icon';
@@ -123,6 +124,8 @@ export function WidgetOptions({ paneId, type, widget, bindings, onOptionChange, 
 	);
 }
 
+const noMoreChoices = createAtom<ChoiceOption['choices']>([]);
+
 function OptionControl({
 	option,
 	picked,
@@ -137,7 +140,8 @@ function OptionControl({
 	onChange: (value: string | undefined) => void;
 }) {
 	const inferred = useSyncExternalStore(subscribeData, infer);
-	const choices = choicesWithAuto(option, inferred);
+	const more = useSelector(option.moreChoices ?? noMoreChoices);
+	const choices = choicesWithAuto(option, inferred, picked, more);
 	const value = picked ?? (inferred === undefined ? option.default : auto);
 	const change = (next: string | null) => {
 		if (next !== null) {

@@ -2,6 +2,7 @@ import { orderAliases } from './aliases';
 import { unzipSync } from 'fflate';
 import { lt, prerelease, valid } from 'semver';
 import * as z from 'zod';
+import type { FieldDefinition } from '../../../packages/extension-sdk/src/protocol';
 
 const id = z
 	.string()
@@ -76,6 +77,18 @@ const logParser = z.strictObject({
 	extensions: z.array(z.string().regex(/^(?:\.[\w+-]+)+$/u)).min(1),
 	entrypoint: assetPath.regex(/\.m?js$/iu),
 });
+const meters = z.number().positive();
+const field = z.strictObject({
+	id,
+	name,
+	length: meters,
+	width: meters,
+	image: assetPath.regex(/\.(?:svg|png|jpe?g|webp)$/iu).optional(),
+	model: assetPath.regex(/\.glb$/iu).optional(),
+	aprilTagFamily: z.enum(['tag16h5', 'tag36h11']).optional(),
+	driverStations: z.tuple([z.number(), z.number(), z.number()]).optional(),
+	mirrored: z.boolean().optional(),
+}) satisfies z.ZodType<FieldDefinition>;
 const groupNames = z
 	.array(name)
 	.min(1)
@@ -162,25 +175,28 @@ export const manifestSchema = z
 		logParsers: z.array(logParser).optional(),
 		processors: z.array(processor).optional(),
 		commands: z.array(command).optional(),
+		fields: z.array(field).optional(),
 		background: z.strictObject({ entrypoint: assetPath.regex(/\.m?js$/iu) }).optional(),
 	})
 	.refine(
-		({ widgets, logParsers, processors, commands, background, aliases: rules }) =>
+		({ widgets, logParsers, processors, commands, fields, background, aliases: rules }) =>
 			rules !== undefined ||
 			background !== undefined ||
 			widgets.length > 0 ||
 			(logParsers?.length ?? 0) > 0 ||
 			(processors?.length ?? 0) > 0 ||
-			(commands?.length ?? 0) > 0,
-		'Add at least one widget, alias, background worker, command, processor or log parser.',
+			(commands?.length ?? 0) > 0 ||
+			(fields?.length ?? 0) > 0,
+		'Add at least one widget, alias, background worker, command, field, processor or log parser.',
 	)
-	.refine(({ widgets, pages, logParsers, processors, commands }) => {
+	.refine(({ widgets, pages, logParsers, processors, commands, fields }) => {
 		const contributions = [
 			...widgets,
 			...(pages ?? []),
 			...(logParsers ?? []),
 			...(processors ?? []),
 			...(commands ?? []),
+			...(fields ?? []),
 		];
 		return new Set(contributions.map((item) => item.id)).size === contributions.length;
 	}, 'Contribution IDs must be unique within the extension.')
@@ -261,6 +277,7 @@ export function unpackExtension(bytes: Uint8Array) {
 		...(manifest.logParsers ?? []).map((item) => item.entrypoint),
 		...(manifest.processors ?? []).map((item) => item.entrypoint),
 		...(manifest.commands ?? []).map((item) => item.entrypoint),
+		...(manifest.fields ?? []).flatMap((item) => [item.image, item.model]),
 	];
 	for (const file of references) {
 		if (file !== undefined && !Object.hasOwn(files, file.replace(/^\.\//u, ''))) {

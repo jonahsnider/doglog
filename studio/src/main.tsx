@@ -8,6 +8,7 @@ import { createRoot } from 'react-dom/client';
 import './index.css';
 import { startBackgrounds } from './extensions/background';
 import { startProcessors } from './extensions/processors';
+import { startExtensionFields } from './extensions/fields';
 import { startExtensions } from './extensions/manager';
 import { createStudioHistory } from './extensions/page-links';
 import { extensionsReady } from './extensions/pages';
@@ -92,7 +93,12 @@ if (!embedded && !iosCloud) {
 		}
 		void startExtensions()
 			.catch(Sentry.captureException)
-			.finally(() => extensionsReady.set(true));
+			.finally(() => {
+				extensionsReady.set(true);
+				if (supportsExtensions) {
+					startExtensionFields();
+				}
+			});
 		void runUploads();
 		startRestoringSelections();
 		startSimulatorControls();

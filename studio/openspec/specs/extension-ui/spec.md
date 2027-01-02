@@ -36,7 +36,7 @@ Props SHALL set the widget's entries, roles, colors, and options. Nothing about 
 
 ### Requirement: Draw configured robots
 
-Field, robot and swerve widgets SHALL draw any robot from the user's projects by name, with the same models, moving parts and dimensions as on a dashboard. Each field entry MAY name its own robot. Without a name, they MUST use the robot picked last on the device. A frame MUST only be sent a robot's models once it draws that robot. Field overlays from extensions aren't shown.
+Field, robot and swerve widgets SHALL draw any robot from the user's projects by name, with the same models, moving parts and dimensions as on a dashboard. Each field entry MAY name its own robot. Without a name, they MUST use the robot picked last on the device. A frame MUST only be sent a robot's models once it draws that robot.
 
 #### Scenario: Two robots on a field
 
@@ -49,6 +49,28 @@ Field, robot and swerve widgets SHALL draw any robot from the user's projects by
 
 - **WHEN** an extension names a robot that isn't added on the device
 - **THEN** the drivebase is drawn with a note saying so
+
+### Requirement: Draw shapes and contributed fields
+
+An extension SHALL be able to draw the shapes of field overlays on a field it shows, including models from its package. Only that field MUST show them, and none when any is invalid. Named field overlays aren't shown. Its `season` MAY be the ID of one of its own fields, which MUST take precedence over a built-in year. A frame MUST only be able to read files of its own extension and of contributed fields.
+
+#### Scenario: Shots on an embedded field
+
+- **GIVEN** a widget that shows two fields and passes shapes to one
+- **THEN** only that field shows them, in 2D and 3D
+- **WHEN** the user clicks a shape with an ID and a time to seek to
+- **THEN** the extension gets the ID and the timeline seeks to the time
+
+#### Scenario: Show the extension's own field
+
+- **GIVEN** an extension that contributes a field with the ID "2019"
+- **WHEN** its widget shows a field with the season "2019"
+- **THEN** the contributed field is drawn
+
+#### Scenario: Misspelled field
+
+- **WHEN** a widget's season is an ID that none of its extension's fields have
+- **THEN** the field says it isn't available
 
 ### Requirement: Follow the timeline
 

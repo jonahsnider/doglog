@@ -1,5 +1,5 @@
 // Sends Studio's widget code and data to an extension's frame, where the widgets run, see the extension-ui spec.
-// Nothing the frame sends is run or shown here. It can only ask for the widgets' own files, watch entries the extension
+// Nothing the frame sends is run or shown here. It can only ask for the widgets' own files and the extension's, watch entries the extension
 // can already read, and move the timeline.
 import * as z from 'zod';
 import { connectScope } from './host-scope';
@@ -50,7 +50,7 @@ async function readFile(manifest: RendererManifest, name: string): Promise<Array
 }
 
 /** Lets a frame load Studio's widgets over `port`. Call `refresh` when `isShown` changes. */
-export function connectRenderer(port: MessagePort, isShown: () => boolean) {
+export function connectRenderer(port: MessagePort, extensionId: string, isShown: () => boolean) {
 	const scopes = new Set<ReturnType<typeof connectScope>>();
 	let disposed = false;
 
@@ -71,7 +71,7 @@ export function connectRenderer(port: MessagePort, isShown: () => boolean) {
 				port.addEventListener('message', ({ data }: MessageEvent<unknown>) => {
 					const { data: request } = frameRequestSchema.safeParse(data);
 					if (request?.type === 'scope') {
-						const scope = connectScope(request.port, isShown, () => {
+						const scope = connectScope(request.port, extensionId, isShown, () => {
 							scopes.delete(scope);
 						});
 						scopes.add(scope);

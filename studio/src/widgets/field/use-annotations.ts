@@ -9,7 +9,7 @@ type Annotation = Mark | { tool: 'pencil'; points: FieldPoint[] };
 const historyLimit = 100;
 const empty = { steps: [[]] as Annotation[][], index: 0 };
 
-export function useAnnotations(hovered: boolean, view: '2d' | '3d', season: number) {
+export function useAnnotations(hovered: boolean, view: '2d' | '3d', season: string) {
 	const [tool, setTool] = useState<FieldTool>();
 	const [history, setHistory] = useState(empty);
 	const { steps, index } = history;
