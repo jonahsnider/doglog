@@ -2,7 +2,7 @@ import { useSelector } from '@tanstack/react-store';
 import { useEffect, useLayoutEffect, useMemo, useRef, type CSSProperties, type ReactNode } from 'react';
 import { snapshot } from './client.ts';
 import './widget.ts';
-import type { Entry, Source, TimeRange } from './protocol.ts';
+import type { Entry, FieldShape, Source, TimeRange } from './protocol.ts';
 import {
 	createScope,
 	sharedScope,
@@ -134,8 +134,15 @@ type EntriesProps = {
 	/** The entries to show. Leave out to show the widget's usual ones, if it has any. */
 	readonly entries?: readonly WidgetEntry[] | undefined;
 };
+type ShapesProps = {
+	/** Shapes to draw on a field, in the same format as `setFieldOverlay`. Nothing is drawn if any is invalid. */
+	readonly shapes?: readonly FieldShape[] | undefined;
+	/** Called with the `id` of a shape someone clicks, if it has one. */
+	readonly onShapeClick?: ((id: string) => void) | undefined;
+};
 export type WidgetProps = CommonWidgetProps &
-	EntriesProps & { readonly type: WidgetType; readonly options?: WidgetOptions | undefined };
+	EntriesProps &
+	ShapesProps & { readonly type: WidgetType; readonly options?: WidgetOptions | undefined };
 
 type Snapshot = ReturnType<typeof snapshot.get>;
 function bind(data: Snapshot, shown: WidgetEntry): BoundEntry | undefined {
@@ -164,10 +171,12 @@ export function Widget({
 	onTimeChange,
 	visibleRange,
 	onVisibleRangeChange,
+	shapes,
+	onShapeClick,
 	className,
 	style,
 }: WidgetProps) {
-	const latest = useLatest({ onOptionsChange, onTimeChange, onVisibleRangeChange });
+	const latest = useLatest({ onShapeClick, onOptionsChange, onTimeChange, onVisibleRangeChange });
 	const bound = useSelector(
 		snapshot,
 		(s) => JSON.stringify(entries?.flatMap((entry) => bind(s, entry) ?? [])) as string | undefined,
@@ -181,6 +190,8 @@ export function Widget({
 			options: encode(options),
 			onOptionsChange: (next) => latest.current.onOptionsChange?.(next),
 			interactive,
+			shapes,
+			onShapeClick: (id) => latest.current.onShapeClick?.(id),
 		},
 		{
 			time,
@@ -192,13 +203,17 @@ export function Widget({
 	return <div ref={ref} className={className} style={style} />;
 }
 
-const numeric = new Set(['season', 'fov', 'controller', 'columns']);
+const numeric = new Set(['fov', 'controller', 'columns']);
 const onOff = new Set(['axisValues', 'serpentine']);
 function decode(options: WidgetOptions): WidgetOptions {
 	return Object.fromEntries(
 		Object.entries(options).map(([id, value]) => [
 			id,
-			numeric.has(id) ? Number(value) : onOff.has(id) ? value === 'on' : value,
+			numeric.has(id) || (id === 'season' && /^\d{4}$/u.test(String(value)))
+				? Number(value)
+				: onOff.has(id)
+					? value === 'on'
+					: value,
 		]),
 	);
 }
@@ -232,8 +247,11 @@ export type GraphOptions = {
 };
 export type FieldOptions = {
 	readonly view?: '2d' | '3d' | undefined;
-	/** Year of the field, picked from the log by default. */
-	readonly season?: number | undefined;
+	/**
+	 * Year of the field, or the ID of one from `fields` in the extension's manifest, see `FieldDefinition`. Picked from
+	 * the log by default.
+	 */
+	readonly season?: number | string | undefined;
 	/** Where WPILib's origin is: `blue-wall` for 2026 and earlier, `center` for 2027. */
 	readonly coordinates?: 'blue-wall' | 'center' | undefined;
 	readonly orientation?: 'blue-left' | 'red-left' | 'blue-top' | 'red-top' | undefined;
@@ -264,7 +282,7 @@ type NoOptions = Record<never, never>;
 
 export const Value = widget<NoOptions, { readonly entry: WidgetEntry | undefined }>('value', []);
 export const Graph = widget<GraphOptions>('graph', ['angleWrap']);
-export const Field = widget<FieldOptions>('field', [
+export const Field = widget<FieldOptions, EntriesProps & ShapesProps>('field', [
 	'view',
 	'season',
 	'coordinates',

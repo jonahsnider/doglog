@@ -10,6 +10,7 @@ import {
 import * as stylex from '@stylexjs/stylex';
 import { useState } from 'react';
 import { fieldBackground, type FieldSize, type FieldView } from '@/widgets/field/geometry';
+import type { FieldSeason } from '@/widgets/field/seasons';
 import { fieldMargin } from '@/widgets/field/seasons/season';
 import type { Bounds } from '@/widgets/field/zoom';
 
@@ -112,12 +113,12 @@ export function FieldImage({
 	);
 }
 
-/** Says a season's field couldn't be downloaded, over the bottom of the field, see `useSeasonFile()` */
-export function UnavailableNote({ year }: { year: number }) {
+/** Says a season's field couldn't be downloaded, or read from its extension, over the bottom of the field, see `useSeasonFile()` */
+export function UnavailableNote({ season: { name, files } }: { season: FieldSeason }) {
 	const note = stylex.props(styles.note);
 	return (
 		<div className={`${note.className} capture-invisible`} role="status">
-			{year} field isn’t available offline
+			{files ? `Couldn’t load the ${name} field` : `${name} field isn’t available offline`}
 		</div>
 	);
 }

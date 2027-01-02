@@ -90,7 +90,9 @@ export const Route = createFileRoute('/dashboards/$dashboardId')({
 		const dashboard = getDashboard(params.dashboardId);
 		if (dashboard) {
 			for (const season of new Set(widgets3d(dashboard, 'field').map((options) => fieldSeason(options['season'])))) {
-				preloadField3d(season);
+				if (season) {
+					preloadField3d(season);
+				}
 			}
 			const loaders = new Set(
 				panes(dashboard.layout).map(({ widget }) => widget && getWidgetType(widget.type)?.preload),

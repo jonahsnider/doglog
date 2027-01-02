@@ -51,12 +51,13 @@ function choiceControl(
 	inferred: string | undefined,
 	{ widget, setOption }: NativeOptionsInput,
 ): NativeControl {
+	const picked = pickedOption(widget, option);
 	return {
 		id: option.id,
 		label: option.label,
 		kind: 'choice',
-		value: pickedOption(widget, option) ?? (inferred === undefined ? option.default : auto),
-		choices: choicesWithAuto(option, inferred),
+		value: picked ?? (inferred === undefined ? option.default : auto),
+		choices: choicesWithAuto(option, inferred, picked),
 		set(id) {
 			setOption(option.id, id === auto ? undefined : storedOptionSchema(option).parse(id));
 			return undefined;

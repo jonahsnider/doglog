@@ -17,6 +17,7 @@ import { currentSeason, type FieldSeason } from '@/widgets/field/seasons';
 import type { OptionValues } from '@doglog/dashboards/widgets/widget-definition';
 import { fieldMargin } from '@/widgets/field/seasons/season';
 
+// Extensions' models use these names too, so they're documented in the SDK's `FieldDefinition`
 const stagedGamePiecesNode = 'StagedGamePieces';
 /** Name of the node in the field's model holding its perimeter: the guardrails and alliance walls */
 const fieldBorderNode = 'FieldBorder';
@@ -51,7 +52,7 @@ function FieldModel({
 	onDrawn,
 }: {
 	url: string;
-	aprilTags: AprilTagFamily;
+	aprilTags: AprilTagFamily | undefined;
 	stagedGamePieces: boolean;
 	seeThroughBorder: boolean;
 	/** Called once it's loaded and in the scene */

@@ -1,6 +1,7 @@
 // One built-in widget without its pane: bindings and options come from the extension's props instead of a dashboard.
 import * as stylex from '@stylexjs/stylex';
-import { type ReactNode, Suspense, use, useMemo, useState } from 'react'; // oxlint-disable studio/no-manual-memo -- Widgets keep their plots while their bindings stay the same
+import { useSelector } from '@tanstack/react-store';
+import { type ReactNode, Suspense, use, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'; // oxlint-disable studio/no-manual-memo -- Widgets keep their plots while their bindings stay the same
 import { DashboardLockedContext } from '@/dashboards/lock-ui';
 import { DashboardIdContext } from '@/dashboards/panes';
 import { type Entry, useDataSnapshot, useVisibleEntries, type VisibleEntries } from '@/data/data-store';
@@ -8,6 +9,8 @@ import { findShownEntry } from '@/data/computed-entry';
 import { type Source, sourceData, sourceId, useSources, visibleSources } from '@/data/source-store';
 import { type WidgetBindings, WidgetBindingsContext } from '@/entries/drag';
 import { shortSourceLabel } from '@/sidebar/source-labels';
+import { createFieldOverlays, fieldOverlayKey, fieldShape } from '@/extensions/field-overlays';
+import { extensionSeasons } from '@/widgets/field/seasons';
 import { fieldRoleChoices } from '@/widgets/field/game-pieces';
 import { NoEntries, WidgetLoading } from '@/widgets/widget-empty';
 import { useLastRobot } from '@/three/robot-projects';
@@ -20,7 +23,9 @@ import {
 	resolveWidgetBindings,
 	widgetBindings,
 } from '@doglog/dashboards/widgets/bindings';
+import * as z from 'zod';
 import { optionValues } from '@doglog/dashboards/widgets/options';
+import { ownExtension, seasonId } from './extensions';
 import { loadWidget } from './widgets';
 import type { BoundEntry, RendererProps } from '../../../../../packages/extension-sdk/src/renderer';
 
@@ -63,13 +68,43 @@ const drawsRobot = new Set(['field', 'robot', 'swerve']);
 const noOptions: Readonly<Record<string, string>> = {};
 const unavailable = () => undefined;
 
+const shapesSchema = z.array(fieldShape);
+
+/** Draws an embedded field's shapes as an overlay only it shows, and returns its Field overlays option */
+function useShapes(id: string, owner: string, { shapes, onShapeClick }: WidgetHostProps): string | undefined {
+	const click = useEffectEvent((shape: string) => onShapeClick?.(shape));
+	// Extensions usually write shapes inline, so compare what they say
+	const key = shapes && JSON.stringify(shapes);
+	// Kept while the shapes change, so each one stays mounted, ex. a model that moves during playback
+	const overlays = useRef<ReturnType<typeof createFieldOverlays>>(undefined);
+	useEffect(() => {
+		const created = createFieldOverlays(owner, (event) => click(event.id));
+		overlays.current = created;
+		return created.dispose;
+	}, [owner]);
+	useEffect(() => {
+		const parsed = shapesSchema.safeParse(key === undefined ? [] : JSON.parse(key));
+		if (!parsed.success) {
+			// oxlint-disable-next-line no-console -- The SDK sends it to Studio's diagnostics
+			console.error(`Invalid field shapes: ${z.prettifyError(parsed.error)}`);
+		}
+		overlays.current!.set(id, parsed.data ?? []);
+		// oxlint-disable-next-line react/exhaustive-effect-dependencies -- A new owner starts with no shapes, so set them again
+	}, [id, owner, key]);
+	return key === undefined ? undefined : JSON.stringify([fieldOverlayKey(owner, id)]);
+}
+
 function LoadedWidget({
 	id,
 	widget: widgetId,
 	entries,
 	options = noOptions,
 	onOptionsChange,
+	...drawn
 }: WidgetHostProps & { id: string }) {
+	const owner = useSelector(ownExtension) ?? '';
+	const seasons = useSelector(extensionSeasons);
+	const overlays = useShapes(id, owner, { widget: widgetId, ...drawn });
 	const type = use(loadWidget(widgetId));
 	const lastRobot = useLastRobot();
 	const robotParts = useRobotParts();
@@ -85,6 +120,9 @@ function LoadedWidget({
 		...(lastRobot !== undefined && drawsRobot.has(widgetId) && { robot: lastRobot }),
 		...options,
 		...current,
+		...(widgetId === 'field' &&
+			options['season'] !== undefined && { season: seasonId(options['season'], owner, seasons) }),
+		...(overlays !== undefined && { overlays }),
 	});
 	const saved = useMemo((): Widget => {
 		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Made from entries above

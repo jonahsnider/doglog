@@ -28,7 +28,6 @@ import { isRobotBinding, missingRobotNotes } from '@/widgets/field/robots';
 import { useRobotFollow } from '@/widgets/field/robot-follow';
 import { isAttachedRole } from '@doglog/dashboards/widgets/field/roles';
 import { useSeasonFile } from '@/widgets/field/season-files';
-import { fieldSeason } from '@/widgets/field/seasons';
 import { useFieldCameras } from '@/widgets/field/use-field-cameras';
 import { useFieldTools } from './use-field-tools';
 import { FieldProjector, type FieldProjection } from '@/three/field-projection';
@@ -62,15 +61,16 @@ const styles = stylex.create({
 const isAttached = (binding: WidgetBinding) => isAttachedRole(binding.role?.id);
 
 export function Field3d(props: Field3dProps) {
-	const { annotations, bindings, options, paneId, layout, viewToggle, pointerIn, lookDown } = props;
+	const { annotations, bindings, options, paneId, layout, season, viewToggle, pointerIn, lookDown } = props;
 	const time = useCursorTime();
 	const playing = usePlaying();
 	const dataVersion = useDataVersion();
 	const widgetRef = useRef<HTMLDivElement>(null!);
 	const scene = useRef<Scene3dHandle>(null);
 	const sceneElement = useRef<HTMLDivElement>(null);
-	const season = fieldSeason(options['season']);
 	const model = useSeasonFile(season, 'model');
+	// Drawn on the floor of a field without a model
+	const floorImage = useSeasonFile(season, 'image');
 	// Switching from 2D waits for the model, instead of swapping the 2D view for the field's outline while it loads
 	const [fieldReady, setFieldReady] = useState(false);
 	const field = sceneField(options, season);
@@ -217,7 +217,7 @@ export function Field3d(props: Field3dProps) {
 				<Scene3d
 					ref={scene}
 					field={field}
-					label={`Robot poses on the ${season.year} field`}
+					label={`Robot poses on the ${season.name} field`}
 					following={followTarget?.(drawings)}
 					onStopFollowing={stopFollowing}
 					viewKey={paneId}
@@ -234,7 +234,7 @@ export function Field3d(props: Field3dProps) {
 						size={season}
 						interactive={!annotations.tool}
 					/>
-					{annotations.tool && <FieldProjector key={season.year} size={season} onChange={setProjection} />}
+					{annotations.tool && <FieldProjector key={season.id} size={season} onChange={setProjection} />}
 					<FloorPointer
 						surface={annotations.tool !== 'pencil'}
 						ref={projectFloor}
@@ -280,7 +280,7 @@ export function Field3d(props: Field3dProps) {
 					{viewToggle}
 				</Readout>
 			</div>
-			{model.failed && <UnavailableNote year={season.year} />}
+			{(model.failed || (season.model === undefined && floorImage.failed)) && <UnavailableNote season={season} />}
 			{followed !== undefined && (
 				<div className={`${followBadge.className} capture-invisible`}>
 					<span {...stylex.props(followStyles.label)}>

@@ -2,7 +2,9 @@
 import { extendOptions, type WidgetDefinition } from '@doglog/dashboards/widgets/widget-definition';
 import type { WidgetOption } from '@/widgets/widget-type';
 
-type DeviceParts = Partial<Pick<WidgetOption, 'infer' | 'initial' | 'fromAgent' | 'dropdown' | 'menu' | 'control'>>;
+type DeviceParts = Partial<
+	Pick<WidgetOption, 'infer' | 'initial' | 'fromAgent' | 'dropdown' | 'moreChoices' | 'menu' | 'control'>
+>;
 
 /** A widget definition's options, with what Studio adds to each by option ID */
 export function withDeviceOptions(

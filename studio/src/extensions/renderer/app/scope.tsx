@@ -15,8 +15,9 @@ import { StudioTheme } from '@/theme/studio-theme';
 import { setHoverTime } from '@/timeline/hover';
 import { mirrorTimeline } from '@/timeline/timeline';
 import { resetView } from '@/widgets/graph/view';
-import type { RendererUpdate } from '../protocol';
+import type { RendererUpdate, ScopeRequest } from '../protocol';
 import { controls } from './controls';
+import { mirrorExtensions } from './extensions';
 import { createMirror } from './mirror';
 import { mirrorRobots } from './robots';
 import { createSync } from './sync';
@@ -70,11 +71,12 @@ export function createScope(
 	styleSheet: CSSStyleSheet,
 	{ ownTime, ownView, robots: robotSource }: ScopeOptions & { robots: RobotSource },
 ): RendererScope {
-	const send = (request: unknown) => port.postMessage(request);
+	const send = (request: ScopeRequest, transfer: Transferable[] = []) => port.postMessage(request, transfer);
 	const mirror = createMirror(send);
 	mirrorTimeline({ time: undefined, playback: 'paused', speed: 1, playbackRate: 1, live: false });
 	const sync = createSync(send, ownTime, ownView);
 	const robots = mirrorRobots(robotSource);
+	const extensions = mirrorExtensions(send);
 	syncRobotParts();
 	const mountedStore = createAtom<readonly Mounted[]>([]);
 	const { prose, component } = generateThemeCSS(studioTheme);
@@ -114,7 +116,10 @@ export function createScope(
 	}
 
 	port.addEventListener('message', ({ data }: MessageEvent<RendererUpdate>) => {
-		const { settings, sources, times, histories, cursor } = data;
+		const { settings, sources, times, histories, cursor, extensions: contributed } = data;
+		if (contributed) {
+			extensions.set(contributed);
+		}
 		if (settings) {
 			settingsStore.set((current) => ({ ...current, ...settings }));
 		}
@@ -207,6 +212,7 @@ export function createScope(
 			sync.dispose();
 			root?.unmount();
 			robots.dispose();
+			extensions.dispose();
 			// Empties the stores for the next scope
 			mirror.setSources([]);
 			resetView();

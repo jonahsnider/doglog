@@ -122,3 +122,14 @@ test('commands declare which resources they handle, and intents or public access
 		expect(parse({ intents: [invalid] })).toBe(false);
 	}
 });
+
+test('a field is enough for an extension, and its files have to be in the package', () => {
+	const field = { id: '2019', name: '2019 Deep Space', length: 16.46, width: 8.23, model: 'fields/2019.glb' };
+	const files = { 'manifest.json': strToU8(JSON.stringify({ ...metadata, fields: [field] })) };
+	expect(() => unpackExtension(zipSync(files))).toThrow('missing "fields/2019.glb"');
+	const archive = zipSync({ ...files, 'fields/2019.glb': new Uint8Array() });
+	expect(unpackExtension(archive).manifest.fields).toEqual([field]);
+	for (const invalid of [{ width: 0 }, { model: '../2019.glb' }, { image: '2019.html' }, { driverStations: [1, 2] }]) {
+		expect(manifestSchema.safeParse({ ...metadata, fields: [{ ...field, ...invalid }] }).success).toBe(false);
+	}
+});

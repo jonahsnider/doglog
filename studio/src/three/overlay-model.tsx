@@ -1,34 +1,18 @@
 import { useEffect, useState } from 'react';
 import { Material, type Object3D } from 'three';
-import { reportDiagnostic } from '@/extensions/diagnostics';
-import { bundle } from '@/extensions/log-parsers';
-import { type Extension, useExtensions } from '@/extensions/manager';
+import { type ExtensionFiles, readModel, useExtensionFiles } from '@/extensions/files';
 import { gltfLoader } from './gltf-loader';
 import { isMesh } from './robot-loading';
 
-const models = new WeakMap<Extension, Map<string, Promise<Object3D | undefined>>>();
+const models = new WeakMap<ExtensionFiles, Map<string, Promise<Object3D | undefined>>>();
 
-async function load(extension: Extension, path: string) {
+async function load(files: ExtensionFiles, path: string) {
 	try {
-		const bytes = await bundle({ extension, parser: { name: path, entrypoint: path } }, AbortSignal.timeout(15000));
-		if (bytes === undefined) {
-			throw new Error('Model file missing.');
-		}
-		// Only load embedded resources. A relative URI would resolve against Studio's origin.
-		const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-		if (view.getUint32(0, true) !== 0x46546c67 || view.getUint32(16, true) !== 0x4e4f534a) {
-			throw new Error('Expected a GLB model.');
-		}
-		JSON.parse(new TextDecoder().decode(bytes.subarray(20, 20 + view.getUint32(12, true))), (key, value: unknown) => {
-			if (key === 'uri' && (typeof value !== 'string' || !value.startsWith('data:'))) {
-				throw new Error('Embed all model assets in the GLB file.');
-			}
-			return value;
-		});
+		const bytes = await readModel(files, path);
 		const result = await gltfLoader.parseAsync(bytes.slice().buffer, '');
 		return result.scene;
 	} catch (error) {
-		reportDiagnostic(extension.key, '', 'error', `${path}: ${String(error)}`);
+		files.report(path, error);
 		return undefined;
 	}
 }
@@ -50,16 +34,16 @@ function instance(model: Object3D, opacity: number) {
 	return { copy, materials };
 }
 export function OverlayModel({ extensionId, path, opacity }: { extensionId: string; path: string; opacity: number }) {
-	const extension = useExtensions().find((item) => item.active && item.manifest.id === extensionId);
+	const files = useExtensionFiles(extensionId);
 	const [model, setModel] = useState<Object3D>();
 	useEffect(() => {
-		if (!extension) {
+		if (!files) {
 			return undefined;
 		}
 		let current = true;
-		const assets = models.get(extension) ?? new Map<string, Promise<Object3D | undefined>>();
-		models.set(extension, assets);
-		const pending = assets.get(path) ?? load(extension, path);
+		const assets = models.get(files) ?? new Map<string, Promise<Object3D | undefined>>();
+		models.set(files, assets);
+		const pending = assets.get(path) ?? load(files, path);
 		assets.set(path, pending);
 		void pending.then((result) => {
 			if (current) {
@@ -70,7 +54,7 @@ export function OverlayModel({ extensionId, path, opacity }: { extensionId: stri
 		return () => {
 			current = false;
 		};
-	}, [extension, path]);
+	}, [files, path]);
 	const drawing = model && instance(model, opacity);
 	useEffect(
 		() => () => {

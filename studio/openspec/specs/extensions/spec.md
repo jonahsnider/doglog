@@ -110,6 +110,7 @@ On web and desktop, an extension MAY declare pages that each show one instance o
 - **WHEN** the user hides a page from its context menu or the Extensions settings
 - **THEN** the sidebar leaves it out on this device
 - **AND** links and the command palette still open it
+- **AND** the Extensions settings mention the command palette only outside the phone layout
 
 #### Scenario: Open a page while extensions load
 
@@ -470,6 +471,17 @@ Background workers SHALL receive an initial snapshot of open sources, live conne
 - **WHEN** a user hides the live source and it disconnects and reconnects between display frames
 - **THEN** the worker receives both connection events in order
 - **AND** hiding the source does not emit a close event
+
+### Requirement: Contribute fields
+
+An extension SHALL be able to declare fields for the field widget in its manifest, without a widget of its own. Each MUST have an ID, a name, and a size in meters, and MAY have a top-down image, a 3D model, an AprilTag family, driver station positions, and whether its halves are mirrored. Packages missing a field's files MUST be rejected, and models MUST embed everything they use. See the widget-field spec for how fields are shown.
+
+#### Scenario: Extension with only a field
+
+- **WHEN** the user installs an extension that only declares a field
+- **THEN** the field is listed in the Season option of field widgets
+- **WHEN** they disable the extension
+- **THEN** widgets showing the field say it isn't available
 
 ### Requirement: Entry aliases
 

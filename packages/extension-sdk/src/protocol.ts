@@ -56,6 +56,54 @@ export type FieldShape = {
 			readonly roll?: number | undefined;
 	  }
 );
+/**
+ * A field the extension adds to the field widget's Season option, as an item of `fields` in the manifest. Positions are
+ * in meters from the corner of the blue alliance wall that's on the right of its drivers, with +X toward the red
+ * alliance wall and +Y toward the drivers' left, like WPILib's 2026 coordinates.
+ */
+export type FieldDefinition = {
+	/** Saved in dashboards as `extensionId:fieldId`, so don't change it. */
+	readonly id: string;
+	/** Shown in the Season option, ex. `2019 Deep Space`. */
+	readonly name: string;
+	/** Between the alliance walls, in meters. */
+	readonly length: number;
+	/** Between the guardrails, in meters. */
+	readonly width: number;
+	/**
+	 * Path of a top-down SVG, PNG, JPEG or WebP. It's stretched to cover the field and 0.5 m past it on every side, with
+	 * blue on the left. Without one, Studio draws the field's boundary.
+	 */
+	readonly image?: string | undefined;
+	/**
+	 * Path of a GLB for the 3D view, with everything it uses embedded. Without one, Studio draws `image` on the floor.
+	 *
+	 * Model it in meters with +Z up instead of glTF's usual +Y, and its origin and axes where the field's are, with the
+	 * carpet at Z = 0. Studio looks for these, which are all optional:
+	 *
+	 * - A node named `FieldBorder` holding the guardrails and alliance walls. The Field border option makes it see-through.
+	 * - A node named `StagedGamePieces` holding the game pieces staged before a match. The Staged game pieces option hides
+	 *   it in 3D.
+	 * - A node for each AprilTag with its ID as a number in `extras.aprilTag`, ex. `{ "aprilTag": 7 }`. Place its origin at
+	 *   the tag's center, with its local +X out of the tag's face and +Z toward the tag's top. Studio draws the tags, so
+	 *   leave them out of the model and set `aprilTagFamily`.
+	 * - `{ "decal": true }` in the `extras` of a material for stickers and other parts that lie flat on another, which
+	 *   keeps them from flickering.
+	 */
+	readonly model?: string | undefined;
+	/** The family of the model's AprilTags. Without one, Studio doesn't draw them. */
+	readonly aprilTagFamily?: 'tag16h5' | 'tag36h11' | undefined;
+	/**
+	 * The Y of the centers of blue driver stations 1, 2 and 3, for following a robot from a station. Evenly spaced by
+	 * default.
+	 */
+	readonly driverStations?: readonly [number, number, number] | undefined;
+	/**
+	 * Whether red's half mirrors blue's, like the 2024 field, instead of being blue's turned a half turn. Defaults to
+	 * `false`.
+	 */
+	readonly mirrored?: boolean | undefined;
+};
 /** One of the extension's own pages, with an optional location within it. */
 export type PageTarget = {
 	/** Page ID from the manifest. */

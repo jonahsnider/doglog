@@ -1,11 +1,11 @@
 [tools]
-hk = { version = "2.19.0", workflow = "release.yml" }
+hk = { version = "2.20.0", workflow = "release.yml" }
 java = "temurin-25"
 pkl = "0.33.2"
 uv = "0.14.0"
 # Local S3-compatible storage for testing Cloud, see `cloud/scripts/dev-local.ts`
 "github:versity/versitygw" = "1.12.0"
-vale = "3.33.2"
+vale = "3.34.0"
 
 [settings]
 idiomatic_version_file_enable_tools = ["node", "pnpm", "python", "rust"]

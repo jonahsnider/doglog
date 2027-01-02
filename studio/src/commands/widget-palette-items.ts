@@ -11,6 +11,7 @@ import { getFocusedPane, updateLayout } from '@/dashboards/panes';
 import { type Entry, getEntry } from '@/data/data-store';
 import { type Pane, type PaneNode, setPaneWidget } from '@doglog/dashboards/panes/layout';
 import { widgetMenuItems } from '@/panes/widget-menu';
+import { optionChoices } from '@/panes/option-choices';
 import { widgetOptionsPane } from '@/panes/widget-options-handle';
 import {
 	type BindingSource,
@@ -138,12 +139,14 @@ export function paneWidgetItems(
 		if (!('choices' in option) || option.menu) {
 			continue;
 		}
-		const choiceLabel = (id: string) => option.choices.find((choice) => choice.id === id)?.label ?? id;
+		const picked = pickedOption(widget, option);
+		const all = optionChoices(option, picked);
+		const choiceLabel = (id: string) => all.find((choice) => choice.id === id)?.label ?? id;
 		const inferred = inferredOption(option, bindings, values, mobile);
 		const auto = inferred === undefined ? [] : [{ id: undefined, label: `Auto (${choiceLabel(inferred)})` }];
-		const choices = [...auto, ...option.choices];
+		const choices = [...auto, ...all];
 		// Like the widget options, Auto is picked until another choice is, or the default without Auto
-		const current = pickedOption(widget, option) ?? (inferred === undefined ? option.default : undefined);
+		const current = picked ?? (inferred === undefined ? option.default : undefined);
 		items.push({
 			id: `widget:option:${option.id}`,
 			label: option.label,

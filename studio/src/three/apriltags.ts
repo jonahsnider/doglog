@@ -101,9 +101,12 @@ const aprilTagSheet = (size: number) =>
 
 /**
  * Draws a sheet with its pattern and ID on each of the field model's AprilTag nodes, see `scripts/field.ts`. They're
- * one mesh, so they take one draw call instead of one each.
+ * one mesh, so they take one draw call instead of one each. Without a family, ex. an extension's, there are none.
  */
-export function addAprilTags(model: Object3D, family: AprilTagFamily) {
+export function addAprilTags(model: Object3D, family: AprilTagFamily | undefined) {
+	if (!family) {
+		return model;
+	}
 	const { sheetSize, atlasColumns } = sheetLayout(family);
 	const sheetGeometry = aprilTagSheet(sheetSize);
 	model.updateMatrixWorld(true);

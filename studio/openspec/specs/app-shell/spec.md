@@ -77,7 +77,7 @@ A sidebar row's label that doesn't fit SHALL fade out at its end. On devices wit
 
 ### Requirement: Sidebar footer actions
 
-The expanded or peeking sidebar footer SHALL offer Command palette, Keyboard shortcuts (except in the phone layout), and Settings as the last item. Download app SHALL appear only in a desktop browser tab outside the phone layout. These actions MUST NOT appear in the collapsed rail. The footer SHALL offer an update action while an update downloads, needs a retry, or is ready. The update action MUST remain available in the rail.
+The expanded or peeking sidebar footer SHALL offer Keyboard shortcuts (except in the phone layout) and Settings as the last item. Command palette SHALL appear only on touch devices outside the phone layout. Download app SHALL appear only in a desktop browser tab outside the phone layout. These actions MUST NOT appear in the collapsed rail. The footer SHALL offer an update action while an update downloads, needs a retry, or is ready. The update action MUST remain available in the rail.
 
 #### Scenario: Update from the sidebar
 
@@ -88,10 +88,18 @@ The expanded or peeking sidebar footer SHALL offer Command palette, Keyboard sho
 - **AND** the collapsed rail shows only the spinner while the update downloads
 - **AND** once the download finishes, the button offers to restart to update, and clicking it restarts Studio into the update
 
-#### Scenario: Open the command palette
+#### Scenario: Open the command palette on a tablet
 
+- **GIVEN** Studio is running on a tablet outside the phone layout
 - **WHEN** the user selects Command palette in the footer
 - **THEN** Studio opens the command palette
+
+#### Scenario: Open the footer on a computer
+
+- **GIVEN** the primary pointer is a mouse or trackpad
+- **WHEN** the user opens the sidebar
+- **THEN** the footer doesn't show Command palette
+- **AND** the command palette's keyboard shortcut still opens it
 
 #### Scenario: Open keyboard shortcuts
 
@@ -115,8 +123,8 @@ The expanded or peeking sidebar footer SHALL offer Command palette, Keyboard sho
 
 - **GIVEN** Studio is using the phone layout
 - **WHEN** the user opens the sidebar
-- **THEN** the footer shows Command palette
-- **AND** it doesn't show Keyboard shortcuts or Download app
+- **THEN** the footer shows Settings
+- **AND** it doesn't show Command palette, Keyboard shortcuts, or Download app
 
 #### Scenario: Collapse the sidebar with What's new visible
 

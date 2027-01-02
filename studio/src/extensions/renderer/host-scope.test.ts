@@ -27,7 +27,7 @@ function open(isShown: () => boolean) {
 	port2.start();
 	let scope: ReturnType<typeof connectScope>;
 	const closed = new Promise<void>((resolve) => {
-		scope = connectScope(port1, isShown, resolve);
+		scope = connectScope(port1, 'example', isShown, resolve);
 	});
 	return { scope: scope!, port: port2, updates, answered, closed };
 }

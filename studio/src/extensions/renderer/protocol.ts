@@ -7,6 +7,7 @@ import type { TimeRange } from '@/data/data-store';
 import type { Source } from '@/data/source-store';
 import type { Settings } from '@/settings';
 import type { Timeline } from '@/timeline/timeline';
+import type { ContributedFields } from '../fields';
 import type { RendererManifest } from './manifest';
 
 export const rendererDownloadError = "Studio's widgets couldn't be downloaded. Check your internet connection.";
@@ -66,6 +67,8 @@ export type RendererUpdate = {
 	sources?: readonly MirroredSource[];
 	times?: readonly MirroredTimes[];
 	histories?: readonly HistoryUpdate[];
+	/** Every extension's fields, and the ID of the one whose frame this is */
+	extensions?: { readonly owner: string; readonly contributed: readonly ContributedFields[] };
 	/** `ack` is the last command that Studio had applied, so the frame can ignore times from before its own changes */
 	cursor?: {
 		readonly ack: number;
@@ -82,8 +85,12 @@ export type ScopeRequest =
 	| { readonly type: 'playback'; readonly playback: Timeline['playback']; readonly sequence: number }
 	| { readonly type: 'view'; readonly range: TimeRange; readonly sequence: number }
 	| { readonly type: 'hover'; readonly time: number | undefined; readonly sequence: number }
+	/** Reads a file of the frame's own extension or a contributed field, answered with an `ExtensionFileReply` */
+	| { readonly type: 'extensionFile'; readonly extension: string; readonly path: string; readonly reply: MessagePort }
 	/** The scope is gone. Studio isn't told when a frame closes a port. */
 	| { readonly type: 'close' };
+
+export type ExtensionFileReply = { readonly data: Uint8Array } | { readonly error: string };
 
 /** Studio's reply to the frame asking for a file */
 export type RendererFile = { readonly name: string; readonly data: ArrayBuffer | undefined };

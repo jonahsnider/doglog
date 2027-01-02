@@ -1,6 +1,7 @@
 // A widget type as Studio shows it: its definition, see `@/widgets/widget-definition`, with how it's drawn and the parts
 // of its options that use the device, ex. the camera streams the camera widget can pick from
 import type { HotkeyChord } from '@tanstack/react-hotkeys';
+import type { ReadonlyAtom } from '@tanstack/store';
 import type { ComponentType, SVGProps } from 'react';
 import type { Entry } from '@/data/data-store';
 import type { PaneNode } from '@doglog/dashboards/panes/layout';
@@ -15,6 +16,8 @@ import type {
 export type WidgetOption = WidgetOptionDefinition<Entry> & {
 	/** Show fixed choices in a dropdown when they don't fit in a single segmented row. */
 	readonly dropdown?: true;
+	/** Choices listed after the fixed ones that can change, ex. fields from extensions. Use it with `openChoices`. */
+	readonly moreChoices?: ReadonlyAtom<readonly { readonly id: string; readonly label: string }[]>;
 	/**
 	 * Lists the choices in a menu, with more from the user's own files and commands to change them, ex. the robot
 	 * widget's robot projects. Use it with `openChoices`, so picked choices that aren't listed are kept, ex. a robot not
