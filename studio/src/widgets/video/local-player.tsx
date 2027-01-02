@@ -1,5 +1,6 @@
 import { useEffect, useImperativeHandle, useRef } from 'react';
 import * as stylex from '@stylexjs/stylex';
+import { isIOSDevice, isMobileDevice } from '@/lib/mobile-layout';
 import { type Player, type PlayerProps, videoStyles } from '@/widgets/video/player';
 import { frameLength } from '@/widgets/video/state';
 
@@ -171,10 +172,20 @@ export function LocalPlayer({ url, muted, ref, onInfo }: PlayerProps & { url: st
 			muted={muted}
 			playsInline
 			disablePictureInPicture
-			preload="auto"
+			// iOS never preloads frames, and with `auto` it doesn't load them for a seek either
+			preload={isIOSDevice() ? 'metadata' : 'auto'}
 			data-capture-pending
 			{...stylex.props(videoStyles.fit)}
-			onLoadedMetadata={(event) => onInfo({ duration: event.currentTarget.duration })}
+			onLoadedMetadata={({ currentTarget: video }) => {
+				if (isMobileDevice() && !video.seeking && pendingSeek.current === undefined) {
+					// Until it's played or seeked, iOS doesn't load a video's frames and the Android app covers them with a
+					// placeholder poster
+					const { currentTime } = video;
+					setPending(true);
+					video.currentTime = currentTime;
+				}
+				onInfo({ duration: video.duration });
+			}}
 			onLoadedData={({ currentTarget: video }) => {
 				if (!video.seeking && pendingSeek.current === undefined) {
 					setPending(false);
@@ -189,7 +200,8 @@ export function LocalPlayer({ url, muted, ref, onInfo }: PlayerProps & { url: st
 					const next = pendingSeek.current;
 					pendingSeek.current = undefined;
 					if (next === undefined || next === video.currentTime) {
-						setPending(false);
+						// iOS can finish the first seek before it has the frame, `onLoadedData` follows
+						setPending(video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA);
 					} else {
 						setPending(true);
 						video.currentTime = next;

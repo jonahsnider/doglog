@@ -116,7 +116,7 @@ Outside Sync mode, the video SHALL show the moment lined up with the cursor, and
 
 ### Requirement: Outside the video
 
-When the cursor is before the video starts or after it ends, the widget SHALL show the video's first or last frame dimmed, with how long until it starts or that it ended.
+When the cursor is before the video starts or after it ends, the widget SHALL show the video's first or last frame dimmed, with how long until it starts or that it ended. A video file SHALL show the frame at the cursor while paused, even if it was never played.
 
 #### Scenario: Before the video
 

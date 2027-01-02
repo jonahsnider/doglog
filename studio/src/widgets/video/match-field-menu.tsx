@@ -173,7 +173,7 @@ export function MatchFieldMenu({ player }: { player: RefObject<Player | null> })
 				toastManager.add({
 					type: 'warning',
 					title: 'No video frame yet',
-					description: 'Wait for the video to load, or play it briefly, then try again.',
+					description: 'Wait for the video to load, then try again.',
 				});
 			} else if (cropped) {
 				setSelection({ fieldId, frame });

@@ -189,7 +189,8 @@ final class Renderer: NSObject, WKNavigationDelegate {
     #if DEBUG
       config.applicationNameForUserAgent = "StudioDev"
     #endif
-    config.mediaTypesRequiringUserActionForPlayback = .video
+    // WebKit also holds back a video's metadata and frames until it's allowed to play
+    config.mediaTypesRequiringUserActionForPlayback = []
     config.allowsInlineMediaPlayback = true
     config.userContentController.addScriptMessageHandler(CameraStream(), contentWorld: .page, name: "camera")
     config.setURLSchemeHandler(resources, forURLScheme: "studio")
